@@ -398,7 +398,7 @@ async function sendOne(env, notification) {
   let delivered = 0;
   for (const device of devices) {
     const fcmToken = readString(device, "token");
-    const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6/messages:send", {
+    const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
       method: "POST",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
       body: JSON.stringify({ message: { token: fcmToken, data, android: { priority: "high", ttl: "86400s" } } })
