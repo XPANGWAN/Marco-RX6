@@ -19,6 +19,8 @@ class BloggerFeedParserTest {
         assertEquals("PS2_ARABIC", BloggerFeedParser.normalizePlatform("PS2 Arabic Games"))
         assertEquals("PS2_ARABIC", BloggerFeedParser.normalizePlatform("PS2 معربة"))
         assertEquals("PS3_ARABIC", BloggerFeedParser.normalizePlatform("PlayStation 3 Arabic Games"))
+        assertEquals("PS3_ARABIC", BloggerFeedParser.normalizePlatform("بلايستيشن 3 معربة"))
+        assertEquals("PS3", BloggerFeedParser.normalizePlatform("بلايستيشن 3"))
         assertEquals("PS2_PORT_PS4", BloggerFeedParser.normalizePlatform("ps2ps4"))
         assertEquals("PS2_PORT_PS3", BloggerFeedParser.normalizePlatform("ps2ps3"))
         assertEquals("PS2_PORT_PS4", BloggerFeedParser.normalizePlatform("PS2 Port PS4"))
@@ -119,6 +121,15 @@ class BloggerFeedParserTest {
         )
         assertEquals("PS2_ARABIC", BloggerFeedParser.platformFromCategories(ps2))
         assertEquals("PS3_ARABIC", BloggerFeedParser.platformFromCategories(ps3))
+    }
+
+    @Test
+    fun classifiesArabicPlayStationThreeLabelInsteadOfBlog() {
+        val entry = JSONObject().put(
+            "category",
+            org.json.JSONArray().put(JSONObject().put("term", "بلايستيشن 3 معربة"))
+        )
+        assertEquals("PS3_ARABIC", BloggerFeedParser.platformFromCategories(entry))
     }
 
     @Test
