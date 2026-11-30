@@ -99,7 +99,10 @@ internal object GameLibraryManager {
             val categoryMatch = when (category) {
                 "ALL" -> true
                 "FAVORITES" -> item.isFavorite
-                "BLOG" -> item.blogImported
+                // BLOG is only the explicitly classified BLOG platform;
+                // imported PS1/PS2/PS3/PS4 posts remain in their console sections.
+                "BLOG" -> (normalizePlatform(item.platform) ?: item.platform.trim())
+                    .equals("BLOG", ignoreCase = true)
                 else -> {
                     val nestedSection = LibrarySectionCatalog.parseSectionKey(category)
                     if (nestedSection != null) {
