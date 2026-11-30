@@ -372,7 +372,8 @@ class MainActivity : ComponentActivity() {
             games = { games },
             loadCover = coverRuntimeFeature::load,
             openGameDetails = { game -> gameExperienceFeature.showDetails(game) },
-            gameEngagementRepository = gameEngagementRepository
+            gameEngagementRepository = gameEngagementRepository,
+            openGameNotification = ::openGameNotification
         )
     }
 
@@ -707,7 +708,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleDownloadNotificationIntent() {
-        if (intent.getStringExtra("push_type") == "app_update") {
+        val pushType = intent.getStringExtra("push_type")
+        if (pushType == "blog_game" || pushType == "game") {
+            val gameName = intent.getStringExtra("push_gameName").orEmpty()
+            val platform = intent.getStringExtra("push_platform").orEmpty()
+            val postUrl = intent.getStringExtra("push_postUrl").orEmpty()
+            // Consume the payload before navigation so returning to MARCO cannot reopen it.
+            listOf("push_type", "push_gameName", "push_platform", "push_postUrl").forEach(intent::removeExtra)
+            window.decorView.post {
+                if (!isFinishing && !isDestroyed) openGameNotification(gameName, platform, postUrl)
+            }
+            return
+        }
+        if (pushType == "app_update") {
             val releaseUrl = intent.getStringExtra("push_releaseUrl")
                 ?: "https://marcorx6app.dpdns.org/#download"
             // Consume the extras first to prevent reopening the browser on return.
@@ -736,6 +749,29 @@ class MainActivity : ComponentActivity() {
             if (!isFinishing && !isDestroyed) {
                 activityServicesRuntimeFeature.showDownloadManager()
             }
+        }
+    }
+
+    private fun openGameNotification(gameName: String, platform: String, postUrl: String) {
+        fun normalizedPlatform(value: String): String = value.uppercase().replace("PLAYSTATION", "PS").filter { it.isLetterOrDigit() }
+        val localGame = games.firstOrNull { game ->
+            gameName.isNotBlank() && game.name.equals(gameName, ignoreCase = true) &&
+                (platform.isBlank() || normalizedPlatform(game.platform) == normalizedPlatform(platform))
+        } ?: games.firstOrNull { game -> gameName.isNotBlank() && game.name.equals(gameName, ignoreCase = true) }
+        if (localGame != null) {
+            gameExperienceFeature.showDetails(localGame)
+            return
+        }
+
+        val source = runCatching { android.net.Uri.parse(postUrl) }.getOrNull()
+        val allowedHosts = setOf("marcorx6.blogspot.com", "www.marcorx6.blogspot.com")
+        if (source?.scheme != "https" || source.host !in allowedHosts) {
+            Toast.makeText(this, tr("تعذر العثور على اللعبة في المكتبة."), Toast.LENGTH_LONG).show()
+            return
+        }
+        bloggerRuntimeFeature.refreshGame(postUrl) { refreshed ->
+            if (refreshed != null) gameExperienceFeature.showDetails(refreshed)
+            else Toast.makeText(this, tr("تعذر تحميل معلومات اللعبة من Blogger. تحقق من الاتصال."), Toast.LENGTH_LONG).show()
         }
     }
 
