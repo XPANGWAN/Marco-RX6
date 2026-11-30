@@ -14,12 +14,38 @@ internal class GameLibraryStore(
         persist()
     }
 
+    private fun normalizedPostKey(value: String): String =
+        value.trim().trimEnd('/').lowercase(java.util.Locale.ROOT)
+
     fun upsert(game: Game, existing: Game? = null) {
-        val index = existing?.let(games::indexOf) ?: -1
-        if (index >= 0) {
-            games[index] = game
-        } else {
+        // Blogger edits can finish after a feed refresh has replaced the in-memory
+        // Game instance. Object equality alone is therefore not a safe update key.
+        val existingIndex = existing?.let(games::indexOf) ?: -1
+        val postIds = setOf(game.bloggerPostId, existing?.bloggerPostId.orEmpty())
+            .map(::normalizedPostKey).filter { it.isNotBlank() }.toSet()
+        val postUrls = setOf(game.sourcePostUrl, existing?.sourcePostUrl.orEmpty())
+            .map(::normalizedPostKey).filter { it.isNotBlank() }.toSet()
+
+        val matchingIndexes = games.indices.filter { index ->
+            val candidate = games[index]
+            val samePostId = candidate.bloggerPostId.isNotBlank() &&
+                normalizedPostKey(candidate.bloggerPostId) in postIds
+            val samePostUrl = candidate.sourcePostUrl.isNotBlank() &&
+                normalizedPostKey(candidate.sourcePostUrl) in postUrls
+            val sameOriginalRecord = index == existingIndex ||
+                (existing != null && existing.blogImported && candidate.blogImported &&
+                    candidate.name.trim().equals(existing.name.trim(), ignoreCase = true) &&
+                    candidate.platform.trim().equals(existing.platform.trim(), ignoreCase = true))
+            samePostId || samePostUrl || sameOriginalRecord
+        }
+
+        if (matchingIndexes.isEmpty()) {
             games.add(0, game)
+        } else {
+            val keepIndex = existingIndex.takeIf { it in matchingIndexes } ?: matchingIndexes.first()
+            games[keepIndex] = game
+            // Also collapse older duplicates for the same Blogger post in one pass.
+            matchingIndexes.asReversed().filter { it != keepIndex }.forEach(games::removeAt)
         }
         persist()
     }
