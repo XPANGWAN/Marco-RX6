@@ -6,11 +6,13 @@ package com.marcorx6.library.data
  */
 internal class GameLibraryStore(
     private val games: MutableList<Game>,
-    private val persist: () -> Unit
+    private val persist: () -> Unit,
+    private val isDeletedBloggerPost: (Game) -> Boolean = { false },
+    private val rememberDeletedBloggerPost: (Game) -> Unit = {}
 ) {
     fun replaceAll(replacement: List<Game>) {
         games.clear()
-        games.addAll(replacement)
+        games.addAll(replacement.filterNot(isDeletedBloggerPost))
         persist()
     }
 
@@ -18,6 +20,7 @@ internal class GameLibraryStore(
         value.trim().trimEnd('/').lowercase(java.util.Locale.ROOT)
 
     fun upsert(game: Game, existing: Game? = null) {
+        if (isDeletedBloggerPost(game)) return
         // Blogger edits can finish after a feed refresh has replaced the in-memory
         // Game instance. Object equality alone is therefore not a safe update key.
         val existingIndex = existing?.let(games::indexOf) ?: -1
@@ -63,12 +66,20 @@ internal class GameLibraryStore(
 
     fun remove(game: Game): Boolean {
         val removed = games.remove(game)
-        if (removed) persist()
+        if (removed) {
+            if (game.bloggerPostId.isNotBlank() || game.sourcePostUrl.isNotBlank()) {
+                // Keep a durable tombstone because the Blogger proxy may still serve
+                // a cached copy after the remote DELETE has already succeeded.
+                rememberDeletedBloggerPost(game)
+            }
+            persist()
+        }
         return removed
     }
 
     fun mergeImported(imported: List<Game>): GameMergeResult {
-        val result = GameLibraryManager.merge(games, imported)
+        val visibleImported = imported.filterNot(isDeletedBloggerPost)
+        val result = GameLibraryManager.merge(games, visibleImported)
         persist()
         return result
     }
