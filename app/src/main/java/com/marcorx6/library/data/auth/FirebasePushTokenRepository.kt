@@ -49,7 +49,7 @@ internal class FirebasePushTokenRepository(
                 mapOf(
                     "token" to token,
                     "platform" to "android",
-                    "blogNotificationsEnabled" to context.getSharedPreferences("notification_settings", Context.MODE_PRIVATE).getBoolean("enabled", false),
+                    "blogNotificationsEnabled" to context.getSharedPreferences("notification_settings", Context.MODE_PRIVATE).getBoolean("enabled", true),
                     "appUpdateNotificationsEnabled" to context.getSharedPreferences("notification_settings", Context.MODE_PRIVATE).getBoolean("app_updates_enabled", true),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ),
@@ -57,7 +57,7 @@ internal class FirebasePushTokenRepository(
             )
             .addOnSuccessListener {
                 val preferences = context.getSharedPreferences("notification_settings", Context.MODE_PRIVATE)
-                val blogEnabled = preferences.getBoolean("enabled", false)
+                val blogEnabled = preferences.getBoolean("enabled", true)
                 val appUpdatesEnabled = preferences.getBoolean("app_updates_enabled", true)
                 android.util.Log.i("MarcoFCM", "FCM device registration saved; blogNotificationsEnabled=$blogEnabled appUpdateNotificationsEnabled=$appUpdatesEnabled")
             }
