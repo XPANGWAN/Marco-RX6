@@ -618,7 +618,7 @@ export default {
       return Response.json({
         service: "marco-rx6-notifications",
         status: "ready",
-        build: "fcm-pipeline-isolation-2026-11-30"
+        build: "blogger-cursor-gap-recovery-2026-11-30"
       });
     }
     return new Response("Use the scheduled trigger.", { status: 200 });
