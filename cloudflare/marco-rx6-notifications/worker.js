@@ -40,10 +40,12 @@ async function accessToken(env) {
   const account = JSON.parse(env.FCM_SERVICE_ACCOUNT_JSON || "");
   if (
     account.project_id !== "marco-rx6-v2" ||
-    account.client_email !== "firebase-adminsdk-fbsvc@marco-rx6-v2.iam.gserviceaccount.com" ||
-    !account.private_key
+    typeof account.client_email !== "string" ||
+    !account.client_email.endsWith("@marco-rx6-v2.iam.gserviceaccount.com") ||
+    typeof account.private_key !== "string" ||
+    !account.private_key.includes("BEGIN PRIVATE KEY")
   ) {
-    throw new Error("FCM_SERVICE_ACCOUNT_JSON must belong to the configured MARCO RX6 Firebase service account");
+    throw new Error("FCM_SERVICE_ACCOUNT_JSON must be a valid service account from project marco-rx6-v2");
   }
   const now = Math.floor(Date.now() / 1000);
   const header = encodeJson({ alg: "RS256", typ: "JWT" });
@@ -155,6 +157,13 @@ function extractPostImage(entry, html) {
   }
   return "";
 }
+function platformLabel(entry) {
+  const categories = Array.isArray(entry?.category)
+    ? entry.category.map(item => String(item?.term || "")).join(" ")
+    : "";
+  const match = categories.match(/(?:PLAYSTATION\\s*|PS)\\s*[-_ ]?([2345])(?:\\b|[^A-Z0-9])/i);
+  return match ? "PlayStation " + match[1] : "";
+}
 function parsePost(entry) {
   const id = entry?.id?.$t || "";
   const title = entry?.title?.$t || "";
@@ -162,7 +171,8 @@ function parsePost(entry) {
   const link = links.find(item => item.rel === "alternate" && String(item.href || "").startsWith("https://"))?.href || "";
   const html = entry?.content?.$t || entry?.summary?.$t || "";
   const imageUrl = extractPostImage(entry, html);
-  return id && title ? { id, title: title.slice(0, 120), link, imageUrl } : null;
+  const platform = platformLabel(entry);
+  return id && title ? { id, title: title.slice(0, 120), link, imageUrl, platform } : null;
 }
 async function getBlogCursor(env) {
   const result = await google(env, "notificationControl/blogger");
@@ -226,6 +236,7 @@ async function queueBlogPost(env, userId, post) {
         body: post.title,
         postUrl: post.link,
         gameName: post.title,
+        platform: post.platform || "",
         imageUrl: post.imageUrl || "",
         read: false,
         pushStatus: "pending"
@@ -355,6 +366,10 @@ async function sendOne(env, notification) {
     const value = readString(notification, key);
     if (value) data[key] = value;
   }
+  // Accept the simple "game" field used by manual Firestore smoke tests.
+  if (!data.body) data.body = readString(notification, "game") || data.gameName || "";
+  if (!data.type && data.body) data.type = "blog_game";
+  if (!data.title && data.type === "blog_game") data.title = "لعبة جديدة في MARCO RX6";
   const safeImageUrl = fullSizeBloggerImage(readString(notification, "imageUrl"));
   if (safeImageUrl) data.imageUrl = safeImageUrl;
   data.notificationId = parts[parts.length - 1];
@@ -542,7 +557,7 @@ export default {
       return Response.json({
         service: "marco-rx6-notifications",
         status: "ready",
-        build: "guest-device-push-2026-11-23"
+        build: "fcm-platform-push-2026-11-30"
       });
     }
     return new Response("Use the scheduled trigger.", { status: 200 });
