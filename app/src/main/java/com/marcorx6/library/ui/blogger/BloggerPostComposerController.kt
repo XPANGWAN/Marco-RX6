@@ -11,6 +11,7 @@ import android.widget.ScrollView
 import android.widget.Toast
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import com.marcorx6.library.data.Game
 import com.marcorx6.library.ui.details.GameArticleMediaExtractor
 import org.json.JSONArray
@@ -67,6 +68,30 @@ internal class BloggerPostComposerController(
             return
         }
         if (existing != null) setPendingCoverLocalPath(existing.coverLocalPath)
+
+        // A new, unpublished composition is temporary. Leaving the studio discards
+        // its transient cover selection as well as the form (which is rebuilt on next entry).
+        var hasLeftStudio = false
+        val studioBackCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                leaveStudio()
+            }
+        }
+        fun leaveStudio() {
+            if (hasLeftStudio) return
+            hasLeftStudio = true
+            studioBackCallback.isEnabled = false
+            if (existing == null) {
+                val abandonedCoverPath = pendingCoverLocalPath()
+                if (abandonedCoverPath.isNotBlank()) {
+                    deleteCoverFileIfUnused(abandonedCoverPath)
+                }
+                setPendingCoverLocalPath("")
+                setPendingCoverPublicUrl("")
+                resetCoverUploadFailed()
+            }
+            onBack()
+        }
 
         // Follow the app's saved appearance preference, not the device's system theme.
         // The app supports an in-app dark/light choice that can differ from uiMode.
@@ -416,7 +441,7 @@ internal class BloggerPostComposerController(
             contentDescription = translate("الرجوع من استوديو النشر")
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = rounded(panel(), 14)
-            setOnClickListener { onBack() }
+            setOnClickListener { leaveStudio() }
         }
         toolbar.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
         toolbar.addView(makeText(translate(if (existing == null) "استوديو النشر" else "تحرير المقال"), 19f, studioTextColor, true),
@@ -620,6 +645,8 @@ internal class BloggerPostComposerController(
             }
             insets
         }
+        activity.onBackPressedDispatcher.addCallback(activity, studioBackCallback)
+        studioBackCallback.isEnabled = true
         setContentView(page)
         androidx.core.view.ViewCompat.requestApplyInsets(page)
         applyUnifiedSkin(page)
