@@ -254,3 +254,5 @@ class BloggerFeedParserTest {
     }
 
 }
+
+// Build trigger after the Arabic platform classification fix.
