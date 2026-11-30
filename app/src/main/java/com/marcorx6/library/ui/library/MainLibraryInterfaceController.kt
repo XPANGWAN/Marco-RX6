@@ -343,6 +343,11 @@ internal class MainLibraryInterfaceController(
                 (GameLibraryManager.normalizePlatform(it.platform) ?: it.platform.trim()).equals(platform, true)
             }
             if (count > 0) Triple(platform, platform, count) else null
+        } + listOf("PS2_ARABIC").mapNotNull { key ->
+            val count = snapshot.count {
+                GameLibraryManager.normalizePlatform(it.platform) == key
+            }
+            if (count > 0) Triple(key, "PS2 ARABIC", count) else null
         } + listOf("FAVORITES").mapNotNull { key ->
             val count = snapshot.count { it.isFavorite }
             if (count > 0) Triple(key, tr("المفضلة"), count) else null
@@ -815,7 +820,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        listOf("ALL", "PS5", "PS4", "PS3", "PS2", "PS3_ARABIC", "FAVORITES").forEach { category ->
+        listOf("ALL", "PS5", "PS4", "PS3", "PS2", "PS2_ARABIC", "PS3_ARABIC", "FAVORITES").forEach { category ->
             val chip = TextView(context).apply {
                 text = when (category) {
                     "ALL" -> tr("الكل")
@@ -823,6 +828,7 @@ internal class MainLibraryInterfaceController(
                     "PS4" -> "PS4"
                     "PS3" -> "PS3"
                     "PS2" -> "PS2"
+                    "PS2_ARABIC" -> "PS2 ARABIC"
                     "PS3_ARABIC" -> tr("PS3 Arabic")
                     "FAVORITES" -> tr("المفضلة")
                     else -> category
