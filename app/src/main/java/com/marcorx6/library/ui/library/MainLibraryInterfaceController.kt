@@ -348,7 +348,7 @@ internal class MainLibraryInterfaceController(
                 "PS2_ARABIC" -> "PS2 ARABIC"
                 else -> platform
             }
-            if (count > 0) Triple(platform, label, count) else null
+            Triple(platform, label, count)
         } + listOf("FAVORITES").mapNotNull { key ->
             val count = snapshot.count { it.isFavorite }
             if (count > 0) Triple(key, tr("المفضلة"), count) else null
