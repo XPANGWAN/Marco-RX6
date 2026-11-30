@@ -50,7 +50,7 @@ jobs:
                 const value = JSON.parse(process.env.BUILD_RESPONSE || "{}");
                 if (value.service === "marco-rx6-notifications" &&
                     value.status === "ready" &&
-                    value.build === "fcm-pipeline-isolation-2026-11-30") process.exit(0);
+                    value.build === "blogger-cursor-gap-recovery-2026-11-30") process.exit(0);
               } catch (_) {}
               process.exit(1);
             '; then
