@@ -176,7 +176,12 @@ internal class GameLibraryRenderer(
             return
         }
 
-        val gridMode = selected in setOf("PS2", "PS3", "PS4", "PS5", "PS3_ARABIC", "FAVORITES") || selected.startsWith("SECTION:")
+        // Platform detail screens use a vertical two-column grid, not the horizontal
+        // cover rail reserved for the combined ALL discovery screen.
+        val gridMode = selected in setOf(
+            "PS1", "PS2", "PS3", "PS4", "PS5",
+            "PS3_ARABIC", "PS2_ARABIC", "BLOG", "FAVORITES"
+        ) || selected.startsWith("SECTION:")
         val sectioned = selected == "ALL" || selected == "BLOG"
         val priority = listOf("PS1", "PS2", "PS3", "PS4", "PS5", "PS3_ARABIC", "BLOG")
         // Remove invisible bidi/zero-width marks before grouping so visually identical
