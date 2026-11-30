@@ -43,10 +43,27 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
         // A release can reach the same installation through more than one
         // registered FCM token or a retried server delivery. Collapse every
         // app-update push for the same version into one durable local key.
-        val notificationKey = if (data["type"] == "app_update") {
-            val version = data["version"]?.takeIf { it.isNotBlank() }
-            if (version != null) "app_update:$version" else rawNotificationKey
-        } else rawNotificationKey
+        val notificationKey = when (data["type"]) {
+            "app_update" -> {
+                val version = data["version"]?.takeIf { it.isNotBlank() }
+                if (version != null) "app_update:$version" else rawNotificationKey
+            }
+            "blog_game", "game" -> {
+                // One physical phone can temporarily be registered under more than
+                // one Firebase user. Those user-scoped documents can describe the
+                // same Blogger post, so dedupe game pushes by the post identity,
+                // not by each user's different Firestore notification document ID.
+                val postUrl = data["postUrl"]?.trim()?.trimEnd('/')?.lowercase().orEmpty()
+                val gameName = data["gameName"]?.trim()?.replace(Regex("\\s+"), " ")?.lowercase().orEmpty()
+                val platform = data["platform"]?.trim()?.lowercase().orEmpty()
+                when {
+                    postUrl.isNotBlank() -> "game:$postUrl"
+                    gameName.isNotBlank() -> "game:$platform:$gameName"
+                    else -> rawNotificationKey
+                }
+            }
+            else -> rawNotificationKey
+        }
         val title = data["title"]?.take(80)
             ?: message.notification?.title?.take(80)
             ?: "MARCO"
