@@ -161,7 +161,7 @@ function platformLabel(entry) {
   const categories = Array.isArray(entry?.category)
     ? entry.category.map(item => String(item?.term || "")).join(" ")
     : "";
-  const match = categories.match(/(?:PLAYSTATION\\s*|PS)\\s*[-_ ]?([2345])(?:\\b|[^A-Z0-9])/i);
+  const match = categories.match(/(?:PLAYSTATION\s*|PS)\s*[-_ ]?([2345])(?:\b|[^A-Z0-9])/i);
   return match ? "PlayStation " + match[1] : "";
 }
 function parsePost(entry) {
