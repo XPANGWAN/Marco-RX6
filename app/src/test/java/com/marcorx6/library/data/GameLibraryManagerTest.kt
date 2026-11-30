@@ -85,6 +85,20 @@ class GameLibraryManagerTest {
             listOf(ps2), " ps2 ", "", "", "", "LATEST"))
     }
 
+    @Test fun blogSectionShowsOnlyPostsAssignedToBlogPlatform() {
+        val ps2 = game("PS2 Game", "PS2")
+        val ps3 = game("PS3 Game", "PS3")
+        val blog = game("Unclassified Blog Post", "BLOG")
+        val games = listOf(ps2, ps3, blog)
+
+        assertEquals(3, GameLibraryManager.filterAndSort(
+            games, "ALL", "", "", "", "LATEST").size)
+        assertEquals(
+            listOf(blog),
+            GameLibraryManager.filterAndSort(games, "BLOG", "", "", "", "LATEST")
+        )
+    }
+
     @Test fun ps2ArabicIsIndependentFromRegularPs2() {
         val regular = game("Regular PS2", "PS2")
         val arabic = game("Arabic PS2", "PS2_ARABIC")
