@@ -177,9 +177,9 @@ internal class GameLibraryRenderer(
             return
         }
 
-        val gridMode = selected in setOf("PS2", "PS3", "PS4", "PS5", "PS3_ARABIC", "FAVORITES") || selected.startsWith("SECTION:")
+        val gridMode = selected in setOf("PS2", "PS2_ARABIC", "PS3", "PS4", "PS5", "PS3_ARABIC", "FAVORITES") || selected.startsWith("SECTION:")
         val sectioned = selected == "ALL" || selected == "BLOG"
-        val priority = listOf("PS1", "PS2", "PS3", "PS4", "PS5", "PS3_ARABIC", "BLOG")
+        val priority = listOf("PS1", "PS2", "PS2_ARABIC", "PS3", "PS4", "PS5", "PS3_ARABIC", "BLOG")
         // Remove invisible bidi/zero-width marks before grouping so visually identical
         // platform names cannot produce duplicate sections in Arabic locale.
         fun canonicalPlatform(raw: String): String {
@@ -204,6 +204,7 @@ internal class GameLibraryRenderer(
 
         sections.forEach { (platform, sectionGames) ->
             val sectionTitle = when (platform) {
+                "PS2_ARABIC" -> "PS2 ARABIC"
                 "PS3_ARABIC" -> "PS3 ARABIC"
                 else -> platform
             }
@@ -214,7 +215,7 @@ internal class GameLibraryRenderer(
                 layoutDirection = activity.resources.configuration.layoutDirection
                 setPadding(dp(3), dp(15), dp(3), dp(9))
             }
-            val platformTitle = makeText(platform, 16f, white, true).apply {
+            val platformTitle = makeText(sectionTitle, 16f, white, true).apply {
                 textDirection = View.TEXT_DIRECTION_LTR
                 gravity = Gravity.CENTER_VERTICAL
             }
