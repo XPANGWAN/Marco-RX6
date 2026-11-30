@@ -5,6 +5,7 @@ import com.marcorx6.library.ui.*
 import com.marcorx6.library.data.Game
 import com.marcorx6.library.data.GameLibraryStore
 import com.marcorx6.library.data.GameRepository
+import com.marcorx6.library.data.DeletedBloggerPostRegistry
 import androidx.activity.ComponentActivity
 
 /**
@@ -16,13 +17,19 @@ internal class GameDataRuntimeFeature(
     val games: MutableList<Game> = mutableListOf()
 
     private val gameRepository by lazy { GameRepository(activity.applicationContext) }
+    private val deletedBloggerPosts by lazy { DeletedBloggerPostRegistry(activity.applicationContext) }
 
     private val persistenceController by lazy {
         GamePersistenceController(gameRepository, games) { loadOfflineCatalog() }
     }
 
     val libraryStore by lazy {
-        GameLibraryStore(games) { saveGames() }
+        GameLibraryStore(
+            games = games,
+            persist = ::saveGames,
+            isDeletedBloggerPost = deletedBloggerPosts::contains,
+            rememberDeletedBloggerPost = deletedBloggerPosts::add
+        )
     }
 
     fun saveGames() = persistenceController.save()
