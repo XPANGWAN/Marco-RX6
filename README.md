@@ -22,7 +22,6 @@
   <img src="https://img.shields.io/github/v/release/XPANGWAN/Marco-RX6?style=flat-square&label=Latest%20release&color=777777" alt="Latest release">
   <img src="https://img.shields.io/badge/Android-8.0%2B-777777?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later">
   <img src="https://img.shields.io/badge/Languages-4-777777?style=flat-square" alt="Four languages">
-  <img src="https://img.shields.io/github/license/XPANGWAN/Marco-RX6?style=flat-square&color=777777" alt="License">
 </p>
 
 </div>
@@ -325,3 +324,12 @@ The project integrates Android platform components and services including Fireba
 </div>
 
 </div>
+
+
+## Copyright and third-party licenses
+
+Original MARCO RX6 project materials are protected by the project's
+[Copyright and ownership notice](COPYRIGHT.md) and [LICENSE](LICENSE).
+Third-party libraries and assets remain governed by their respective licenses;
+see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Public repository access
+does not grant permission to reuse proprietary MARCO RX6 code or branding.
