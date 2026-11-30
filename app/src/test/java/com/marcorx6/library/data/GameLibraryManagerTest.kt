@@ -135,7 +135,7 @@ class GameLibraryManagerTest {
             bloggerHtml = "<article>updated</article>"
         )
         val current = mutableListOf(original, duplicate)
-        val store = GameLibraryStore(current) {}
+        val store = GameLibraryStore(current, persist = {}) {}
         store.upsert(saved, staleExisting)
         assertEquals(1, current.size)
         assertEquals("Updated title", current.single().name)
