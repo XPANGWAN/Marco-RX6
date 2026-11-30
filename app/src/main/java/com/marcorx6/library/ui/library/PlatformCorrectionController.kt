@@ -14,7 +14,7 @@ internal class PlatformCorrectionController(
     private val translate: (String) -> String = { it }
 ) {
     fun show(game: Game) {
-        val choices = arrayOf("PS2", "PS3", "PS4")
+        val choices = arrayOf("PS1", "PS2", "PS3", "PS3 ARABIC", "PS4", "PS5", "BLOG")
         AlertDialog.Builder(activity)
             .setTitle(translate("اختر المنصة"))
             .setItems(choices) { _, which ->
