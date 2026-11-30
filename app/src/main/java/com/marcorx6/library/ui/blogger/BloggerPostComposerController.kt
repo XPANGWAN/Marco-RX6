@@ -72,25 +72,27 @@ internal class BloggerPostComposerController(
         // A new, unpublished composition is temporary. Leaving the studio discards
         // its transient cover selection as well as the form (which is rebuilt on next entry).
         var hasLeftStudio = false
+        lateinit var leaveStudio: () -> Unit
         val studioBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 leaveStudio()
             }
         }
-        fun leaveStudio() {
-            if (hasLeftStudio) return
-            hasLeftStudio = true
-            studioBackCallback.isEnabled = false
-            if (existing == null) {
-                val abandonedCoverPath = pendingCoverLocalPath()
-                if (abandonedCoverPath.isNotBlank()) {
-                    deleteCoverFileIfUnused(abandonedCoverPath)
+        leaveStudio = {
+            if (!hasLeftStudio) {
+                hasLeftStudio = true
+                studioBackCallback.isEnabled = false
+                if (existing == null) {
+                    val abandonedCoverPath = pendingCoverLocalPath()
+                    if (abandonedCoverPath.isNotBlank()) {
+                        deleteCoverFileIfUnused(abandonedCoverPath)
+                    }
+                    setPendingCoverLocalPath("")
+                    setPendingCoverPublicUrl("")
+                    resetCoverUploadFailed()
                 }
-                setPendingCoverLocalPath("")
-                setPendingCoverPublicUrl("")
-                resetCoverUploadFailed()
+                onBack()
             }
-            onBack()
         }
 
         // Follow the app's saved appearance preference, not the device's system theme.
