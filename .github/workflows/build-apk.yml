@@ -176,3 +176,5 @@ jobs:
               --title "$TITLE" \
               --notes-file "${{ steps.release_version.outputs.notes }}"
           fi
+
+# Rebuild trigger: retry the cancelled 8.45 APK build on main.
