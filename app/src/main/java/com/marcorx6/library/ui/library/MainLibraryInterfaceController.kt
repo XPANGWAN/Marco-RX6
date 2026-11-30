@@ -335,8 +335,8 @@ internal class MainLibraryInterfaceController(
 
         val cards = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val platformOrder = listOf(
-            "PS5", "PS4", "PS3", "PS2", "PS1",
-            "PS3_ARABIC", "PS2_ARABIC", "BLOG"
+            "PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC",
+            "PS4", "PS5", "BLOG"
         )
         val platformRows = platformOrder.mapNotNull { platform ->
             val count = snapshot.count { game ->
@@ -349,9 +349,9 @@ internal class MainLibraryInterfaceController(
                 else -> platform
             }
             Triple(platform, label, count)
-        } + listOf("FAVORITES").mapNotNull { key ->
+        } + listOf("FAVORITES").map { key ->
             val count = snapshot.count { it.isFavorite }
-            if (count > 0) Triple(key, tr("المفضلة"), count) else null
+            Triple(key, tr("المفضلة"), count)
         }
 
         platformRows.forEach { (key, label, count) ->
