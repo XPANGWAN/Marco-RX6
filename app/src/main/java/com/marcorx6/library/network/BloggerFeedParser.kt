@@ -125,6 +125,18 @@ internal object BloggerFeedParser {
             normalizePlatform(term)?.takeIf { it in setOf("PS3_ARABIC", "PS2_ARABIC", "PS2_PORT_PS4", "PS2_PORT_PS3") }
         }
         if (specific != null) return specific
+
+        // Some Blogger posts store the console and Arabic-language marker as
+        // separate labels (for example: "PS2" + "معربة" or "Arabic Games").
+        val hasArabicMarker = terms.any { term ->
+            val label = term.lowercase(Locale.ROOT)
+            label.contains("arabic") || label.contains("عرب") || label.contains("معرب")
+        }
+        if (hasArabicMarker) {
+            val console = terms.firstNotNullOfOrNull(::normalizePlatform)
+            if (console == "PS2") return "PS2_ARABIC"
+            if (console == "PS3") return "PS3_ARABIC"
+        }
         return terms.firstNotNullOfOrNull(::normalizePlatform)
     }
 
