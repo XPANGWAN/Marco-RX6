@@ -44,11 +44,20 @@ jobs:
         run: |
           for attempt in {1..12}; do
             response="$(curl --fail --silent --show-error https://marco-rx6-notifications.xpangwan.workers.dev/health || true)"
-            if echo "$response" | grep -q '"build":"fcm-pipeline-isolation-2026-11-30"'; then
-              echo "$response"
+            echo "Health check attempt $attempt: ${response:-NO_RESPONSE}"
+            if BUILD_RESPONSE="$response" node -e '
+              try {
+                const value = JSON.parse(process.env.BUILD_RESPONSE || "{}");
+                if (value.service === "marco-rx6-notifications" &&
+                    value.status === "ready" &&
+                    value.build === "fcm-pipeline-isolation-2026-11-30") process.exit(0);
+              } catch (_) {}
+              process.exit(1);
+            '; then
+              echo "Production Worker build verified."
               exit 0
             fi
             sleep 5
           done
-          echo "Production Worker health check did not report the expected build."
+          echo "Production Worker health check did not report the expected build. Last response: ${response:-NO_RESPONSE}"
           exit 1
