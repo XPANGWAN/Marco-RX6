@@ -90,6 +90,7 @@ class GameLibraryManagerTest {
         val arabic = game("Arabic PS2", "PS2_ARABIC")
         val games = listOf(regular, arabic)
 
+        assertEquals("PS2_ARABIC", GameLibraryManager.normalizePlatform("بلايستيشن 2 معربة"))
         assertEquals(
             listOf(arabic),
             GameLibraryManager.filterAndSort(games, "PS2_ARABIC", "", "", "", "LATEST")
