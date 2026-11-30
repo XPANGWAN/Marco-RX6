@@ -543,7 +543,7 @@ export default {
       return Response.json({
         service: "marco-rx6-notifications",
         status: "ready",
-        build: "guest-device-push-2026-11-23"
+        build: "fcm-account-validation-2026-11-30"
       });
     }
     return new Response("Use the scheduled trigger.", { status: 200 });
