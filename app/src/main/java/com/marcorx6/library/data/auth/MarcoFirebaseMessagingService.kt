@@ -33,6 +33,10 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         val data = message.data
+        android.util.Log.i(
+            "MarcoFCM",
+            "Push received: messageId=${message.messageId.orEmpty()} type=${data["type"].orEmpty()} keys=${data.keys.sorted()}"
+        )
         val rawNotificationKey = data["notificationId"]?.takeIf { it.isNotBlank() }
             ?: message.messageId?.takeIf { it.isNotBlank() }
             ?: "${data["type"].orEmpty()}:${data["title"].orEmpty()}:${data["body"].orEmpty()}"
@@ -118,9 +122,13 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
                 this,
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
-        ) return
+        ) {
+            android.util.Log.w("MarcoFCM", "Push received but not displayed: POST_NOTIFICATIONS permission is denied")
+            return
+        }
 
         notifyOnce(notificationKey, notification)
+        android.util.Log.i("MarcoFCM", "Push notification posted: type=${data["type"].orEmpty()}")
     }
 
     /**
