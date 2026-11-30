@@ -334,15 +334,21 @@ internal class MainLibraryInterfaceController(
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val cards = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val primaryPlatforms = listOf("PS5", "PS4", "PS3")
-        val platformRows = primaryPlatforms.map { platform ->
-            val count = snapshot.count { LibrarySectionCatalog.matchesPlatform(it, platform) }
-            Triple(platform, platform, count)
-        } + listOf("PS2").mapNotNull { platform ->
-            val count = snapshot.count {
-                (GameLibraryManager.normalizePlatform(it.platform) ?: it.platform.trim()).equals(platform, true)
+        val platformOrder = listOf(
+            "PS5", "PS4", "PS3", "PS2", "PS1",
+            "PS3_ARABIC", "PS2_ARABIC", "BLOG"
+        )
+        val platformRows = platformOrder.mapNotNull { platform ->
+            val count = snapshot.count { game ->
+                (GameLibraryManager.normalizePlatform(game.platform) ?: game.platform.trim())
+                    .equals(platform, ignoreCase = true)
             }
-            if (count > 0) Triple(platform, platform, count) else null
+            val label = when (platform) {
+                "PS3_ARABIC" -> "PS3 ARABIC"
+                "PS2_ARABIC" -> "PS2 ARABIC"
+                else -> platform
+            }
+            if (count > 0) Triple(platform, label, count) else null
         } + listOf("FAVORITES").mapNotNull { key ->
             val count = snapshot.count { it.isFavorite }
             if (count > 0) Triple(key, tr("المفضلة"), count) else null
@@ -815,7 +821,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        listOf("ALL", "PS5", "PS4", "PS3", "PS2", "PS3_ARABIC", "FAVORITES").forEach { category ->
+        listOf("ALL", "PS5", "PS4", "PS3", "PS2", "PS1", "PS3_ARABIC", "PS2_ARABIC", "BLOG", "FAVORITES").forEach { category ->
             val chip = TextView(context).apply {
                 text = when (category) {
                     "ALL" -> tr("الكل")
@@ -823,7 +829,10 @@ internal class MainLibraryInterfaceController(
                     "PS4" -> "PS4"
                     "PS3" -> "PS3"
                     "PS2" -> "PS2"
-                    "PS3_ARABIC" -> tr("PS3 Arabic")
+                    "PS1" -> "PS1"
+                    "PS3_ARABIC" -> "PS3 ARABIC"
+                    "PS2_ARABIC" -> "PS2 ARABIC"
+                    "BLOG" -> "BLOG"
                     "FAVORITES" -> tr("المفضلة")
                     else -> category
                 }
