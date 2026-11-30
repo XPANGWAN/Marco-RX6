@@ -138,8 +138,9 @@ internal object GameLibraryManager {
             "PS3", "PS2_PORT_PS3" -> 2
             "PS4", "PS2_PORT_PS4" -> 3
             "PS5" -> 4
-            "PS3_ARABIC" -> 5
-            "BLOG" -> 6
+            "PS2_ARABIC" -> 5
+            "PS3_ARABIC" -> 6
+            "BLOG" -> 7
             "PSP" -> 7
             else -> 8
         }
