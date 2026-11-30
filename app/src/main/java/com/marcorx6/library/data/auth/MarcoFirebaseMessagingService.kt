@@ -53,6 +53,10 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
             .getString("language", "ar") ?: "ar"
         val localizedTitle = LanguageTranslator.translate(title, language)
         val localizedBody = LanguageTranslator.translate(body, language)
+        // Keep platform names in English as requested; do not run them through translation.
+        val displayTitle = if (data["type"] == "blog_game") {
+            data["platform"]?.take(40)?.takeIf { it.isNotBlank() } ?: localizedTitle
+        } else localizedTitle
 
         val channelId = "marco_social_updates"
         ensureChannel(channelId)
@@ -84,7 +88,7 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
         )
         val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification_marco)
-            .setContentTitle(localizedTitle)
+            .setContentTitle(displayTitle)
             .setContentText(localizedBody)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
