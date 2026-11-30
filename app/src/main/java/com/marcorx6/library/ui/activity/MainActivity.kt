@@ -58,6 +58,9 @@ class MainActivity : ComponentActivity() {
 
     // While the library is being rebuilt, Back must remain free to finish the Activity.
     private var renderingMainLibrary = false
+    // A game push received on a cold launch must wait until the splash/startup
+    // sequence has completed and the library data/UI are ready for navigation.
+    private var startupReady = false
 
     private val secondaryScreenBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -619,7 +622,13 @@ class MainActivity : ComponentActivity() {
             createNotificationChannel = activityServicesRuntimeFeature::createNotificationChannel,
             loadGames = gameDataRuntimeFeature::loadGames,
             restoreAdminSession = { bloggerRuntimeFeature.refreshAccess() },
-            createInterface = ::createInterface,
+            createInterface = {
+                createInterface()
+                startupReady = true
+                // A notification can launch MainActivity before the splash finishes.
+                // Replay its still-unconsumed intent only after the main UI is ready.
+                handleDownloadNotificationIntent()
+            },
             showStartupExperience = { onStartupFinished ->
                 if (!startupExperienceShown) {
                     startupExperienceShown = true
@@ -710,6 +719,12 @@ class MainActivity : ComponentActivity() {
     private fun handleDownloadNotificationIntent() {
         val pushType = intent.getStringExtra("push_type")
         if (pushType == "blog_game" || pushType == "game") {
+            if (!startupReady) {
+                com.marcorx6.library.AppDiagnostics.log(
+                    "INFO", "MarcoPush", "Game notification deferred until startup is complete"
+                )
+                return
+            }
             val gameName = intent.getStringExtra("push_gameName").orEmpty()
             val platform = intent.getStringExtra("push_platform").orEmpty()
             val postUrl = intent.getStringExtra("push_postUrl").orEmpty()
