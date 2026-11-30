@@ -172,11 +172,15 @@ function parsePost(entry) {
   const html = entry?.content?.$t || entry?.summary?.$t || "";
   const imageUrl = extractPostImage(entry, html);
   const platform = platformLabel(entry);
-  return id && title ? { id, title: title.slice(0, 120), link, imageUrl, platform } : null;
+  const publishedAt = entry?.published?.$t || "";
+  return id && title ? { id, title: title.slice(0, 120), link, imageUrl, platform, publishedAt } : null;
 }
 async function getBlogCursor(env) {
   const result = await google(env, "notificationControl/blogger");
-  return result.body?.fields?.lastPostId?.stringValue || "";
+  return {
+    id: result.body?.fields?.lastPostId?.stringValue || "",
+    updatedAt: result.body?.fields?.updatedAt?.timestampValue || ""
+  };
 }
 async function saveBlogCursor(env, postId) {
   const token = await accessToken(env);
@@ -260,12 +264,15 @@ async function pollBlogger(env) {
   const firstPage = await fetchBloggerPage(1);
   if (!firstPage.length) return { queued: 0, baseline: false };
   const newest = firstPage[0];
-  const previous = await getBlogCursor(env);
+  const cursor = await getBlogCursor(env);
+  const previous = cursor.id;
   console.log("MARCO Blogger feed diagnostic", JSON.stringify({
     entries: firstPage.length,
     newestPostId: newest.id,
     newestHasImage: Boolean(newest.imageUrl),
-    cursorPresent: Boolean(previous)
+    newestPublishedAt: newest.publishedAt,
+    cursorPresent: Boolean(previous),
+    cursorUpdatedAtPresent: Boolean(cursor.updatedAt)
   }));
   if (!previous) {
     await saveBlogCursor(env, newest.id);
@@ -286,14 +293,50 @@ async function pollBlogger(env) {
   }
 
   if (previousIndex < 0) {
-    console.warn("MARCO Blogger cursor not found after paginated scan; preserving cursor", JSON.stringify({
-      visiblePosts: scanned.length,
-      pagesFetched,
-      cursorPreserved: true
+    // Blogger's public feed may expose only a rolling window of older posts.
+    // When the saved ID falls outside that window, recover only posts published
+    // after the timestamp at which that cursor was saved. This avoids replaying
+    // the visible historical feed while allowing genuinely new posts through.
+    const cursorTime = Date.parse(cursor.updatedAt || "");
+    const recoverable = Number.isFinite(cursorTime)
+      ? scanned.filter(post => {
+          const publishedTime = Date.parse(post.publishedAt || "");
+          return Number.isFinite(publishedTime) && publishedTime > cursorTime;
+        })
+      : [];
+    if (!recoverable.length) {
+      console.warn("MARCO Blogger cursor gap has no safely identifiable new posts; preserving cursor", JSON.stringify({
+        visiblePosts: scanned.length,
+        pagesFetched,
+        cursorUpdatedAtPresent: Boolean(cursor.updatedAt),
+        cursorPreserved: true
+      }));
+      return {
+        queued: 0, baseline: false, cursorGap: true,
+        scannedPosts: scanned.length, pagesFetched, cursorPreserved: true,
+        recoverablePosts: 0
+      };
+    }
+    const users = await optedInUsers(env, "blog_game");
+    console.log("MARCO Blogger cursor-gap recovery diagnostic", JSON.stringify({
+      recoverablePosts: recoverable.length,
+      optedInUsers: users.length,
+      pagesFetched
     }));
+    if (!users.length) return {
+      queued: 0, baseline: false, cursorGap: true, awaitingOptedInUsers: true,
+      recoverablePosts: recoverable.length, pagesFetched
+    };
+    for (const post of recoverable.reverse()) {
+      for (const userId of users) await queueBlogPost(env, userId, post);
+    }
+    await saveBlogCursor(env, newest.id);
     return {
-      queued: 0, baseline: false, cursorGap: true,
-      scannedPosts: scanned.length, pagesFetched, cursorPreserved: true
+      queued: recoverable.length * users.length,
+      baseline: false,
+      cursorGapRecovered: true,
+      recoveredPosts: recoverable.length,
+      pagesFetched
     };
   }
   if (previousIndex === 0) return { queued: 0, baseline: false, pagesFetched };
