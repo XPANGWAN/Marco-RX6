@@ -413,7 +413,7 @@ async function sendOne(env, notification) {
   if (!data.body) data.body = readString(notification, "game") || data.gameName || "";
   if (!data.type && data.body) data.type = "blog_game";
   if (!data.title && data.type === "blog_game") data.title = "لعبة جديدة في MARCO RX6";
-  const safeImageUrl = fullSizeBloggerImage(readString(notification, "imageUrl"));
+  const safeImageUrl = fullSizeBloggerImage(readString(notification, "imageUrl") || readString(notification, "coverUrl"));
   if (safeImageUrl) data.imageUrl = safeImageUrl;
   data.notificationId = parts[parts.length - 1];
   const devices = await listDevices(env, userId, data.type);
