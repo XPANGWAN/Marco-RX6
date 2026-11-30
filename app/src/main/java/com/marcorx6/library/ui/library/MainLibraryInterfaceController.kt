@@ -821,7 +821,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        listOf("ALL", "PS5", "PS4", "PS3", "PS2", "PS1", "PS3_ARABIC", "PS2_ARABIC", "BLOG", "FAVORITES").forEach { category ->
+        listOf("ALL", "PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC", "PS4", "PS5", "BLOG", "FAVORITES").forEach { category ->
             val chip = TextView(context).apply {
                 text = when (category) {
                     "ALL" -> tr("الكل")
