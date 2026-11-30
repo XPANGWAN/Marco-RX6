@@ -85,6 +85,21 @@ class GameLibraryManagerTest {
             listOf(ps2), " ps2 ", "", "", "", "LATEST"))
     }
 
+    @Test fun ps2ArabicIsIndependentFromRegularPs2() {
+        val regular = game("Regular PS2", "PS2")
+        val arabic = game("Arabic PS2", "PS2_ARABIC")
+        val games = listOf(regular, arabic)
+
+        assertEquals(
+            listOf(arabic),
+            GameLibraryManager.filterAndSort(games, "PS2_ARABIC", "", "", "", "LATEST")
+        )
+        assertEquals(
+            listOf(regular),
+            GameLibraryManager.filterAndSort(games, "PS2", "", "", "", "LATEST")
+        )
+    }
+
     @Test fun searchAndAdvancedFiltersTrimUserInput() {
         val alpha = game("Alpha", "PS2").copy(genre = "Action", releaseYear = "2020")
         assertEquals(listOf(alpha), GameLibraryManager.filterAndSort(
