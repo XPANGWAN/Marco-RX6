@@ -765,7 +765,7 @@ class MainActivity : ComponentActivity() {
 
         val source = runCatching { android.net.Uri.parse(postUrl) }.getOrNull()
         val allowedHosts = setOf("marcorx6.blogspot.com", "www.marcorx6.blogspot.com")
-        if (source?.scheme != "https" || source.host !in allowedHosts) {
+        if (source?.scheme != "https" || source?.host !in allowedHosts) {
             Toast.makeText(this, tr("تعذر العثور على اللعبة في المكتبة."), Toast.LENGTH_LONG).show()
             return
         }
