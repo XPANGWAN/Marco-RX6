@@ -67,7 +67,8 @@ internal class FirebaseAccountController(
     private val games: () -> List<Game>,
     private val loadCover: (ImageView, String, String) -> Unit,
     private val openGameDetails: (Game) -> Unit,
-    private val gameEngagementRepository: GameEngagementRepository
+    private val gameEngagementRepository: GameEngagementRepository,
+    private val openGameNotification: (String, String, String) -> Unit
 ) {
     private val userDocuments = FirebaseUserDocumentRepository()
     private val messaging = FirebaseMessagingRepository()
@@ -1350,13 +1351,13 @@ internal class FirebaseAccountController(
                 // current library game so its local cover or latest URL can still render.
                 val gameName = item.getString("gameName").orEmpty()
                 val platform = item.getString("platform").orEmpty()
-                val linkedGame = if (type == "game" && gameName.isNotBlank()) {
+                val linkedGame = if (type in setOf("game", "blog_game") && gameName.isNotBlank()) {
                     games().firstOrNull {
                         it.name.equals(gameName, ignoreCase = true) &&
                             (platform.isBlank() || it.platform.equals(platform, ignoreCase = true))
                     }
                 } else null
-                val savedCoverUrl = item.getString("coverUrl").orEmpty()
+                val savedCoverUrl = item.getString("coverUrl").orEmpty().ifBlank { item.getString("imageUrl").orEmpty() }
                 val coverLocalPath = linkedGame?.coverLocalPath.orEmpty()
                 val coverImageUrl = linkedGame?.coverUrl?.takeIf { it.isNotBlank() } ?: savedCoverUrl
                 val row = LinearLayout(activity).apply {
@@ -1373,7 +1374,7 @@ internal class FirebaseAccountController(
                         })
                         setStroke(dp(1), if (dark) Color.rgb(75, 82, 94) else Color.rgb(199, 207, 218))
                     }
-                    if (type == "game") {
+                    if (type in setOf("game", "blog_game")) {
                         val cover = ImageView(activity).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
                             clipToOutline = true
@@ -1464,9 +1465,9 @@ internal class FirebaseAccountController(
                         when (type) {
                             "follow" -> if (actorUid.isNotBlank()) showPublicProfile(actorUid)
                             "message" -> if (actorUid.isNotBlank()) openConversation(actorUid)
-                            "game" -> {
+                            "game", "blog_game" -> {
                                 if (linkedGame != null) openGameDetails(linkedGame)
-                                else toast("هذه اللعبة لم تعد متاحة في المكتبة.")
+                                else openGameNotification(gameName, platform, item.getString("postUrl").orEmpty())
                             }
                             "app_update" -> {
                                 val releaseUrl = item.getString("releaseUrl").orEmpty()
