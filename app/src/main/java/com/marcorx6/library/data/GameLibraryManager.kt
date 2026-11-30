@@ -72,7 +72,7 @@ internal object GameLibraryManager {
             normalized == "ps4" || normalized.contains("playstation4") -> "PS4"
             normalized == "ps5" || normalized.contains("playstation5") -> "PS5"
             normalized == "ps3arabic" -> "PS3_ARABIC"
-            normalized == "ps2arabic" -> "PS2_ARABIC"
+            normalized == "ps2arabic" || normalized == "بلايستيشن2معربة" -> "PS2_ARABIC"
             normalized == "ps2ps4" -> "PS2_PORT_PS4"
             normalized == "ps2ps3" || normalized == "ps2portps3" -> "PS2_PORT_PS3"
             normalized == "ps2portps4" -> "PS2_PORT_PS4"
