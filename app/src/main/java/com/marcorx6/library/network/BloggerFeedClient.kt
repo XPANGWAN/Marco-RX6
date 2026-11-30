@@ -29,14 +29,14 @@ internal class BloggerFeedClient(
 
     private val dedicatedSections = listOf(
         SectionFeed(
-            "PS2 معربة",
+            "بلايستيشن 2 معربة",
             "PS2_ARABIC",
             listOf(
                 "PS2 Arabic Games",
                 "PS2 Arabic",
                 "PS2_ARABIC",
                 "ps2arabic",
-                "بلايستيشن 2 معربة",
+                "PS2 معربة",
                 "بلايستيشن 2 معربه"
             )
         ),
