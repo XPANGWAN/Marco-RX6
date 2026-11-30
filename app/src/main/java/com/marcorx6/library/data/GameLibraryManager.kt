@@ -17,20 +17,44 @@ internal object GameLibraryManager {
         var added = 0
         var updated = 0
 
-        // Index existing posts and manual titles once. The previous repeated
-        // indexOfFirst/any scans became quadratic as Blogger catalogs grew.
-        val postIndexes = HashMap<String, Int>(current.size + imported.size)
+        fun postKey(value: String): String =
+            value.trim().trimEnd('/').lowercase(Locale.ROOT)
+
+        // Clean duplicates left by older edit flows before indexing the catalog.
+        val seenPostIds = HashSet<String>()
+        val seenPostUrls = HashSet<String>()
+        val duplicateIndexes = current.indices.filter { index ->
+            val game = current[index]
+            if (!game.blogImported) return@filter false
+            val id = postKey(game.bloggerPostId)
+            val url = postKey(game.sourcePostUrl)
+            val duplicateId = id.isNotBlank() && !seenPostIds.add(id)
+            val duplicateUrl = url.isNotBlank() && !seenPostUrls.add(url)
+            duplicateId || duplicateUrl
+        }
+        duplicateIndexes.asReversed().forEach(current::removeAt)
+
+        // Index both Blogger's immutable post ID and permalink. Editing a post can
+        // change its URL; the Blogger post ID still identifies the same library item.
+        val postIdIndexes = HashMap<String, Int>(current.size + imported.size)
+        val postUrlIndexes = HashMap<String, Int>(current.size + imported.size)
         val manualNames = HashSet<String>(current.size)
         current.forEachIndexed { index, game ->
+            if (game.bloggerPostId.isNotBlank()) {
+                postIdIndexes.putIfAbsent(postKey(game.bloggerPostId), index)
+            }
             if (game.sourcePostUrl.isNotBlank()) {
-                postIndexes.putIfAbsent(game.sourcePostUrl, index)
+                postUrlIndexes.putIfAbsent(postKey(game.sourcePostUrl), index)
             }
             if (!game.blogImported) manualNames.add(game.name.lowercase(Locale.ROOT))
         }
 
         imported.forEach { incoming ->
-            val byPost = if (incoming.sourcePostUrl.isBlank()) null
-                else postIndexes[incoming.sourcePostUrl]
+            val byPostId = incoming.bloggerPostId.takeIf { it.isNotBlank() }
+                ?.let { postIdIndexes[postKey(it)] }
+            val byPostUrl = incoming.sourcePostUrl.takeIf { it.isNotBlank() }
+                ?.let { postUrlIndexes[postKey(it)] }
+            val byPost = byPostId ?: byPostUrl
             if (byPost != null) {
                 val old = current[byPost]
                 current[byPost] = incoming.copy(
@@ -41,18 +65,28 @@ internal object GameLibraryManager {
                     isFavorite = old.isFavorite,
                     genre = old.genre.ifBlank { incoming.genre },
                     releaseYear = old.releaseYear.ifBlank { incoming.releaseYear },
-                    bloggerPostId = incoming.bloggerPostId,
+                    bloggerPostId = incoming.bloggerPostId.ifBlank { old.bloggerPostId },
                     bloggerHtml = incoming.bloggerHtml,
                     bloggerLabels = incoming.bloggerLabels.ifEmpty { old.bloggerLabels }
                 )
+                val updatedGame = current[byPost]
+                if (updatedGame.bloggerPostId.isNotBlank()) {
+                    postIdIndexes[postKey(updatedGame.bloggerPostId)] = byPost
+                }
+                if (updatedGame.sourcePostUrl.isNotBlank()) {
+                    postUrlIndexes[postKey(updatedGame.sourcePostUrl)] = byPost
+                }
                 updated++
             } else {
                 val manualDuplicate = manualNames.contains(incoming.name.lowercase(Locale.ROOT))
                 if (!manualDuplicate) {
                     val newIndex = current.size
                     current.add(incoming)
+                    if (incoming.bloggerPostId.isNotBlank()) {
+                        postIdIndexes.putIfAbsent(postKey(incoming.bloggerPostId), newIndex)
+                    }
                     if (incoming.sourcePostUrl.isNotBlank()) {
-                        postIndexes.putIfAbsent(incoming.sourcePostUrl, newIndex)
+                        postUrlIndexes.putIfAbsent(postKey(incoming.sourcePostUrl), newIndex)
                     }
                     added++
                 }
