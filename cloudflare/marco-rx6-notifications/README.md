@@ -10,9 +10,9 @@ A clean Cloudflare Worker for scheduled Blogger discovery and Firebase Cloud Mes
 - Cron: `*/1 * * * *`
 - Required encrypted secret: `FCM_SERVICE_ACCOUNT_JSON`
 
-The JSON secret must belong to the dedicated service account
-`marco-rx6-notifications@marco-rx6-v2.iam.gserviceaccount.com`
-in project `marco-rx6-v2`. Never commit the JSON or share its private key.
+The JSON secret must be a Google service-account key from project
+`marco-rx6-v2`, with a client email ending in
+`@marco-rx6-v2.iam.gserviceaccount.com`. Never commit the JSON or share its private key.
 
 ## Behavior
 
