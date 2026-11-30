@@ -20,7 +20,7 @@ internal class BlogNotificationScheduler(context: Context) {
         workManager.cancelUniqueWork(BlogNotificationWorker.WORK_NAME)
     }
 
-    fun isEnabled(): Boolean = preferences.getBoolean(KEY_ENABLED, false)
+    fun isEnabled(): Boolean = preferences.getBoolean(KEY_ENABLED, true)
 
     fun isAppUpdateEnabled(): Boolean = preferences.getBoolean(KEY_APP_UPDATE_ENABLED, true)
 
