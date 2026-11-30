@@ -141,4 +141,22 @@ class GameLibraryManagerTest {
         assertEquals("Updated title", current.single().name)
     }
 
+    @Test fun deletedBloggerPostStaysHiddenWhenCachedFeedReturnsIt() {
+        val deleted = game("Deleted game", "PS2").copy(bloggerPostId = "post-789")
+        val current = mutableListOf(deleted)
+        val tombstones = mutableSetOf<String>()
+        val store = GameLibraryStore(
+            games = current,
+            persist = {},
+            isDeletedBloggerPost = { it.bloggerPostId in tombstones },
+            rememberDeletedBloggerPost = { tombstones.add(it.bloggerPostId) }
+        )
+
+        assertTrue(store.remove(deleted))
+        val result = store.mergeImported(listOf(deleted.copy(name = "Cached deleted game")))
+
+        assertEquals(0, result.added)
+        assertTrue(current.isEmpty())
+    }
+
 }
