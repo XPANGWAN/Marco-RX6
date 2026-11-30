@@ -714,7 +714,7 @@ class MainActivity : ComponentActivity() {
             val platform = intent.getStringExtra("push_platform").orEmpty()
             val postUrl = intent.getStringExtra("push_postUrl").orEmpty()
             // Consume the payload before navigation so returning to MARCO cannot reopen it.
-            listOf("push_type", "push_gameName", "push_platform", "push_postUrl").forEach(intent::removeExtra)
+            listOf("push_type", "push_gameName", "push_platform", "push_postUrl").forEach { key -> intent.removeExtra(key) }
             window.decorView.post {
                 if (!isFinishing && !isDestroyed) openGameNotification(gameName, platform, postUrl)
             }
