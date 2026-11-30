@@ -101,12 +101,12 @@ internal object GameLibraryManager {
         return when {
             normalized == "psp" || normalized.contains("playstationportable") -> "PSP"
             normalized == "ps1" || normalized.contains("playstation1") || normalized.contains("playstationone") -> "PS1"
-            (normalized.contains("ps2") || normalized.contains("playstation2")) &&
+            (normalized.contains("ps2") || normalized.contains("playstation2") || normalized.contains("بلايستيشن2")) &&
                 (normalized.contains("arabic") || normalized.contains("عرب") || normalized.contains("معرب")) -> "PS2_ARABIC"
-            normalized == "ps2" || normalized.contains("playstation2") -> "PS2"
-            (normalized.contains("ps3") || normalized.contains("playstation3")) &&
+            normalized == "ps2" || normalized.contains("playstation2") || normalized.contains("بلايستيشن2") -> "PS2"
+            (normalized.contains("ps3") || normalized.contains("playstation3") || normalized.contains("بلايستيشن3")) &&
                 (normalized.contains("arabic") || normalized.contains("عرب") || normalized.contains("معرب")) -> "PS3_ARABIC"
-            normalized == "ps3" || normalized.contains("playstation3") -> "PS3"
+            normalized == "ps3" || normalized.contains("playstation3") || normalized.contains("بلايستيشن3") -> "PS3"
             normalized == "ps4" || normalized.contains("playstation4") -> "PS4"
             normalized == "ps5" || normalized.contains("playstation5") -> "PS5"
             normalized == "ps3arabic" -> "PS3_ARABIC"
