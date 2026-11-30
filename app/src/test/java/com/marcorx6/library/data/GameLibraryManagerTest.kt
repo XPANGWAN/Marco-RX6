@@ -97,4 +97,48 @@ class GameLibraryManagerTest {
         assertEquals(listOf(favorite, regular), GameLibraryManager.filterAndSort(
             listOf(regular, favorite), "ALL", "", "", "", "FAVORITES"))
     }
+    @Test fun blogSectionShowsOnlyExplicitBlogPlatformPosts() {
+        val blog = game("Unclassified post", "BLOG")
+        val ps1 = game("PS1 game", "PS1")
+        val ps3Arabic = game("Arabic PS3 game", "PS3_ARABIC")
+        assertEquals(listOf(blog), GameLibraryManager.filterAndSort(
+            listOf(blog, ps1, ps3Arabic), "BLOG", "", "", "", "LATEST"))
+    }
+
+    @Test fun ps3ArabicPlatformAliasIsRecognized() {
+        assertEquals("PS3_ARABIC", GameLibraryManager.normalizePlatform("PS3 ARABIC"))
+        assertEquals("PS1", GameLibraryManager.normalizePlatform("PS1"))
+    }
+
+    @Test fun mergeUsesBloggerPostIdWhenEditedPostPermalinkChanges() {
+        val old = game("Old title", "PS3").copy(bloggerPostId = "post-123")
+        val edited = game("New title", "PS4").copy(
+            bloggerPostId = "post-123",
+            sourcePostUrl = "https://example.com/new-permalink"
+        )
+        val current = mutableListOf(old)
+        val result = GameLibraryManager.merge(current, listOf(edited))
+        assertEquals(0, result.added)
+        assertEquals(1, result.updated)
+        assertEquals(1, current.size)
+        assertEquals("New title", current.single().name)
+        assertEquals("https://example.com/new-permalink", current.single().sourcePostUrl)
+    }
+
+    @Test fun storeUpsertFindsStaleExistingPostByIdAndRemovesDuplicates() {
+        val original = game("Old title", "PS3").copy(bloggerPostId = "post-456")
+        val duplicate = original.copy(name = "Old title duplicate")
+        val staleExisting = original.copy(name = "Stale in-memory instance")
+        val saved = original.copy(
+            name = "Updated title",
+            sourcePostUrl = "https://example.com/updated-permalink",
+            bloggerHtml = "<article>updated</article>"
+        )
+        val current = mutableListOf(original, duplicate)
+        val store = GameLibraryStore(current) {}
+        store.upsert(saved, staleExisting)
+        assertEquals(1, current.size)
+        assertEquals("Updated title", current.single().name)
+    }
+
 }
