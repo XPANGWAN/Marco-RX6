@@ -204,7 +204,7 @@ async function optedInUsers(env, notificationType) {
     const hasToken = Boolean(readString(device, "token"));
     const enabled = notificationType === "app_update"
       ? device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
-      : device.fields?.blogNotificationsEnabled?.booleanValue === true;
+      : device.fields?.blogNotificationsEnabled?.booleanValue !== false;
     if (hasToken) devicesWithToken++;
     if (hasToken && enabled) {
       enabledDevices++;
@@ -329,7 +329,7 @@ async function listDevices(env, userId, notificationType) {
     const enabled = notificationType === "app_update"
       ? doc.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
       : notificationType === "blog_game"
-        ? doc.fields?.blogNotificationsEnabled?.booleanValue === true
+        ? doc.fields?.blogNotificationsEnabled?.booleanValue !== false
         : true;
     return Boolean(tokenValue) && enabled;
   });
