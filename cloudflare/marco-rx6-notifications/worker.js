@@ -398,20 +398,38 @@ async function sendOne(env, notification) {
   let delivered = 0;
   for (const device of devices) {
     const fcmToken = readString(device, "token");
-    const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
+    const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6/messages:send", {
       method: "POST",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-      body: JSON.stringify({ message: { token: fcmToken, data, android: { priority: "high" } } })
+      body: JSON.stringify({ message: { token: fcmToken, data, android: { priority: "high", ttl: "86400s" } } })
     });
+    const responseText = await response.text();
     if (response.ok) {
       delivered++;
+      let messageName = "";
+      try { messageName = JSON.parse(responseText).name || ""; } catch {}
+      console.log("MARCO FCM accepted", JSON.stringify({
+        notificationId: data.notificationId,
+        messageName,
+        type: data.type || "unknown"
+      }));
     } else {
-      const detail = await response.text();
-      if (detail.includes("UNREGISTERED") || detail.includes("registration-token-not-registered")) {
+      let errorCode = "";
+      try {
+        const parsed = JSON.parse(responseText);
+        errorCode = (parsed.error?.details || []).map(item => item.errorCode || "").filter(Boolean).join(",");
+      } catch {}
+      if (errorCode.includes("UNREGISTERED") ||
+          responseText.includes("UNREGISTERED") ||
+          responseText.includes("registration-token-not-registered")) {
         const deviceName = device.name.split("/documents/")[1];
         await google(env, deviceName, { method: "DELETE" });
+        console.warn("MARCO removed expired FCM registration", JSON.stringify({
+          notificationId: data.notificationId,
+          errorCode: errorCode || "UNREGISTERED"
+        }));
       } else {
-        throw new Error("FCM rejected a message: " + response.status + " " + detail.slice(0, 300));
+        throw new Error("FCM rejected a message: " + response.status + " " + responseText.slice(0, 500));
       }
     }
   }
@@ -564,14 +582,26 @@ export default {
   },
   async scheduled(_event, env, ctx) {
     ctx.waitUntil((async () => {
-      try {
-        const blogger = await pollBlogger(env);
-        const appUpdate = await pollAppUpdate(env);
-        const delivery = await deliverPending(env);
-        console.log("MARCO push cycle complete", JSON.stringify({ blogger, appUpdate, delivery }));
-      } catch (error) {
-        console.error("MARCO push cycle failed:", error.message);
-      }
+      const runStage = async (name, operation) => {
+        try {
+          const result = await operation();
+          console.log("MARCO push stage complete", JSON.stringify({ stage: name, result }));
+          return { ok: true, result };
+        } catch (error) {
+          console.error("MARCO push stage failed", JSON.stringify({
+            stage: name,
+            error: error?.message || String(error),
+            stack: error?.stack || ""
+          }));
+          return { ok: false, error: error?.message || String(error) };
+        }
+      };
+      // A Blogger outage must never prevent already-queued FCM messages from
+      // being delivered. Each pipeline stage is isolated and reports its result.
+      const blogger = await runStage("blogger_discovery", () => pollBlogger(env));
+      const appUpdate = await runStage("app_update_discovery", () => pollAppUpdate(env));
+      const delivery = await runStage("fcm_delivery", () => deliverPending(env));
+      console.log("MARCO push cycle complete", JSON.stringify({ blogger, appUpdate, delivery }));
     })());
   }
 };
