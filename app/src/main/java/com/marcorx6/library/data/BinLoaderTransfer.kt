@@ -152,7 +152,7 @@ internal object BinLoaderTransfer {
             "أدخل عنوان IPv4 صحيحاً لجهاز PS4"
         }
         val parts = host.split('.').map { it.toIntOrNull() ?: -1 }
-        require(parts.all { it in 0..255 } && parts[0] !in setOf(0, 127, 224, 255)) {
+        require(parts.all { it in 0..255 } && parts[0] in 1..223 && parts[0] != 127) {
             "عنوان IP غير صالح"
         }
         return InetAddress.getByName(host)
@@ -216,7 +216,7 @@ internal object BinLoaderTransfer {
 
         val contentId = String(header, 0x40, 48, Charsets.US_ASCII)
             .trim('\u0000', ' ', '\r', '\n')
-        require(contentId.length == 48 && contentId.all { it.code in 0x21..0x7e }) {
+        require(contentId.length in 16..48 && contentId.all { it.code in 0x21..0x7e }) {
             "قيمة Content ID داخل PKG غير صالحة"
         }
         val declaredSize = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getLong(0x20)
@@ -450,7 +450,7 @@ internal object BinLoaderTransfer {
             val keyStart = keyTable + keyOffset
             val valueStart = dataTable + dataOffset
             if (keyStart !in data.indices || length !in 1..65536 ||
-                valueStart < 0 || valueStart + length > data.size) return@repeat
+                valueStart < 0 || valueStart.toLong() + length.toLong() > data.size.toLong()) return@repeat
             val keyEnd = (keyStart until data.size).firstOrNull { data[it] == 0.toByte() } ?: return@repeat
             val key = String(data, keyStart, keyEnd - keyStart, Charsets.US_ASCII)
             if (format == 0x204 || format == 0x4) {
