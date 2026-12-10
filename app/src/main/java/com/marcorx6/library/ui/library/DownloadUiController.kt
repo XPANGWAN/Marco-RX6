@@ -62,8 +62,8 @@ internal class DownloadUiController(
         }
         if (allowBinLoaderChoice) {
             val guessed = android.webkit.URLUtil.guessFileName(secureLink, contentDisposition, hintedMimeType)
-            val pkgName = if (guessed.substringBeforeLast('.', "").equals("download", true) &&
-                title.endsWith(".pkg", true)) title else guessed
+            val pkgName = if (guessed.endsWith(".pkg", true)) guessed
+                else if (title.endsWith(".pkg", true)) title else guessed
             if (pkgName.endsWith(".pkg", true)) {
                 val choices = arrayOf("تنزيل إلى الهاتف", "تثبيت على PS4 عبر BinLoader")
                 AlertDialog.Builder(activity)
