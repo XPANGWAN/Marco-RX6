@@ -65,9 +65,9 @@ internal class DownloadUiController(
             val pkgName = if (guessed.endsWith(".pkg", true)) guessed
                 else if (title.endsWith(".pkg", true)) title else guessed
             if (pkgName.endsWith(".pkg", true)) {
-                val choices = arrayOf("تنزيل إلى الهاتف", "تثبيت على PS4 عبر BinLoader")
+                val choices = arrayOf(translate("تنزيل إلى الهاتف"), translate("تثبيت على PS4 عبر BinLoader"))
                 AlertDialog.Builder(activity)
-                    .setTitle("طريقة التعامل مع ملف PKG")
+                    .setTitle(translate("طريقة التعامل مع ملف PKG"))
                     .setItems(choices) { _, which ->
                         if (which == 0) {
                             enqueueGameDownload(
@@ -76,21 +76,21 @@ internal class DownloadUiController(
                             )
                         } else if (which == 1) {
                             val address = android.widget.EditText(activity).apply {
-                                hint = "PS4 IP (مثال: 192.168.1.50)"
+                                hint = translate("PS4 IP (مثال: 192.168.1.50)")
                                 setSingleLine(true)
                                 inputType = android.text.InputType.TYPE_CLASS_TEXT
                             }
                             AlertDialog.Builder(activity)
-                                .setTitle("تثبيت PKG على PS4")
-                                .setMessage("أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090.")
+                                .setTitle(translate("تثبيت PKG على PS4"))
+                                .setMessage(translate("أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090."))
                                 .setView(address)
                                 .setNegativeButton(translate("إلغاء"), null)
-                                .setPositiveButton("بدء التثبيت") { _, _ ->
+                                .setPositiveButton(translate("بدء التثبيت")) { _, _ ->
                                     val ip = address.text.toString().trim()
                                     if (ip.isBlank()) {
-                                        Toast.makeText(activity, "أدخل عنوان IP لجهاز PS4", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(activity, translate("أدخل عنوان IP لجهاز PS4"), Toast.LENGTH_LONG).show()
                                     } else {
-                                        Toast.makeText(activity, "جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(activity, translate("جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…"), Toast.LENGTH_LONG).show()
                                         val sessionCookie = android.webkit.CookieManager.getInstance()
                                             .getCookie(secureLink).orEmpty()
                                         runCatching {
@@ -114,11 +114,11 @@ internal class DownloadUiController(
                                         }
                                     }
                                 }
-                                .show()
+                                .show().also(styleDialog)
                         }
                     }
                     .setNegativeButton(translate("إلغاء"), null)
-                    .show()
+                    .show().also(styleDialog)
                 return
             }
         }

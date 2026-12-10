@@ -15,6 +15,7 @@ import android.net.wifi.WifiManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.marcorx6.library.R
+import com.marcorx6.library.ui.LanguageTranslator
 import com.marcorx6.library.ui.activity.MainActivity
 
 /**
@@ -39,7 +40,7 @@ internal class BinLoaderForegroundService : Service() {
             return START_NOT_STICKY
         }
 
-        startAsForeground(buildNotification("جارٍ بدء جلسة BinLoader…", ongoing = true))
+        startAsForeground(buildNotification(localize("جارٍ بدء جلسة BinLoader…"), ongoing = true))
         sessionStarted = true
         acquireTransferWakeLock()
 
@@ -138,10 +139,10 @@ internal class BinLoaderForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "BinLoader transfer",
+                localize("نقل BinLoader"),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "حالة إرسال ملفات PKG إلى PS4"
+                description = localize("حالة إرسال ملفات PKG إلى PS4")
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -173,9 +174,15 @@ internal class BinLoaderForegroundService : Service() {
             .build()
     }
 
+    private fun localize(message: String): String {
+        val language = getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+            .getString("language", "ar") ?: "ar"
+        return LanguageTranslator.translate(message, language)
+    }
+
     private fun updateNotification(message: String, ongoing: Boolean) {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(NOTIFICATION_ID, buildNotification(message, ongoing))
+        manager.notify(NOTIFICATION_ID, buildNotification(localize(message), ongoing))
     }
 
     override fun onDestroy() {

@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.44: verify direct browser opening from app-update notifications.
+    // MARCO 8.47: complete four-language coverage for update and BinLoader flows.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 63
-        versionName = "8.46"
+        versionCode = 64
+        versionName = "8.47"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 

@@ -1124,6 +1124,71 @@ internal object LanguageTranslator {
             "ثيمات" to listOf("Themes", "Thèmes", "Temas"),
             "صور رمزية" to listOf("Avatars", "Avatars", "Avatares"),
             "السمات" to listOf("Themes", "Thèmes", "Temas"),
+            "يجب تثبيت هذا التحديث للمتابعة. اختر طريقة التحديث:" to listOf("This update is required to continue. Choose how to update:", "Cette mise à jour est obligatoire pour continuer. Choisissez une méthode de mise à jour :", "Esta actualización es obligatoria para continuar. Elige cómo actualizar:"),
+            "تحميل من داخل التطبيق" to listOf("Download inside the app", "Télécharger depuis l’application", "Descargar desde la aplicación"),
+            "تحميل من الموقع" to listOf("Download from website", "Télécharger depuis le site web", "Descargar desde el sitio web"),
+            "تعذر فتح موقع التحديث" to listOf("Could not open the update website", "Impossible d’ouvrir le site de mise à jour", "No se pudo abrir el sitio web de actualización"),
+            "حول التطبيق والحقوق" to listOf("About the app & legal", "À propos et mentions légales", "Acerca de la aplicación y avisos legales"),
+            "حقوق الملكية الفكرية" to listOf("Intellectual property", "Propriété intellectuelle", "Propiedad intelectual"),
+            "معلومات الملكية وقيود النسخ وإعادة التوزيع والهندسة العكسية" to listOf("Ownership, copying, redistribution and reverse-engineering restrictions", "Propriété et restrictions relatives à la copie, la redistribution et l’ingénierie inverse", "Titularidad y restricciones sobre copia, redistribución e ingeniería inversa"),
+            "MARCO RX6 — حقوق الملكية" to listOf("MARCO RX6 — Copyright", "MARCO RX6 — Droits d’auteur", "MARCO RX6 — Derechos de autor"),
+            "حقوق النشر © 2024–2026 XPANGWAN. جميع الحقوق محفوظة للمواد الأصلية في المشروع.  " to listOf("Copyright © 2024–2026 XPANGWAN. All rights reserved for original project materials.  ", "Droits d’auteur © 2024–2026 XPANGWAN. Tous droits réservés sur les éléments originaux du projet.  ", "Copyright © 2024–2026 XPANGWAN. Todos los derechos reservados sobre los materiales originales del proyecto.  "),
+            "لا يُسمح بنسخ أو إعادة توزيع أو إعادة تغليف أو بيع أو إنشاء أعمال مشتقة من الشيفرة أو التصميم أو العلامة التجارية الأصلية، كما لا يُسمح بالتفكيك أو الهندسة العكسية بهدف استنساخ الأجزاء الاحتكارية أو تجاوز الحماية، دون إذن كتابي مسبق، وذلك بالقدر الذي يسمح به القانون المعمول به.  " to listOf("Copying, redistributing, repackaging, selling, or creating derivative works from the original code, design, or brand is not authorized. Reverse engineering to reproduce proprietary portions or bypass protections is also not authorized without prior written permission, to the extent permitted by applicable law.  ", "La copie, la redistribution, le reconditionnement, la vente ou la création d’œuvres dérivées du code, du design ou de la marque d’origine ne sont pas autorisés. L’ingénierie inverse visant à reproduire des éléments propriétaires ou à contourner les protections nécessite également une autorisation écrite préalable, dans la mesure permise par la loi applicable.  ", "No se autoriza copiar, redistribuir, volver a empaquetar, vender ni crear obras derivadas del código, diseño o marca originales. Tampoco se autoriza la ingeniería inversa destinada a reproducir partes propietarias o eludir protecciones sin permiso previo por escrito, en la medida permitida por la legislación aplicable.  "),
+            "تبقى المكتبات والمكونات الخارجية خاضعة لتراخيص أصحابها. لا يمكن لأي إجراء تقني أن يضمن منع تفكيك تطبيق Android بالكامل." to listOf("Third-party libraries and components remain subject to their owners’ licenses. No technical measure can guarantee that an Android app cannot be decompiled.", "Les bibliothèques et composants tiers restent soumis aux licences de leurs propriétaires. Aucune mesure technique ne peut garantir qu’une application Android ne puisse jamais être décompilée.", "Las bibliotecas y los componentes de terceros siguen sujetos a las licencias de sus propietarios. Ninguna medida técnica puede garantizar que una aplicación Android no pueda descompilarse."),
+            "إشعار الحقوق الكامل" to listOf("Full copyright notice", "Avis complet sur les droits d’auteur", "Aviso completo de derechos de autor"),
+            "جارٍ بدء جلسة BinLoader…" to listOf("Starting BinLoader session…", "Démarrage de la session BinLoader…", "Iniciando la sesión de BinLoader…"),
+            "حالة إرسال ملفات PKG إلى PS4" to listOf("PS4 PKG transfer status", "État du transfert PKG vers la PS4", "Estado de la transferencia PKG a PS4"),
+            "نقل BinLoader" to listOf("BinLoader transfer", "Transfert BinLoader", "Transferencia de BinLoader"),
+            "جارٍ التحقق من ملف PKG وحجمه ورأسه…" to listOf("Validating the PKG file, size and header…", "Vérification du fichier PKG, de sa taille et de son en-tête…", "Verificando el archivo PKG, su tamaño y encabezado…"),
+            "BinLoader يقبل ملفات PS4 بصيغة .pkg فقط" to listOf("BinLoader accepts PS4 files in .pkg format only", "BinLoader accepte uniquement les fichiers PS4 au format .pkg", "BinLoader solo acepta archivos de PS4 en formato .pkg"),
+            "مصدر PKG غير آمن؛ يجب استخدام HTTPS عام صالح" to listOf("The PKG source is not secure; a valid public HTTPS source is required", "La source PKG n’est pas sécurisée ; une source HTTPS publique valide est requise", "La fuente PKG no es segura; se requiere una fuente HTTPS pública válida"),
+            "المصدر لا يدعم HTTP Range بدقة؛ جارٍ تجهيز نسخة مؤقتة خاصة بإرسال PS4…" to listOf("The source does not support precise HTTP Range requests; preparing a temporary copy for PS4 transfer…", "La source ne prend pas correctement en charge les requêtes HTTP Range ; préparation d’une copie temporaire pour le transfert PS4…", "La fuente no admite correctamente solicitudes HTTP Range; preparando una copia temporal para la transferencia a PS4…"),
+            "تم التحقق من PKG؛ جارٍ تجهيز اتصال الهاتف وتقسيم الملف…" to listOf("PKG validated; preparing the phone connection and splitting the file…", "PKG vérifié ; préparation de la connexion du téléphone et du découpage du fichier…", "PKG validado; preparando la conexión del teléfono y la división del archivo…"),
+            "تعذر تحديد عنوان IP الهاتف على الشبكة المحلية" to listOf("Could not determine the phone’s IP address on the local network", "Impossible de déterminer l’adresse IP du téléphone sur le réseau local", "No se pudo determinar la dirección IP del teléfono en la red local"),
+            "جارٍ الاتصال بجهاز PS4 على المنفذ 9090…" to listOf("Connecting to the PS4 on port 9090…", "Connexion à la PS4 sur le port 9090…", "Conectando con PS4 en el puerto 9090…"),
+            "انتهت مهلة الاتصال؛ تأكد من عنوان PS4 ومن تفعيل BinLoader على TCP/9090" to listOf("Connection timed out; check the PS4 address and make sure BinLoader is enabled on TCP/9090", "Délai de connexion dépassé ; vérifiez l’adresse PS4 et assurez-vous que BinLoader est activé sur TCP/9090", "Se agotó el tiempo de conexión; comprueba la dirección de PS4 y que BinLoader esté activado en TCP/9090"),
+            "رفض PS4 الاتصال على المنفذ 9090؛ افتح GoldHEN وفعّل BinLoader" to listOf("The PS4 refused the connection on port 9090; open GoldHEN and enable BinLoader", "La PS4 a refusé la connexion sur le port 9090 ; ouvrez GoldHEN et activez BinLoader", "PS4 rechazó la conexión en el puerto 9090; abre GoldHEN y activa BinLoader"),
+            "تم إرسال payload؛ بانتظار اتصال PS4 بالهاتف…" to listOf("Payload sent; waiting for the PS4 to connect to the phone…", "Payload envoyé ; en attente de la connexion de la PS4 au téléphone…", "Payload enviado; esperando que PS4 se conecte al teléfono…"),
+            "لم يصل اتصال callback من PS4 خلال 15 ثانية؛ تحقق من GoldHEN وBinLoader والمنفذ 9090 واتصال الجهازين بالشبكة نفسها" to listOf("No callback connection arrived from the PS4 within 15 seconds; check GoldHEN, BinLoader, port 9090 and that both devices are on the same network", "Aucune connexion de rappel de la PS4 n’a été reçue en 15 secondes ; vérifiez GoldHEN, BinLoader, le port 9090 et que les deux appareils sont sur le même réseau", "No llegó ninguna conexión de retorno de PS4 en 15 segundos; comprueba GoldHEN, BinLoader, el puerto 9090 y que ambos dispositivos estén en la misma red"),
+            "تم تسليم بيانات الاتصال؛ ينتظر التطبيق تنزيل PS4 لجميع أجزاء PKG عبر الهاتف…" to listOf("Connection details delivered; the app is waiting for the PS4 to download all PKG parts through the phone…", "Données de connexion transmises ; l’application attend que la PS4 télécharge toutes les parties du PKG via le téléphone…", "Datos de conexión enviados; la aplicación espera que PS4 descargue todas las partes del PKG a través del teléfono…"),
+            "اكتمل إرسال بيانات PKG؛ تم إنهاء جلسة BinLoader بشكل سليم. تحقق من إشعارات التنزيل على PS4." to listOf("PKG data transfer completed; the BinLoader session ended successfully. Check downloads on the PS4.", "Transfert des données PKG terminé ; la session BinLoader s’est terminée correctement. Vérifiez les téléchargements sur la PS4.", "Transferencia de datos PKG completada; la sesión de BinLoader finalizó correctamente. Comprueba las descargas en PS4."),
+            "أدخل عنوان IPv4 صحيحاً لجهاز PS4" to listOf("Enter a valid IPv4 address for the PS4", "Saisissez une adresse IPv4 valide pour la PS4", "Introduce una dirección IPv4 válida para PS4"),
+            "عنوان IP غير صالح" to listOf("Invalid IP address", "Adresse IP invalide", "Dirección IP no válida"),
+            "الهاتف ليس متصلاً بشبكة IPv4 يمكنها الوصول إلى PS4" to listOf("The phone is not connected to an IPv4 network that can reach the PS4", "Le téléphone n’est pas connecté à un réseau IPv4 permettant d’atteindre la PS4", "El teléfono no está conectado a una red IPv4 que pueda alcanzar la PS4"),
+            "عنوان callback غير صالح" to listOf("Invalid callback address", "Adresse de rappel invalide", "Dirección de retorno no válida"),
+            "تعذر التحقق من موضع عنوان callback داخل DPI payload" to listOf("Could not verify the callback address position inside the DPI payload", "Impossible de vérifier la position de l’adresse de rappel dans le payload DPI", "No se pudo verificar la posición de la dirección de retorno dentro del payload DPI"),
+            "مصدر PKG لا يدعم قراءة أجزاء الملف (HTTP Range)" to listOf("The PKG source does not support reading file ranges (HTTP Range)", "La source PKG ne prend pas en charge la lecture par plages (HTTP Range)", "La fuente PKG no admite la lectura por rangos (HTTP Range)"),
+            "الملف ليس حزمة PS4 PKG صالحة" to listOf("The file is not a valid PS4 PKG package", "Le fichier n’est pas un paquet PKG PS4 valide", "El archivo no es un paquete PKG válido de PS4"),
+            "حجم PKG داخل الرأس غير صالح أو أن الرأس غير مكتمل" to listOf("The PKG size in the header is invalid or the header is incomplete", "La taille PKG dans l’en-tête est invalide ou l’en-tête est incomplet", "El tamaño PKG del encabezado no es válido o el encabezado está incompleto"),
+            "قيمة Content ID داخل PKG غير صالحة أو لا تطابق حقل PS4 ذي 36 حرفاً" to listOf("The Content ID in the PKG is invalid or does not match the 36-character PS4 field", "Le Content ID du PKG est invalide ou ne correspond pas au champ PS4 de 36 caractères", "El Content ID del PKG no es válido o no coincide con el campo de PS4 de 36 caracteres"),
+            "بصمة رأس PKG غير صحيحة: SHA-256 عند الإزاحة 0xFE0 لا يطابق الرأس" to listOf("The PKG header digest is invalid: SHA-256 at offset 0xFE0 does not match the header", "L’empreinte de l’en-tête PKG est invalide : le SHA-256 à l’offset 0xFE0 ne correspond pas à l’en-tête", "El resumen del encabezado PKG no es válido: SHA-256 en el desplazamiento 0xFE0 no coincide con el encabezado"),
+            "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة" to listOf("The PKG source redirect destination is unsafe or not allowed", "La destination de redirection de la source PKG est dangereuse ou interdite", "El destino de redirección de la fuente PKG no es seguro o no está permitido"),
+            "حجم PKG غير صالح للتجهيز المؤقت" to listOf("The PKG size is not valid for temporary staging", "La taille du PKG ne permet pas sa préparation temporaire", "El tamaño del PKG no es válido para la preparación temporal"),
+            "المساحة الحرة في الهاتف غير كافية لتجهيز PKG مؤقتاً؛ وفّر مساحة لا تقل عن حجم الملف" to listOf("There is not enough free space on the phone to stage the PKG; free at least the size of the file", "L’espace libre sur le téléphone est insuffisant pour préparer le PKG ; libérez au moins l’équivalent de la taille du fichier", "No hay suficiente espacio libre en el teléfono para preparar el PKG; libera al menos el tamaño del archivo"),
+            "النسخة المؤقتة ليست PKG صالحة" to listOf("The temporary copy is not a valid PKG", "La copie temporaire n’est pas un PKG valide", "La copia temporal no es un PKG válido"),
+            "حجم PKG الحقيقي عند الإزاحة 0x430 لا يطابق النسخة المؤقتة" to listOf("The actual PKG size at offset 0x430 does not match the temporary copy", "La taille réelle du PKG à l’offset 0x430 ne correspond pas à la copie temporaire", "El tamaño real del PKG en el desplazamiento 0x430 no coincide con la copia temporal"),
+            "Content ID في النسخة المؤقتة غير صالح" to listOf("The Content ID in the temporary copy is invalid", "Le Content ID de la copie temporaire est invalide", "El Content ID de la copia temporal no es válido"),
+            "Content ID في النسخة المؤقتة لا يطابق الحزمة التي تم فحصها" to listOf("The Content ID in the temporary copy does not match the inspected package", "Le Content ID de la copie temporaire ne correspond pas au paquet vérifié", "El Content ID de la copia temporal no coincide con el paquete inspeccionado"),
+            "بصمة رأس النسخة المؤقتة غير صحيحة" to listOf("The temporary copy has an invalid header digest", "L’empreinte de l’en-tête de la copie temporaire est invalide", "El resumen del encabezado de la copia temporal no es válido"),
+            "بصمة PKG في النسخة المؤقتة لا تطابق الرأس الذي تم فحصه" to listOf("The PKG digest in the temporary copy does not match the inspected header", "L’empreinte PKG de la copie temporaire ne correspond pas à l’en-tête vérifié", "El resumen PKG de la copia temporal no coincide con el encabezado inspeccionado"),
+            "تعذر التحقق من مصدر PKG" to listOf("Could not validate the PKG source", "Impossible de valider la source PKG", "No se pudo validar la fuente PKG"),
+            "خادم PKG تجاهل طلب HTTP Range؛ يمكن قراءة البداية فقط، ولا يمكن قراءة بيانات الحزمة من منتصف الملف" to listOf("The PKG server ignored the HTTP Range request; only the beginning can be read, not package data from the middle of the file", "Le serveur PKG a ignoré la requête HTTP Range ; seul le début peut être lu, pas les données au milieu du fichier", "El servidor PKG ignoró la solicitud HTTP Range; solo se puede leer el principio, no los datos de la parte intermedia del archivo"),
+            "استجابة مصدر PKG أقصر من بيانات الرأس المطلوبة" to listOf("The PKG source response is shorter than the required header data", "La réponse de la source PKG est plus courte que les données d’en-tête requises", "La respuesta de la fuente PKG es más corta que los datos de encabezado necesarios"),
+            "مصدر PKG يجب أن يستخدم HTTPS" to listOf("The PKG source must use HTTPS", "La source PKG doit utiliser HTTPS", "La fuente PKG debe usar HTTPS"),
+            "مصدر PKG أعاد تحويلاً دون وجهة" to listOf("The PKG source returned a redirect without a destination", "La source PKG a renvoyé une redirection sans destination", "La fuente PKG devolvió una redirección sin destino"),
+            "تجاوز مصدر PKG الحد الأقصى للتحويلات" to listOf("The PKG source exceeded the redirect limit", "La source PKG a dépassé la limite de redirections", "La fuente PKG superó el límite de redirecciones"),
+            "تنزيل إلى الهاتف" to listOf("Download to phone", "Télécharger sur le téléphone", "Descargar al teléfono"),
+            "تثبيت على PS4 عبر BinLoader" to listOf("Install on PS4 via BinLoader", "Installer sur PS4 via BinLoader", "Instalar en PS4 mediante BinLoader"),
+            "طريقة التعامل مع ملف PKG" to listOf("How to handle the PKG file", "Comment traiter le fichier PKG", "Cómo gestionar el archivo PKG"),
+            "PS4 IP (مثال: 192.168.1.50)" to listOf("PS4 IP (e.g. 192.168.1.50)", "IP PS4 (ex. : 192.168.1.50)", "IP de PS4 (p. ej., 192.168.1.50)"),
+            "تثبيت PKG على PS4" to listOf("Install PKG on PS4", "Installer un PKG sur PS4", "Instalar PKG en PS4"),
+            "أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090." to listOf("Enter the PS4 IP address. The phone and console must be on the same network, and BinLoader in GoldHEN must be enabled on port 9090.", "Saisissez l’adresse IP de la PS4. Le téléphone et la console doivent être sur le même réseau, et BinLoader dans GoldHEN doit être activé sur le port 9090.", "Introduce la dirección IP de PS4. El teléfono y la consola deben estar en la misma red, y BinLoader en GoldHEN debe estar activado en el puerto 9090."),
+            "بدء التثبيت" to listOf("Start installation", "Démarrer l’installation", "Iniciar instalación"),
+            "اختر ملف PKG صالحاً" to listOf("Choose a valid PKG file", "Choisissez un fichier PKG valide", "Elige un archivo PKG válido"),
+            "تعذر بدء خدمة BinLoader" to listOf("Could not start the BinLoader service", "Impossible de démarrer le service BinLoader", "No se pudo iniciar el servicio BinLoader"),
+            "فشل الإرسال إلى BinLoader" to listOf("BinLoader transfer failed", "Échec du transfert BinLoader", "Falló la transferencia de BinLoader"),
+            "ملف مباشر محتمل" to listOf("Possible direct file", "Fichier direct possible", "Posible archivo directo"),
+            "MARCO  •  معاينة شكل النص قراءة أوضح وتجربة مريحة" to listOf("MARCO • Typography preview — clearer reading and a comfortable experience", "MARCO • Aperçu typographique — lecture plus claire et confort", "MARCO • Vista previa tipográfica: lectura más clara y cómoda"),
         )
 
     // Compile parameterized-message patterns once. Translation is called while building
@@ -1164,6 +1229,13 @@ internal object LanguageTranslator {
     private val blockedAdsPattern = Regex("^عدد الإعلانات المحجوبة: (\\d+)$")
     private val stepPattern = Regex("^خطوة (\\d+)$")
     private val blockedTrackersPattern = Regex("^الإعلانات والمتتبعات المحجوبة: (\\d+)$")
+    private val binLoaderSentBytesPattern = Regex("^أُرسلَت بيانات PKG \\((\\d+) bytes\\)\\. تحقق من إشعارات التنزيل على PS4\\.$")
+    private val binLoaderFailurePattern = Regex("^فشل BinLoader: (.*)$")
+    private val binLoaderTempHttpPattern = Regex("^تعذر تنزيل نسخة PKG المؤقتة \\(HTTP (\\d+)\\)$")
+    private val binLoaderHeaderHttpPattern = Regex("^تعذر قراءة رأس PKG من المصدر \\(HTTP (\\d+)\\)$")
+    private val binLoaderSizeMismatchPattern = Regex("^اكتمل تجهيز PKG بحجم غير مطابق: (\\d+)/(\\d+)$")
+    private val binLoaderInstallAcceptedPattern = Regex("^تم تسليم طلب تثبيت PKG إلى PS4 \\((.*)\\)$")
+
 
     /** Returns keys whose catalog entries do not cover all three non-Arabic languages. */
     internal fun incompleteTranslationKeys(): List<String> =
@@ -1174,6 +1246,62 @@ internal object LanguageTranslator {
         val index = when (lang) { "en" -> 0; "fr" -> 1; "es" -> 2; else -> return ar }
         fun localized(key: String): String? = translations[key]?.getOrNull(index)
 
+        binLoaderSentBytesPattern.matchEntire(ar)?.let { match ->
+            val bytes = match.groupValues[1]
+            return when (lang) {
+                "en" -> "PKG data sent ($bytes bytes). Check downloads on the PS4."
+                "fr" -> "Données PKG envoyées ($bytes bytes). Vérifiez les téléchargements sur la PS4."
+                "es" -> "Datos PKG enviados ($bytes bytes). Comprueba las descargas en PS4."
+                else -> ar
+            }
+        }
+        binLoaderFailurePattern.matchEntire(ar)?.let { match ->
+            val detail = translate(match.groupValues[1], lang)
+            val prefix = when (lang) {
+                "en" -> "BinLoader failed"
+                "fr" -> "Échec de BinLoader"
+                "es" -> "Error de BinLoader"
+                else -> "فشل BinLoader"
+            }
+            return "$prefix: $detail"
+        }
+        binLoaderTempHttpPattern.matchEntire(ar)?.let { match ->
+            val status = match.groupValues[1]
+            return when (lang) {
+                "en" -> "Could not download the temporary PKG (HTTP $status)"
+                "fr" -> "Impossible de télécharger le PKG temporaire (HTTP $status)"
+                "es" -> "No se pudo descargar el PKG temporal (HTTP $status)"
+                else -> ar
+            }
+        }
+        binLoaderHeaderHttpPattern.matchEntire(ar)?.let { match ->
+            val status = match.groupValues[1]
+            return when (lang) {
+                "en" -> "Could not read the PKG header from the source (HTTP $status)"
+                "fr" -> "Impossible de lire l’en-tête PKG depuis la source (HTTP $status)"
+                "es" -> "No se pudo leer el encabezado PKG desde la fuente (HTTP $status)"
+                else -> ar
+            }
+        }
+        binLoaderSizeMismatchPattern.matchEntire(ar)?.let { match ->
+            val actual = match.groupValues[1]
+            val expected = match.groupValues[2]
+            return when (lang) {
+                "en" -> "Temporary PKG size mismatch: $actual/$expected"
+                "fr" -> "Taille du PKG temporaire incorrecte : $actual/$expected"
+                "es" -> "El tamaño del PKG temporal no coincide: $actual/$expected"
+                else -> ar
+            }
+        }
+        binLoaderInstallAcceptedPattern.matchEntire(ar)?.let { match ->
+            val detail = translate(match.groupValues[1], lang)
+            return when (lang) {
+                "en" -> "PKG installation request sent to PS4 ($detail)"
+                "fr" -> "Demande d’installation PKG envoyée à la PS4 ($detail)"
+                "es" -> "Solicitud de instalación PKG enviada a PS4 ($detail)"
+                else -> ar
+            }
+        }
         serverHttpErrorPattern.matchEntire(ar)?.let { match ->
             return "${localized("الخادم رفض رابط التنزيل") ?: "الخادم رفض رابط التنزيل"} (HTTP ${match.groupValues[1]})"
         }

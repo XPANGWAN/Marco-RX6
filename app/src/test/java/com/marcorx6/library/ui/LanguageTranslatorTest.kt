@@ -702,4 +702,61 @@ class LanguageTranslatorTest {
         assertEquals(newGames, LanguageTranslator.translate(newGames, "ar"))
     }
 
+
+    @Test
+    fun translatesMandatoryUpdateLegalAndBinLoaderFlowsIntoAllFourLanguages() {
+        val cases = listOf(
+            "يجب تثبيت هذا التحديث للمتابعة. اختر طريقة التحديث:" to listOf(
+                "This update is required to continue. Choose how to update:",
+                "Cette mise à jour est obligatoire pour continuer. Choisissez une méthode de mise à jour :",
+                "Esta actualización es obligatoria para continuar. Elige cómo actualizar:"
+            ),
+            "تحميل من داخل التطبيق" to listOf("Download inside the app", "Télécharger depuis l’application", "Descargar desde la aplicación"),
+            "حول التطبيق والحقوق" to listOf("About the app & legal", "À propos et mentions légales", "Acerca de la aplicación y avisos legales"),
+            "جارٍ التحقق من ملف PKG وحجمه ورأسه…" to listOf(
+                "Validating the PKG file, size and header…",
+                "Vérification du fichier PKG, de sa taille et de son en-tête…",
+                "Verificando el archivo PKG, su tamaño y encabezado…"
+            ),
+            "جارٍ الاتصال بجهاز PS4 على المنفذ 9090…" to listOf(
+                "Connecting to the PS4 on port 9090…",
+                "Connexion à la PS4 sur le port 9090…",
+                "Conectando con PS4 en el puerto 9090…"
+            ),
+            "تثبيت على PS4 عبر BinLoader" to listOf(
+                "Install on PS4 via BinLoader",
+                "Installer sur PS4 via BinLoader",
+                "Instalar en PS4 mediante BinLoader"
+            ),
+            "أدخل عنوان IP لجهاز PS4" to listOf(
+                "Enter the PS4 IP address",
+                "Saisissez l’adresse IP de la PS4",
+                "Introduce la dirección IP de PS4"
+            ),
+            "MARCO  •  معاينة شكل النص قراءة أوضح وتجربة مريحة" to listOf(
+                "MARCO • Typography preview — clearer reading and a comfortable experience",
+                "MARCO • Aperçu typographique — lecture plus claire et confort",
+                "MARCO • Vista previa tipográfica: lectura más clara y cómoda"
+            )
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+        assertEquals(
+            "PKG data sent (1048576 bytes). Check downloads on the PS4.",
+            LanguageTranslator.translate("أُرسلَت بيانات PKG (1048576 bytes). تحقق من إشعارات التنزيل على PS4.", "en")
+        )
+        assertEquals(
+            "Could not download the temporary PKG (HTTP 403)",
+            LanguageTranslator.translate("تعذر تنزيل نسخة PKG المؤقتة (HTTP 403)", "en")
+        )
+        assertEquals(
+            "Temporary PKG size mismatch: 100/200",
+            LanguageTranslator.translate("اكتمل تجهيز PKG بحجم غير مطابق: 100/200", "en")
+        )
+    }
+
 }
