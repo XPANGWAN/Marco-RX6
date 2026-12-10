@@ -1,0 +1,231 @@
+package com.marcorx6.library.data
+
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.HttpsURLConnection
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Temporary HTTP bridge for BinLoader. The PS4 reads the manifest and each
+ * piece from the phone; the phone fetches the corresponding byte range from
+ * the original HTTPS source, preserving browser request headers.
+ */
+internal class BinLoaderPackageProxy(
+    private val server: ServerSocket,
+    private val sourceUrl: String,
+    private val totalSize: Long,
+    private val digest: String,
+    private val title: String,
+    private val contentId: String,
+    private val category: String,
+    private val userAgent: String,
+    private val referrer: String,
+    private val cookie: String
+) {
+    companion object {
+        private const val MAX_PIECE_BYTES = 2_000_000_000L
+        private const val CONNECT_TIMEOUT_MS = 20_000
+        private const val READ_TIMEOUT_MS = 60_000
+    }
+
+    data class Piece(val index: Int, val offset: Long, val size: Long) {
+        val endInclusive: Long get() = offset + size - 1L
+    }
+
+    private val pieces = planPieces(totalSize)
+    private val completed = BooleanArray(pieces.size)
+    private val completedCount = AtomicInteger(0)
+    private val workers = Executors.newFixedThreadPool(4) { task ->
+        Thread(task, "Marco-BinLoader-Proxy").apply { isDaemon = true }
+    }
+
+    fun manifestUrl(host: String): String = "http://$host:${server.localPort}/json/0.json"
+
+    fun manifestJson(host: String): String {
+        val root = JSONObject()
+            .put("originalFileSize", totalSize)
+            .put("packageDigest", digest)
+            .put("numberOfSplitFiles", pieces.size)
+        val array = JSONArray()
+        pieces.forEach { piece ->
+            array.put(
+                JSONObject()
+                    .put("fileSize", piece.size)
+                    .put("fileOffset", piece.offset)
+                    .put("url", "http://$host:${server.localPort}/pkg/${piece.index}")
+                    .put("hashValue", "0000000000000000000000000000000000000000")
+            )
+        }
+        return root.put("pieces", array).toString()
+    }
+
+    /**
+     * Serve manifest + pieces until every piece has been fully streamed to PS4.
+     * A timeout is reported as a transfer failure, not a false install success.
+     */
+    fun serveUntilComplete(manifestHost: String, timeoutMinutes: Long = 180) {
+        server.soTimeout = 30_000
+        val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(timeoutMinutes)
+        try {
+            while (completedCount.get() < pieces.size && System.nanoTime() < deadline) {
+                val client = try {
+                    server.accept()
+                } catch (_: java.net.SocketTimeoutException) {
+                    continue
+                }
+                workers.execute { handle(client, manifestHost) }
+            }
+            check(completedCount.get() == pieces.size) {
+                "انتهت مهلة انتظار نقل أجزاء PKG من الهاتف إلى PS4"
+            }
+        } finally {
+            workers.shutdown()
+            workers.awaitTermination(30, TimeUnit.SECONDS)
+        }
+    }
+
+    private fun handle(client: java.net.Socket, manifestHost: String) {
+        client.use { socket ->
+            socket.soTimeout = READ_TIMEOUT_MS
+            val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.US_ASCII))
+            val requestLine = reader.readLine().orEmpty()
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isEmpty()) break
+            }
+            val method = requestLine.substringBefore(' ')
+            val path = requestLine.split(' ').getOrNull(1).orEmpty()
+            when {
+                (method == "GET" || method == "HEAD") && path == "/json/0.json" ->
+                    respondBytes(socket, 200, "application/json; charset=utf-8",
+                        manifestJson(manifestHost).toByteArray(Charsets.UTF_8), method == "HEAD")
+                (method == "GET" || method == "HEAD") && path.startsWith("/pkg/") ->
+                    servePiece(socket, path.substringAfterLast('/').toIntOrNull(), method == "HEAD")
+                else -> respondText(socket, 404, "Not Found")
+            }
+        }
+    }
+
+    private fun servePiece(socket: java.net.Socket, index: Int?, headOnly: Boolean) {
+        val piece = index?.let { pieces.getOrNull(it) }
+        if (piece == null) {
+            respondText(socket, 404, "Unknown package piece")
+            return
+        }
+        if (headOnly) {
+            writeHeaders(socket, 200, "application/octet-stream", piece.size)
+            return
+        }
+
+        val connection = openRange(piece)
+        try {
+            val code = connection.responseCode
+            val contentRange = connection.getHeaderField("Content-Range")
+            val parsed = BinLoaderProtocol.parseContentRange(contentRange)
+            val expected = piece.size
+            val validPartial = code == 206 && parsed != null &&
+                parsed.start == piece.offset &&
+                parsed.endInclusive == piece.endInclusive &&
+                parsed.total == totalSize &&
+                connection.contentLengthLong == expected
+            val validWhole = pieces.size == 1 && piece.offset == 0L &&
+                code == 200 && connection.contentLengthLong == totalSize
+            check(validPartial || validWhole) {
+                "مصدر PKG لم يُرجع نطاق HTTP صحيحاً للجزء ${piece.index} (HTTP $code)"
+            }
+
+            writeHeaders(socket, 200, "application/octet-stream", expected)
+            var sent = 0L
+            connection.inputStream.use { input ->
+                val output = socket.getOutputStream()
+                val buffer = ByteArray(128 * 1024)
+                while (sent < expected) {
+                    val count = input.read(buffer, 0, minOf(buffer.size.toLong(), expected - sent).toInt())
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    sent += count
+                }
+                output.flush()
+            }
+            check(sent == expected) {
+                "انقطع مصدر PKG أثناء نقل الجزء ${piece.index}: $sent/$expected"
+            }
+            synchronized(completed) {
+                if (!completed[piece.index]) {
+                    completed[piece.index] = true
+                    completedCount.incrementAndGet()
+                }
+            }
+        } catch (error: Exception) {
+            runCatching { respondText(socket, 502, error.message ?: "Upstream error") }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun openRange(piece: Piece): HttpsURLConnection {
+        val connection = (URL(sourceUrl).openConnection() as HttpsURLConnection).apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("Range", "bytes=${piece.offset}-${piece.endInclusive}")
+            setRequestProperty("Accept-Encoding", "identity")
+            if (userAgent.isNotBlank()) setRequestProperty("User-Agent", userAgent)
+            if (referrer.isNotBlank()) setRequestProperty("Referer", referrer)
+            if (cookie.isNotBlank()) setRequestProperty("Cookie", cookie)
+        }
+        return connection
+    }
+
+    private fun respondBytes(
+        socket: java.net.Socket,
+        status: Int,
+        contentType: String,
+        body: ByteArray,
+        headOnly: Boolean
+    ) {
+        writeHeaders(socket, status, contentType, body.size.toLong())
+        if (!headOnly) {
+            socket.getOutputStream().apply { write(body); flush() }
+        }
+    }
+
+    private fun respondText(socket: java.net.Socket, status: Int, message: String) {
+        val body = message.toByteArray(Charsets.UTF_8)
+        respondBytes(socket, status, "text/plain; charset=utf-8", body, false)
+    }
+
+    private fun writeHeaders(socket: java.net.Socket, status: Int, contentType: String, length: Long) {
+        val reason = if (status == 200) "OK" else if (status == 404) "Not Found" else "Bad Gateway"
+        socket.getOutputStream().apply {
+            write(("HTTP/1.1 $status $reason\r\n" +
+                "Content-Type: $contentType\r\n" +
+                "Content-Length: $length\r\n" +
+                "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
+            flush()
+        }
+    }
+
+    private fun planPieces(size: Long): List<Piece> {
+        require(size > 0L) { "حجم PKG غير صالح" }
+        val countLong = (size + MAX_PIECE_BYTES - 1L) / MAX_PIECE_BYTES
+        require(countLong <= 64L) { "ملف PKG كبير جداً لتقسيمه بأمان إلى أجزاء" }
+        val count = countLong.toInt()
+        var offset = 0L
+        return List(count) { index ->
+            val pieceSize = minOf(MAX_PIECE_BYTES, size - offset)
+            Piece(index, offset, pieceSize).also { offset += pieceSize }
+        }.also {
+            check(offset == size)
+            check(it.first().offset == 0L && it.last().endInclusive == size - 1L)
+        }
+    }
+}
