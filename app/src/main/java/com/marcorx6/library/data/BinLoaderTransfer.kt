@@ -215,13 +215,13 @@ internal object BinLoaderTransfer {
             "الملف ليس حزمة PS4 PKG صالحة"
         }
 
-        val sizeFromRange = contentRangeTotal(sourceUrl, userAgent, referrer, cookie)
-        val size = sizeFromRange ?: headLength(sourceUrl, userAgent, referrer, cookie)
-        require(size > 0L) { "تعذر معرفة حجم ملف PKG من المصدر" }
-        if (size > 2_000_000_000L) {
-            require(hasExactRangeSupport(sourceUrl, size, userAgent, referrer, cookie)) {
-                "هذا PKG أكبر من 2GB، لكن خادم المصدر لا يدعم HTTP Range بدقة؛ لا يمكن تقسيمه بأمان"
-            }
+        // The PKG header is the authoritative source for the package's exact byte size.
+        // Some hosting providers return a transformed/partial Content-Length for HEAD or
+        // ignore the initial Range request; treating that value as the PKG size rejects
+        // otherwise valid packages before BinLoader can start.
+        val declaredSize = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getLong(0x20)
+        require(declaredSize >= 0x1000L) {
+            "حجم PKG داخل الرأس غير صالح"
         }
 
         val contentId = String(header, 0x40, 48, Charsets.US_ASCII)
@@ -229,10 +229,16 @@ internal object BinLoaderTransfer {
         require(contentId.length in 16..48 && contentId.all { it.code in 0x21..0x7e }) {
             "قيمة Content ID داخل PKG غير صالحة"
         }
-        val declaredSize = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getLong(0x20)
-        require(declaredSize > 0L && declaredSize == size) {
-            "حجم PKG داخل الرأس لا يطابق حجم الملف من خادم التنزيل"
+
+        // Large packages must prove that the origin supports exact byte ranges
+        // against the size declared by the PKG itself. Smaller packages are also
+        // checked against the origin's Content-Range while the proxy streams them.
+        if (declaredSize > 2_000_000_000L) {
+            require(hasExactRangeSupport(sourceUrl, declaredSize, userAgent, referrer, cookie)) {
+                "هذا PKG أكبر من 2GB، لكن خادم المصدر لا يدعم HTTP Range بدقة؛ لا يمكن تقسيمه بأمان"
+            }
         }
+        val size = declaredSize
 
         val headerType = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getInt(0x74)
         var category = when (headerType) {
