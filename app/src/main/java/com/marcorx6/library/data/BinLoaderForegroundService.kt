@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.net.wifi.WifiManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.marcorx6.library.R
@@ -23,6 +24,7 @@ import com.marcorx6.library.ui.activity.MainActivity
  */
 internal class BinLoaderForegroundService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private var sessionStarted = false
 
     override fun onCreate() {
@@ -109,9 +111,23 @@ internal class BinLoaderForegroundService : Service() {
             setReferenceCounted(false)
             acquire(MAX_WAKE_LOCK_MILLIS)
         }
+        // Keep the Wi-Fi radio active while the phone screen is off. This is
+        // separate from the CPU wake lock and is released with the session.
+        runCatching {
+            val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            wifiLock = wifiManager.createWifiLock(
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+                "MARCO_RX6:BinLoaderWifi"
+            ).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
     }
 
     private fun releaseTransferWakeLock() {
+        runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
+        wifiLock = null
         runCatching {
             wakeLock?.takeIf { it.isHeld }?.release()
         }
@@ -133,6 +149,7 @@ internal class BinLoaderForegroundService : Service() {
     }
 
     private fun buildNotification(message: String, ongoing: Boolean): Notification {
+        val progress = Regex("""(\\d{1,3})%""").find(message)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100)
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(
@@ -151,6 +168,7 @@ internal class BinLoaderForegroundService : Service() {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOnlyAlertOnce(true)
+            .setProgress(100, progress ?: 0, ongoing && progress == null)
             .setOngoing(ongoing)
             .build()
     }

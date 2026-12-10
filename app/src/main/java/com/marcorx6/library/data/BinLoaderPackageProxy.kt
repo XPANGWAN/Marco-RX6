@@ -40,6 +40,7 @@ internal class BinLoaderPackageProxy(
     private val completed = BooleanArray(pieces.size)
     private val completedRanges = Array(pieces.size) { mutableListOf<BinLoaderProtocol.ByteRange>() }
     private val completedCount = AtomicInteger(0)
+    private val lastReportedProgress = AtomicInteger(-1)
     private val attempts = AtomicIntegerArray(pieces.size)
     private val fatalError = AtomicReference<String?>(null)
     private val manifestRequested = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -225,6 +226,10 @@ internal class BinLoaderPackageProxy(
                     // A downstream PS4 socket write failure is not an upstream
                     // source failure; PS4 may legitimately retry that byte range.
                     output.write(buffer, 0, count)
+                    recordPieceProgress(
+                        piece,
+                        BinLoaderProtocol.ByteRange(localRange.start + sent, localRange.start + sent + count - 1L)
+                    )
                     sent += count
                 }
                 output.flush()
@@ -233,7 +238,6 @@ internal class BinLoaderPackageProxy(
             check(sent == expected) {
                 "انقطع مصدر PKG أثناء نقل الجزء ${piece.index + 1}: $sent/$expected"
             }
-            markPieceRangeCompleted(piece, localRange)
         } catch (error: Exception) {
             if (upstreamReadFailed) recordPieceFailure(piece, error)
             if (!responseStarted) {
@@ -278,31 +282,58 @@ internal class BinLoaderPackageProxy(
                     }
                     if (count == 0) continue
                     output.write(buffer, 0, count)
+                    recordPieceProgress(
+                        piece,
+                        BinLoaderProtocol.ByteRange(range.start + sent, range.start + sent + count - 1L)
+                    )
                     sent += count
                 }
                 output.flush()
                 if (sent != expected) stagedReadFailed = true
                 check(sent == expected) { "انتهى ملف PKG المؤقت قبل اكتمال الجزء ${piece.index + 1}" }
             }
-            markPieceRangeCompleted(piece, range)
         } catch (error: Exception) {
             if (stagedReadFailed) recordPieceFailure(piece, error)
             if (!responseStarted) runCatching { respondText(socket, 502, error.message ?: "Staged PKG read failed") }
         }
     }
 
-    private fun markPieceRangeCompleted(
+    private fun recordPieceProgress(
         piece: BinLoaderProtocol.PieceRange,
         range: BinLoaderProtocol.ByteRange
     ) {
+        val totalCovered: Long
         synchronized(completed) {
             if (completed[piece.index]) return
             val ranges = completedRanges[piece.index]
             ranges += range
+            val merged = mutableListOf<BinLoaderProtocol.ByteRange>()
+            for (candidate in ranges.sortedBy { it.start }) {
+                val previous = merged.lastOrNull()
+                if (previous != null && candidate.start <= previous.endInclusive + 1L) {
+                    merged[merged.lastIndex] = BinLoaderProtocol.ByteRange(
+                        previous.start,
+                        maxOf(previous.endInclusive, candidate.endInclusive)
+                    )
+                } else {
+                    merged += candidate
+                }
+            }
+            ranges.clear()
+            ranges.addAll(merged)
             if (BinLoaderProtocol.coversWholeResource(ranges, piece.size)) {
                 completed[piece.index] = true
                 completedCount.incrementAndGet()
             }
+            totalCovered = completedRanges.sumOf { pieceRanges ->
+                pieceRanges.sumOf { it.length }
+            }
+        }
+
+        val percent = ((totalCovered * 100L) / totalSize).toInt().coerceIn(0, 100)
+        val previous = lastReportedProgress.get()
+        if (percent != previous && lastReportedProgress.compareAndSet(previous, percent)) {
+            onActivity("تقدم نقل PKG: $percent%")
         }
     }
 

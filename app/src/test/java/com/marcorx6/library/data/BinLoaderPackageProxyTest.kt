@@ -51,9 +51,11 @@ class BinLoaderPackageProxyTest {
             "",
             "",
             "",
-            stagedFile = staged
+            stagedFile = staged,
+            onActivity = { message -> if (message.contains("%")) latestProgress.set(message) }
         )
         val serverFailure = AtomicReference<Throwable?>(null)
+        val latestProgress = AtomicReference("")
         val serving = Thread {
             try {
                 proxy.serveUntilComplete("127.0.0.1", timeoutMinutes = 1)
@@ -109,6 +111,7 @@ class BinLoaderPackageProxyTest {
 
             serving.join(10_000)
             assertFalse("Proxy did not finish after all ranges were served", serving.isAlive)
+            assertTrue("Proxy did not report final transfer progress", latestProgress.get().contains("100%"))
             serverFailure.get()?.let { throw AssertionError("Proxy server failed", it) }
         } finally {
             runCatching { server.close() }
