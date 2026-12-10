@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
         var startupExperienceShown = false
     }
 
+    private val appUpdateChecker by lazy { com.marcorx6.library.ui.AppUpdateChecker(this, ::tr) }
     private val automaticUpdateCheckHandler by lazy { android.os.Handler(mainLooper) }
     private val automaticUpdateCheckRunnable by lazy {
         Runnable {
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
                 lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
                 userExperienceRuntimeFeature.isSetupCompleted()
             ) {
-                com.marcorx6.library.ui.AppUpdateChecker(this, ::tr).checkAutomatically()
+                appUpdateChecker.checkAutomatically()
             }
         }
     }
@@ -677,6 +678,9 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, secondaryScreenBackCallback)
         appearancePreferences().registerOnSharedPreferenceChangeListener(appearancePreferenceListener)
         firebaseSessionCoordinator.start()
+        // A previously confirmed mandatory update must cover the startup screen
+        // before the library renders, rather than appearing several seconds later.
+        appUpdateChecker.showCachedRequiredUpdateIfPresent()
         lifecycleCoordinator.onCreate()
     }
 
@@ -704,7 +708,7 @@ class MainActivity : ComponentActivity() {
         // Check for a new stable APK quietly after the main screen settles.
         // The checker itself limits successful automatic checks to once every 15 minutes.
         automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
-        automaticUpdateCheckHandler.postDelayed(automaticUpdateCheckRunnable, 9000L)
+        automaticUpdateCheckHandler.post(automaticUpdateCheckRunnable)
         handleDownloadNotificationIntent()
     }
 
