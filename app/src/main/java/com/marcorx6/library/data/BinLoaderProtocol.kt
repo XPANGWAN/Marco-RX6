@@ -10,6 +10,23 @@ internal object BinLoaderProtocol {
         val endInclusive: Long get() = offset + size - 1L
     }
 
+    data class ByteRange(val start: Long, val endInclusive: Long) {
+        val length: Long get() = endInclusive - start + 1L
+    }
+
+    /** Parses one HTTP byte range relative to a piece URL. Null means malformed/out of bounds. */
+    fun parseRequestRange(header: String?, resourceSize: Long): ByteRange? {
+        if (resourceSize <= 0L) return null
+        if (header.isNullOrBlank()) return ByteRange(0L, resourceSize - 1L)
+        val match = Regex("""^bytes=(\\d+)-(\\d*)$""", RegexOption.IGNORE_CASE)
+            .matchEntire(header.trim()) ?: return null
+        val start = match.groupValues[1].toLongOrNull() ?: return null
+        val end = match.groupValues[2].takeIf { it.isNotEmpty() }?.toLongOrNull()
+            ?: (resourceSize - 1L)
+        if (start < 0L || end < start || start >= resourceSize || end >= resourceSize) return null
+        return ByteRange(start, end)
+    }
+
     /** Creates ordered, gap-free pieces whose URLs can each serve an independent byte stream. */
     fun planPieces(totalSize: Long, maxPieceBytes: Long = 2_000_000_000L, maxPieces: Int = 64): List<PieceRange> {
         require(totalSize > 0L) { "PKG size must be positive" }
