@@ -21,15 +21,12 @@ internal class BinLoaderPackageProxy(
     private val sourceUrl: String,
     private val totalSize: Long,
     private val digest: String,
-    private val title: String,
-    private val contentId: String,
-    private val category: String,
     private val userAgent: String,
     private val referrer: String,
     private val cookie: String
 ) {
     companion object {
-                private const val CONNECT_TIMEOUT_MS = 20_000
+        private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 60_000
     }
 
