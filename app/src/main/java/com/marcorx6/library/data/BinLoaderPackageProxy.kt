@@ -290,13 +290,26 @@ internal class BinLoaderPackageProxy(
         respondBytes(socket, status, "text/plain; charset=utf-8", body, false)
     }
 
-    private fun writeHeaders(socket: java.net.Socket, status: Int, contentType: String, length: Long) {
-        val reason = if (status == 200) "OK" else if (status == 404) "Not Found" else "Bad Gateway"
+    private fun writeHeaders(
+        socket: java.net.Socket,
+        status: Int,
+        contentType: String,
+        length: Long,
+        contentRange: String? = null
+    ) {
+        val reason = when (status) {
+            200 -> "OK"
+            206 -> "Partial Content"
+            404 -> "Not Found"
+            416 -> "Range Not Satisfiable"
+            else -> "Bad Gateway"
+        }
         socket.getOutputStream().apply {
-            write(("HTTP/1.1 $status $reason\r\n" +
-                "Content-Type: $contentType\r\n" +
-                "Content-Length: $length\r\n" +
-                "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
+            write(("HTTP/1.1 $status $reason\\r\\n" +
+                "Content-Type: $contentType\\r\\n" +
+                "Content-Length: $length\\r\\n" +
+                (contentRange?.let { "Content-Range: $it\\r\\n" } ?: "") +
+                "Connection: close\\r\\n\\r\\n").toByteArray(Charsets.US_ASCII))
             flush()
         }
     }
