@@ -35,11 +35,7 @@ internal class BinLoaderPackageProxy(
         private const val READ_TIMEOUT_MS = 60_000
     }
 
-    data class Piece(val index: Int, val offset: Long, val size: Long) {
-        val endInclusive: Long get() = offset + size - 1L
-    }
-
-    private val pieces = planPieces(totalSize)
+    private val pieces = BinLoaderProtocol.planPieces(totalSize)
     private val completed = BooleanArray(pieces.size)
     private val completedCount = AtomicInteger(0)
     private val workers = Executors.newFixedThreadPool(4) { task ->
@@ -217,18 +213,4 @@ internal class BinLoaderPackageProxy(
         }
     }
 
-    private fun planPieces(size: Long): List<Piece> {
-        require(size > 0L) { "حجم PKG غير صالح" }
-        val countLong = (size + MAX_PIECE_BYTES - 1L) / MAX_PIECE_BYTES
-        require(countLong <= 64L) { "ملف PKG كبير جداً لتقسيمه بأمان إلى أجزاء" }
-        val count = countLong.toInt()
-        var offset = 0L
-        return List(count) { index ->
-            val pieceSize = minOf(MAX_PIECE_BYTES, size - offset)
-            Piece(index, offset, pieceSize).also { offset += pieceSize }
-        }.also {
-            check(offset == size)
-            check(it.first().offset == 0L && it.last().endInclusive == size - 1L)
-        }
-    }
 }
