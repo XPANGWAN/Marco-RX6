@@ -52,12 +52,63 @@ internal class DownloadUiController(
         contentDisposition: String = "",
         hintedMimeType: String = "",
         referrer: String = "",
-        sourcePostUrl: String = ""
+        sourcePostUrl: String = "",
+        allowBinLoaderChoice: Boolean = true
     ) {
         val secureLink = SecureUrlPolicy.toHttpsUrl(link)
         if (secureLink == null) {
             Toast.makeText(activity, translate("رابط التنزيل غير آمن أو غير صالح؛ يجب استخدام HTTPS"), Toast.LENGTH_LONG).show()
             return
+        }
+        if (allowBinLoaderChoice) {
+            val guessed = android.webkit.URLUtil.guessFileName(secureLink, contentDisposition, hintedMimeType)
+            val pkgName = if (guessed.substringBeforeLast('.', "").equals("download", true) &&
+                title.endsWith(".pkg", true)) title else guessed
+            if (pkgName.endsWith(".pkg", true)) {
+                val choices = arrayOf("تنزيل إلى الهاتف", "تثبيت على PS4 عبر BinLoader")
+                AlertDialog.Builder(activity)
+                    .setTitle("طريقة التعامل مع ملف PKG")
+                    .setItems(choices) { _, which ->
+                        if (which == 0) {
+                            enqueueGameDownload(
+                                link, title, userAgent, contentDisposition, hintedMimeType,
+                                referrer, sourcePostUrl, allowBinLoaderChoice = false
+                            )
+                        } else if (which == 1) {
+                            val address = android.widget.EditText(activity).apply {
+                                hint = "PS4 IP (مثال: 192.168.1.50)"
+                                setSingleLine(true)
+                                inputType = android.text.InputType.TYPE_CLASS_TEXT
+                            }
+                            AlertDialog.Builder(activity)
+                                .setTitle("تثبيت PKG على PS4")
+                                .setMessage("أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090.")
+                                .setView(address)
+                                .setNegativeButton(translate("إلغاء"), null)
+                                .setPositiveButton("بدء التثبيت") { _, _ ->
+                                    val ip = address.text.toString().trim()
+                                    if (ip.isBlank()) {
+                                        Toast.makeText(activity, "أدخل عنوان IP لجهاز PS4", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        Toast.makeText(activity, "جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…", Toast.LENGTH_LONG).show()
+                                        com.marcorx6.library.data.BinLoaderTransfer.send(
+                                            activity, secureLink, pkgName, ip
+                                        ) { result ->
+                                            val message = result.fold(
+                                                onSuccess = { bytes -> "تم تسليم طلب تثبيت PKG إلى PS4 (" + bytes + " bytes)" },
+                                                onFailure = { error -> error.message ?: "فشل الإرسال إلى BinLoader" }
+                                            )
+                                            Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
+                                .show()
+                        }
+                    }
+                    .setNegativeButton(translate("إلغاء"), null)
+                    .show()
+                return
+            }
         }
         Toast.makeText(activity, translate("جارٍ التحقق من رابط الملف…"), Toast.LENGTH_SHORT).show()
         downloadRepository.enqueue(
@@ -81,7 +132,7 @@ internal class DownloadUiController(
                             result.finalUrl,
                             title,
                             onDownload = { url, gameTitle, userAgent, disposition, mimeType, pageUrl ->
-                                enqueueGameDownload(url, gameTitle, userAgent, disposition, mimeType, pageUrl, sourcePostUrl)
+                                enqueueGameDownload(url, gameTitle, userAgent, disposition, mimeType, pageUrl, sourcePostUrl, allowBinLoaderChoice = false)
                             },
                             onOpenDownloads = { showDownloadManager() }
                         )
