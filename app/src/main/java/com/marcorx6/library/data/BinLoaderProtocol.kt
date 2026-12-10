@@ -18,7 +18,7 @@ internal object BinLoaderProtocol {
     fun parseRequestRange(header: String?, resourceSize: Long): ByteRange? {
         if (resourceSize <= 0L) return null
         if (header.isNullOrBlank()) return ByteRange(0L, resourceSize - 1L)
-        val match = Regex("""^bytes=(\\d+)-(\\d*)$""", RegexOption.IGNORE_CASE)
+        val match = Regex("""^bytes=(\d+)-(\d*)$""", RegexOption.IGNORE_CASE)
             .matchEntire(header.trim()) ?: return null
         val start = match.groupValues[1].toLongOrNull() ?: return null
         val end = match.groupValues[2].takeIf { it.isNotEmpty() }?.toLongOrNull()
