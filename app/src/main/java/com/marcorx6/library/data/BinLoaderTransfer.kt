@@ -51,10 +51,13 @@ internal object BinLoaderTransfer {
         userAgent: String = "",
         referrer: String = "",
         cookie: String = "",
+        onStatus: (String) -> Unit = {},
         onResult: (Result<Long>) -> Unit
     ) {
         executor.execute {
+            fun status(message: String) { main.post { onStatus(message) } }
             val result = runCatching {
+                status("جارٍ التحقق من ملف PKG وحجمه ورأسه…")
                 require(fileName.substringAfterLast('.', "").equals("pkg", true)) {
                     "BinLoader يقبل ملفات PS4 بصيغة .pkg فقط"
                 }
@@ -65,6 +68,7 @@ internal object BinLoaderTransfer {
                 }
 
                 val pkg = inspectPkg(sourceUrl, fileName, userAgent, referrer, cookie)
+                status("تم التحقق من PKG؛ جارٍ تجهيز اتصال الهاتف وتقسيم الملف…")
                 val phoneAddress = localAddressFor(ps4Ip)
                 val phoneIp = phoneAddress.hostAddress
                     ?: error("تعذر تحديد عنوان IP الهاتف على الشبكة المحلية")
@@ -97,6 +101,7 @@ internal object BinLoaderTransfer {
                             callbackServer.localPort
                         )
 
+                        status("جارٍ الاتصال بجهاز PS4 على المنفذ 9090…")
                         Socket().use { ps4 ->
                             ps4.connect(InetSocketAddress(ps4Ip, BINLOADER_PORT), 8_000)
                             ps4.soTimeout = 8_000
@@ -107,7 +112,13 @@ internal object BinLoaderTransfer {
                             }
                         }
 
-                        callbackServer.accept().use { client ->
+                        status("تم إرسال payload؛ بانتظار اتصال PS4 بالهاتف…")
+                        val callbackClient = try {
+                            callbackServer.accept()
+                        } catch (_: java.net.SocketTimeoutException) {
+                            error("لم يصل اتصال callback من PS4 خلال 15 ثانية؛ تحقق من GoldHEN وBinLoader والمنفذ 9090 واتصال الجهازين بالشبكة نفسها")
+                        }
+                        callbackClient.use { client ->
                             client.soTimeout = 10_000
                             val descriptor = buildPackageDescriptor(
                                 manifestUrl,
@@ -124,7 +135,9 @@ internal object BinLoaderTransfer {
 
                         // Keep the local proxy alive until every PKG piece has
                         // been completely streamed to the PS4.
+                        status("تم تسليم بيانات الاتصال؛ ينتظر التطبيق تنزيل PS4 لجميع أجزاء PKG عبر الهاتف…")
                         proxy.serveUntilComplete(phoneIp)
+                        status("اكتمل نقل جميع بيانات PKG إلى PS4؛ أكمل التثبيت من شاشة الجهاز.")
                     }
                 }
                 pkg.size
