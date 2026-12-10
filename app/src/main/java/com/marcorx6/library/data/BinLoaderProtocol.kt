@@ -27,6 +27,17 @@ internal object BinLoaderProtocol {
         return ByteRange(start, end)
     }
 
+    fun coversWholeResource(ranges: List<ByteRange>, resourceSize: Long): Boolean {
+        if (resourceSize <= 0L || ranges.isEmpty()) return false
+        var coveredUntil = 0L
+        for (range in ranges.sortedBy { it.start }) {
+            if (range.start > coveredUntil) return false
+            if (range.endInclusive >= coveredUntil) coveredUntil = range.endInclusive + 1L
+            if (coveredUntil >= resourceSize) return true
+        }
+        return false
+    }
+
     /** Creates ordered, gap-free pieces whose URLs can each serve an independent byte stream. */
     fun planPieces(totalSize: Long, maxPieceBytes: Long = 2_000_000_000L, maxPieces: Int = 64): List<PieceRange> {
         require(totalSize > 0L) { "PKG size must be positive" }
