@@ -1,0 +1,1 @@
+The bundled PS4 DPI payload is sourced from marcussacana/DirectPackageInstaller (GNU GPL v3.0). The payload is used unmodified; MARCO RX6 patches only the six-byte callback endpoint placeholder in memory at runtime. Original project: https://github.com/marcussacana/DirectPackageInstaller
