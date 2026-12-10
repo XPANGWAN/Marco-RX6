@@ -80,7 +80,7 @@ internal object BinLoaderTransfer {
                     effectiveSourceUrl, pkg.size, userAgent, referrer, effectiveCookie
                 )) null else {
                     status("المصدر لا يدعم HTTP Range بدقة؛ جارٍ تجهيز نسخة مؤقتة خاصة بإرسال PS4…")
-                    stagePackage(context.cacheDir, effectiveSourceUrl, pkg.size, userAgent, referrer, effectiveCookie)
+                    stagePackage(context.cacheDir, effectiveSourceUrl, pkg.size, pkg.digest, pkg.contentId, userAgent, referrer, effectiveCookie)
                 }
                 try {
                     status("تم التحقق من PKG؛ جارٍ تجهيز اتصال الهاتف وتقسيم الملف…")
@@ -333,13 +333,11 @@ internal object BinLoaderTransfer {
         referrer: String,
         cookie: String
     ): Boolean = runCatching {
-        val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
+        val connection = openSourceConnection(
+            url, "GET", "bytes=0-0", userAgent, referrer, cookie
+        ).apply {
             connectTimeout = 12_000
             readTimeout = 12_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            setRequestProperty("Range", "bytes=0-0")
-            applySourceHeaders(this, userAgent, referrer, cookie)
         }
         try {
             val status = connection.responseCode
@@ -361,6 +359,8 @@ internal object BinLoaderTransfer {
         cacheDir: java.io.File,
         url: String,
         expectedSize: Long,
+        expectedDigest: String,
+        expectedContentId: String,
         userAgent: String,
         referrer: String,
         cookie: String
@@ -408,6 +408,16 @@ internal object BinLoaderTransfer {
                     }
                     require(ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getLong(0x20) == expectedSize) {
                         "حجم PKG داخل الرأس لا يطابق النسخة المؤقتة"
+                    }
+                    val stagedContentId = String(header, 0x40, 48, Charsets.US_ASCII)
+                        .trim('\\u0000', ' ', '\\r', '\\n')
+                    require(stagedContentId == expectedContentId) {
+                        "Content ID في النسخة المؤقتة لا يطابق الحزمة التي تم فحصها"
+                    }
+                    val stagedDigest = header.copyOfRange(0xFE0, 0x1000)
+                        .joinToString("") { "%02X".format(it) }
+                    require(stagedDigest.equals(expectedDigest, ignoreCase = true)) {
+                        "بصمة PKG في النسخة المؤقتة لا تطابق الرأس الذي تم فحصه"
                     }
                 }
             } finally {
