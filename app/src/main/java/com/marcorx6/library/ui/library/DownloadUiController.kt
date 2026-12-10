@@ -100,7 +100,12 @@ internal class DownloadUiController(
                                             ip,
                                             userAgent,
                                             referrer,
-                                            sessionCookie
+                                            sessionCookie,
+                                            onStatus = { stage ->
+                                                if (!activity.isFinishing && !activity.isDestroyed) {
+                                                    Toast.makeText(activity, translate(stage), Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
                                         ) { result ->
                                             val message = result.fold(
                                                 onSuccess = { bytes -> "اكتمل نقل بيانات PKG إلى PS4 (" + bytes + " bytes)؛ تحقق من شاشة الجهاز لإتمام التثبيت" },
