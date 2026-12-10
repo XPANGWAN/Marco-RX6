@@ -43,6 +43,7 @@ class BinLoaderPackageProxyTest {
         val staged = File.createTempFile("binloader-proxy-test-", ".pkg")
         staged.writeBytes(bytes)
         val server = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
+        val latestProgress = AtomicReference("")
         val proxy = BinLoaderPackageProxy(
             server,
             "https://example.invalid/test.pkg",
@@ -55,7 +56,6 @@ class BinLoaderPackageProxyTest {
             onActivity = { message -> if (message.contains("%")) latestProgress.set(message) }
         )
         val serverFailure = AtomicReference<Throwable?>(null)
-        val latestProgress = AtomicReference("")
         val serving = Thread {
             try {
                 proxy.serveUntilComplete("127.0.0.1", timeoutMinutes = 1)
