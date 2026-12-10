@@ -128,6 +128,7 @@ internal class BinLoaderPackageProxy(
             runCatching { respondText(socket, 502, error.message ?: "Upstream connection failed") }
             return
         }
+        var responseStarted = false
         try {
             val code = connection.responseCode
             check(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
@@ -148,6 +149,7 @@ internal class BinLoaderPackageProxy(
             }
 
             writeHeaders(socket, 200, "application/octet-stream", expected)
+            responseStarted = true
             var sent = 0L
             connection.inputStream.use { input ->
                 val output = socket.getOutputStream()
@@ -171,7 +173,9 @@ internal class BinLoaderPackageProxy(
             }
         } catch (error: Exception) {
             recordPieceFailure(piece, error)
-            runCatching { respondText(socket, 502, error.message ?: "Upstream error") }
+            if (!responseStarted) {
+                runCatching { respondText(socket, 502, error.message ?: "Upstream error") }
+            }
         } finally {
             connection.disconnect()
         }
