@@ -332,28 +332,33 @@ internal object BinLoaderTransfer {
         userAgent: String,
         referrer: String,
         cookie: String
-    ): Boolean = runCatching {
-        val connection = openSourceConnection(
-            url, "GET", "bytes=0-0", userAgent, referrer, cookie
-        ).apply {
-            connectTimeout = 12_000
-            readTimeout = 12_000
-        }
-        try {
-            val status = connection.responseCode
-            SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString()) &&
-                BinLoaderProtocol.isExactRange(
-                    status,
-                    connection.getHeaderField("Content-Range"),
-                    connection.contentLengthLong,
-                    0L,
-                    0L,
-                    totalSize
-                )
-        } finally {
-            connection.disconnect()
-        }
-    }.getOrDefault(false)
+    ): Boolean {
+        if (totalSize < 2L) return false
+        fun exactByte(position: Long): Boolean = runCatching {
+            val connection = openSourceConnection(
+                url, "GET", "bytes=$position-$position", userAgent, referrer, cookie
+            ).apply {
+                connectTimeout = 12_000
+                readTimeout = 12_000
+            }
+            try {
+                SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString()) &&
+                    BinLoaderProtocol.isExactRange(
+                        connection.responseCode,
+                        connection.getHeaderField("Content-Range"),
+                        connection.contentLengthLong,
+                        position,
+                        position,
+                        totalSize
+                    )
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrDefault(false)
+        // Probe both ends: some hosts return a plausible first-byte response but
+        // mishandle ranges near EOF, which breaks split-file transfers.
+        return exactByte(0L) && exactByte(totalSize - 1L)
+    }
 
     private fun stagePackage(
         cacheDir: java.io.File,
