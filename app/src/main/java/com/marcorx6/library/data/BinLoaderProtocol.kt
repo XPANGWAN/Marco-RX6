@@ -76,6 +76,25 @@ internal object BinLoaderProtocol {
         return ContentRange(start, end, total)
     }
 
+    /** Accepts exact 206 ranges even when Content-Length is omitted by chunked servers. */
+    fun isAcceptableHeaderResponse(
+        statusCode: Int,
+        contentRange: String?,
+        contentLength: Long,
+        start: Long,
+        endInclusive: Long
+    ): Boolean {
+        if (start < 0L || endInclusive < start) return false
+        val expected = endInclusive - start + 1L
+        if (statusCode == 206) {
+            val range = parseContentRange(contentRange) ?: return false
+            return range.start == start && range.endInclusive == endInclusive &&
+                (contentLength == -1L || contentLength == expected)
+        }
+        return statusCode == 200 && start == 0L &&
+            (contentLength == -1L || contentLength >= expected)
+    }
+
     fun isExactRange(
         statusCode: Int,
         contentRange: String?,

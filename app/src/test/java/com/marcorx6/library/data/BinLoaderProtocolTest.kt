@@ -94,6 +94,20 @@ class BinLoaderProtocolTest {
         )
     }
 
+    @Test fun acceptsChunkedExactRangesWithoutContentLength() {
+        assertTrue(BinLoaderProtocol.isAcceptableHeaderResponse(206, "bytes 0-4095/9000", -1L, 0, 4095))
+        assertTrue(BinLoaderProtocol.isAcceptableHeaderResponse(206, "bytes 100-199/9000", 100L, 100, 199))
+        assertFalse(BinLoaderProtocol.isAcceptableHeaderResponse(206, "bytes 100-199/9000", 99L, 100, 199))
+        assertFalse(BinLoaderProtocol.isAcceptableHeaderResponse(206, "bytes 99-199/9000", -1L, 100, 199))
+    }
+
+    @Test fun acceptsInitial200WithoutLengthButNeverMiddleOfFile() {
+        assertTrue(BinLoaderProtocol.isAcceptableHeaderResponse(200, null, -1L, 0, 4095))
+        assertTrue(BinLoaderProtocol.isAcceptableHeaderResponse(200, null, 9000L, 0, 4095))
+        assertFalse(BinLoaderProtocol.isAcceptableHeaderResponse(200, null, -1L, 4096, 8191))
+        assertFalse(BinLoaderProtocol.isAcceptableHeaderResponse(200, null, 3000L, 0, 4095))
+    }
+
     @Test fun requiresExactRequestedRangeAndLength() {
         assertTrue(BinLoaderProtocol.isExactRange(206, "bytes 100-199/1000", 100, 100, 199, 1000))
         assertFalse(BinLoaderProtocol.isExactRange(200, "bytes 100-199/1000", 100, 100, 199, 1000))
