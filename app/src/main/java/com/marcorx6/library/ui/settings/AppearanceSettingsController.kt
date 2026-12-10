@@ -403,6 +403,37 @@ internal class AppearanceSettingsController(
             ).show()
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
+        root.addView(sectionLabel("حول التطبيق والحقوق"), LinearLayout.LayoutParams(-1, -2))
+        root.addView(settingRow(
+            if (currentLanguage() == "ar") "حقوق الملكية الفكرية" else "Copyright and software protection",
+            if (currentLanguage() == "ar") "معلومات الملكية وقيود النسخ وإعادة التوزيع والهندسة العكسية"
+            else "Ownership, copying, redistribution, and reverse-engineering notice"
+        ) {
+            val arabic = currentLanguage() == "ar"
+            AlertDialog.Builder(activity)
+                .setTitle(if (arabic) "MARCO RX6 — حقوق الملكية" else "MARCO RX6 — Copyright")
+                .setMessage(if (arabic) {
+                    "حقوق النشر © 2024–2026 XPANGWAN. جميع الحقوق محفوظة للمواد الأصلية في المشروع.\n\n" +
+                    "لا يُسمح بنسخ أو إعادة توزيع أو إعادة تغليف أو بيع أو إنشاء أعمال مشتقة من الشيفرة أو التصميم أو العلامة التجارية الأصلية، كما لا يُسمح بالتفكيك أو الهندسة العكسية بهدف استنساخ الأجزاء الاحتكارية أو تجاوز الحماية، دون إذن كتابي مسبق، وذلك بالقدر الذي يسمح به القانون المعمول به.\n\n" +
+                    "تبقى المكتبات والمكونات الخارجية خاضعة لتراخيص أصحابها. لا يمكن لأي إجراء تقني أن يضمن منع تفكيك تطبيق Android بالكامل."
+                } else {
+                    "Copyright © 2024–2026 XPANGWAN. All rights reserved for original project materials.\n\n" +
+                    "Copying, redistribution, repackaging, sale, derivative works, or reverse engineering intended to reproduce proprietary implementation or bypass protections is not authorized without prior written permission, to the extent permitted by applicable law.\n\n" +
+                    "Third-party libraries remain governed by their respective licenses. No technical measure can guarantee that an Android app is impossible to decompile."
+                })
+                .setPositiveButton(if (arabic) "إغلاق" else "Close", null)
+                .setNeutralButton(if (arabic) "إشعار الحقوق الكامل" else "Full copyright notice") { _, _ ->
+                    runCatching {
+                        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(
+                            "https://github.com/XPANGWAN/Marco-RX6/blob/main/COPYRIGHT.md"
+                        )))
+                    }.onFailure {
+                        Toast.makeText(activity, if (arabic) "تعذر فتح الرابط" else "Unable to open link", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .show()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+
         root.addView(sectionLabel("التشخيص وسجل الأخطاء"), LinearLayout.LayoutParams(-1, -2))
         root.addView(settingRow(
             translate("تصدير سجل التشخيص"),
