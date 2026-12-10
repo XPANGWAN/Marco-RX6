@@ -73,6 +73,15 @@ internal object BinLoaderTransfer {
                 }
 
                 val pkg = inspectPkg(effectiveSourceUrl, effectiveFileName, userAgent, referrer, effectiveCookie)
+                // BinLoader's PS4-side downloader requires reliable byte ranges. If the
+                // hosting origin ignores Range, stage this transfer privately in cache and
+                // serve exact local ranges; the normal phone download queue is never touched.
+                val stagedPackage = if (hasExactRangeSupport(
+                    effectiveSourceUrl, pkg.size, userAgent, referrer, effectiveCookie
+                )) null else {
+                    status("المصدر لا يدعم HTTP Range بدقة؛ جارٍ تجهيز نسخة مؤقتة خاصة بإرسال PS4…")
+                    stagePackage(context.cacheDir, effectiveSourceUrl, pkg.size, userAgent, referrer, effectiveCookie)
+                }
                 status("تم التحقق من PKG؛ جارٍ تجهيز اتصال الهاتف وتقسيم الملف…")
                 val phoneAddress = localAddressFor(ps4Ip)
                 val phoneIp = phoneAddress.hostAddress
@@ -95,6 +104,7 @@ internal object BinLoaderTransfer {
                             userAgent,
                             referrer,
                             effectiveCookie,
+                            stagedFile = stagedPackage,
                             onActivity = { message -> status(message) }
                         )
                         val manifestUrl = proxy.manifestUrl(phoneIp)
@@ -342,6 +352,69 @@ internal object BinLoaderTransfer {
             connection.disconnect()
         }
     }.getOrDefault(false)
+
+    private fun stagePackage(
+        cacheDir: java.io.File,
+        url: String,
+        expectedSize: Long,
+        userAgent: String,
+        referrer: String,
+        cookie: String
+    ): java.io.File {
+        require(expectedSize > 0L) { "حجم PKG غير صالح للتجهيز المؤقت" }
+        require(cacheDir.usableSpace >= expectedSize + 64L * 1024L * 1024L) {
+            "المساحة الحرة في الهاتف غير كافية لتجهيز PKG مؤقتاً؛ وفّر مساحة لا تقل عن حجم الملف"
+        }
+        val staged = java.io.File.createTempFile("marco-binloader-", ".pkg", cacheDir)
+        try {
+            val connection = openSourceConnection(url, "GET", null, userAgent, referrer, cookie)
+            try {
+                require(connection.responseCode in 200..299) {
+                    "تعذر تنزيل نسخة PKG المؤقتة (HTTP ${connection.responseCode})"
+                }
+                require(SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
+                    "وجهة PKG المؤقتة غير آمنة"
+                }
+                val remoteLength = connection.contentLengthLong
+                require(remoteLength < 0L || remoteLength == expectedSize) {
+                    "حجم PKG من المصدر لا يطابق الحجم المعلن داخل الرأس"
+                }
+                var written = 0L
+                connection.inputStream.use { input ->
+                    staged.outputStream().buffered(256 * 1024).use { output ->
+                        val buffer = ByteArray(256 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            written += count
+                            require(written <= expectedSize) { "المصدر أرسل بيانات أكثر من حجم PKG المعلن" }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                require(written == expectedSize && staged.length() == expectedSize) {
+                    "اكتمل تجهيز PKG بحجم غير مطابق: $written/$expectedSize"
+                }
+                java.io.RandomAccessFile(staged, "r").use { file ->
+                    val header = ByteArray(0x1000)
+                    file.readFully(header)
+                    require(String(header, 0, 4, Charsets.US_ASCII) == PKG_MAGIC) {
+                        "النسخة المؤقتة ليست PKG صالحة"
+                    }
+                    require(ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getLong(0x20) == expectedSize) {
+                        "حجم PKG داخل الرأس لا يطابق النسخة المؤقتة"
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
+            return staged
+        } catch (error: Exception) {
+            staged.delete()
+            throw error
+        }
+    }
 
     private fun headLength(url: String, userAgent: String, referrer: String, cookie: String): Long {
         val connection = openSourceConnection(url, "HEAD", null, userAgent, referrer, cookie)
