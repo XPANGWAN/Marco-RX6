@@ -24,14 +24,18 @@ class BinLoaderProtocolTest {
     @Test fun splitsLargePackagesIntoContiguousIndependentPieces() {
         val total = 4_500_000_123L
         val pieces = BinLoaderProtocol.planPieces(total)
-        assertEquals(3, pieces.size)
-        assertEquals(0L, pieces[0].offset)
-        assertEquals(2_000_000_000L, pieces[0].size)
-        assertEquals(2_000_000_000L, pieces[1].offset)
-        assertEquals(2_000_000_000L, pieces[1].size)
-        assertEquals(4_000_000_000L, pieces[2].offset)
-        assertEquals(500_000_123L, pieces[2].size)
+        val pieceBytes = 1_073_741_824L
+        assertEquals(5, pieces.size)
+        assertEquals(0L, pieces.first().offset)
+        assertEquals(pieceBytes, pieces.first().size)
+        assertEquals(pieceBytes, pieces[1].offset)
+        assertEquals(pieceBytes, pieces[1].size)
+        assertEquals(4L * pieceBytes, pieces.last().offset)
+        assertEquals(total - 4L * pieceBytes, pieces.last().size)
         assertEquals(total - 1L, pieces.last().endInclusive)
+        assertTrue(pieces.zipWithNext().all { (a, b) -> a.endInclusive + 1L == b.offset })
+        assertEquals(466, BinLoaderProtocol.planPieces(500_000_000_000L).size)
+        assertEquals(500, BinLoaderProtocol.planPieces(500L * 1_073_741_824L).size)
     }
 
     @Test fun keepsSmallPackageAsOnePieceAndRejectsInvalidSizes() {
