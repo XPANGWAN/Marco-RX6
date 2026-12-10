@@ -35,6 +35,7 @@ internal class BinLoaderPackageProxy(
 
     private val pieces = BinLoaderProtocol.planPieces(totalSize)
     private val completed = BooleanArray(pieces.size)
+    private val completedRanges = Array(pieces.size) { mutableListOf<BinLoaderProtocol.ByteRange>() }
     private val completedCount = AtomicInteger(0)
     private val attempts = AtomicIntegerArray(pieces.size)
     private val fatalError = AtomicReference<String?>(null)
@@ -205,14 +206,7 @@ internal class BinLoaderPackageProxy(
             check(sent == expected) {
                 "انقطع مصدر PKG أثناء نقل الجزء ${piece.index + 1}: $sent/$expected"
             }
-            synchronized(completed) {
-                if (!completed[piece.index] && localRange.start == 0L &&
-                    localRange.endInclusive == piece.size - 1L
-                ) {
-                    completed[piece.index] = true
-                    completedCount.incrementAndGet()
-                }
-            }
+            markPieceRangeCompleted(piece, localRange)
         } catch (error: Exception) {
             recordPieceFailure(piece, error)
             if (!responseStarted) {
@@ -220,6 +214,21 @@ internal class BinLoaderPackageProxy(
             }
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun markPieceRangeCompleted(
+        piece: BinLoaderProtocol.PieceRange,
+        range: BinLoaderProtocol.ByteRange
+    ) {
+        synchronized(completed) {
+            if (completed[piece.index]) return
+            val ranges = completedRanges[piece.index]
+            ranges += range
+            if (BinLoaderProtocol.coversWholeResource(ranges, piece.size)) {
+                completed[piece.index] = true
+                completedCount.incrementAndGet()
+            }
         }
     }
 
