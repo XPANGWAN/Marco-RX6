@@ -17,8 +17,7 @@ import java.nio.ByteOrder
 import java.util.Base64
 import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
-import org.json.JSONArray
-import org.json.JSONObject
+import com.marcorx6.library.network.SecureUrlPolicy
 
 /**
  * GoldHEN BinLoader + DirectPackageInstaller protocol.
@@ -49,6 +48,9 @@ internal object BinLoaderTransfer {
         sourceUrl: String,
         fileName: String,
         ps4Address: String,
+        userAgent: String = "",
+        referrer: String = "",
+        cookie: String = "",
         onResult: (Result<Long>) -> Unit
     ) {
         executor.execute {
@@ -58,11 +60,11 @@ internal object BinLoaderTransfer {
                 }
                 val ps4Ip = validateIpv4(ps4Address)
                 val url = URL(sourceUrl)
-                require(url.protocol.equals("https", true)) {
-                    "مصدر PKG يجب أن يستخدم HTTPS"
+                require(SecureUrlPolicy.isAllowedDownloadUrl(url.toString())) {
+                    "مصدر PKG غير آمن؛ يجب استخدام HTTPS عام صالح"
                 }
 
-                val pkg = inspectPkg(sourceUrl, fileName)
+                val pkg = inspectPkg(sourceUrl, fileName, userAgent, referrer, cookie)
                 val phoneAddress = localAddressFor(ps4Ip)
                 val phoneIp = phoneAddress.hostAddress
                     ?: error("تعذر تحديد عنوان IP الهاتف على الشبكة المحلية")
@@ -74,12 +76,21 @@ internal object BinLoaderTransfer {
 
                     ServerSocket().use { httpServer ->
                         httpServer.reuseAddress = true
-                        httpServer.soTimeout = 35_000
                         httpServer.bind(InetSocketAddress(phoneAddress, 0))
 
-                        val manifestUrl = "http://$phoneIp:${httpServer.localPort}/json/0.json"
-                        val manifest = buildManifest(sourceUrl, pkg)
-
+                        val proxy = BinLoaderPackageProxy(
+                            httpServer,
+                            sourceUrl,
+                            pkg.size,
+                            pkg.digest,
+                            pkg.title,
+                            pkg.contentId,
+                            pkg.category,
+                            userAgent,
+                            referrer,
+                            cookie
+                        )
+                        val manifestUrl = proxy.manifestUrl(phoneIp)
                         val payload = loadAndPatchPayload(
                             context,
                             phoneAddress.address,
@@ -96,8 +107,6 @@ internal object BinLoaderTransfer {
                             }
                         }
 
-                        // Keep the payload callback socket open until it has fetched
-                        // the manifest, matching DPI's persistent service connection.
                         callbackServer.accept().use { client ->
                             client.soTimeout = 10_000
                             val descriptor = buildPackageDescriptor(
@@ -111,32 +120,11 @@ internal object BinLoaderTransfer {
                                 write(descriptor)
                                 flush()
                             }
-
-                            // The payload requests this manifest after receiving the
-                            // package descriptor. Only report success after that request.
-                            httpServer.accept().use { request ->
-                                request.soTimeout = 8_000
-                                val reader = BufferedReader(InputStreamReader(request.getInputStream(), Charsets.US_ASCII))
-                                val requestLine = reader.readLine().orEmpty()
-                                while (true) {
-                                    val header = reader.readLine() ?: break
-                                    if (header.isEmpty()) break
-                                }
-                                require(requestLine.startsWith("GET /json/0.json ")) {
-                                    "وصل اتصال من PS4 لكن طلب ملف تعريف PKG غير متوقع"
-                                }
-                                val body = manifest.toByteArray(Charsets.UTF_8)
-                                val response = request.getOutputStream()
-                                response.write(
-                                    ("HTTP/1.1 200 OK\r\n" +
-                                        "Content-Type: application/json; charset=utf-8\r\n" +
-                                        "Content-Length: ${body.size}\r\n" +
-                                        "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII)
-                                )
-                                response.write(body)
-                                response.flush()
-                            }
                         }
+
+                        // Keep the local proxy alive until every PKG piece has
+                        // been completely streamed to the PS4.
+                        proxy.serveUntilComplete(phoneIp)
                     }
                 }
                 pkg.size
@@ -189,8 +177,14 @@ internal object BinLoaderTransfer {
         return payload
     }
 
-    private fun inspectPkg(sourceUrl: String, fileName: String): PkgInfo {
-        val header = fetchRange(sourceUrl, 0, 4095)
+    private fun inspectPkg(
+        sourceUrl: String,
+        fileName: String,
+        userAgent: String,
+        referrer: String,
+        cookie: String
+    ): PkgInfo {
+        val header = fetchRange(sourceUrl, 0, 4095, userAgent, referrer, cookie)
         require(header.size >= 0x1000) {
             "مصدر PKG لا يدعم قراءة أجزاء الملف (HTTP Range)"
         }
@@ -198,13 +192,19 @@ internal object BinLoaderTransfer {
             "الملف ليس حزمة PS4 PKG صالحة"
         }
 
-        val sizeFromRange = contentRangeTotal(sourceUrl)
-        val size = sizeFromRange ?: headLength(sourceUrl)
+        val sizeFromRange = contentRangeTotal(sourceUrl, userAgent, referrer, cookie)
+        val size = sizeFromRange ?: headLength(sourceUrl, userAgent, referrer, cookie)
         require(size > 0L) { "تعذر معرفة حجم ملف PKG من المصدر" }
 
         val contentId = String(header, 0x40, 48, Charsets.US_ASCII)
             .trim('\u0000', ' ', '\r', '\n')
-        require(contentId.isNotBlank()) { "لم يتم العثور على Content ID داخل PKG" }
+        require(contentId.length == 48 && contentId.all { it.code in 0x21..0x7e }) {
+            "قيمة Content ID داخل PKG غير صالحة"
+        }
+        val declaredSize = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getLong(0x20)
+        require(declaredSize > 0L && declaredSize == size) {
+            "حجم PKG داخل الرأس لا يطابق حجم الملف من خادم التنزيل"
+        }
 
         val headerType = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getInt(0x74)
         var category = when (headerType) {
@@ -221,7 +221,7 @@ internal object BinLoaderTransfer {
             val entryCount = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getInt(0x10)
             val tableOffset = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getInt(0x18)
             require(entryCount in 1..4096 && tableOffset >= 0)
-            val table = fetchRange(sourceUrl, tableOffset.toLong(), tableOffset.toLong() + entryCount * 32L - 1L)
+            val table = fetchRange(sourceUrl, tableOffset.toLong(), tableOffset.toLong() + entryCount * 32L - 1L, userAgent, referrer, cookie)
             for (index in 0 until entryCount) {
                 val entry = ByteBuffer.wrap(table, index * 32, 32).order(ByteOrder.BIG_ENDIAN)
                 if (entry.int != 0x1000) continue
@@ -231,7 +231,7 @@ internal object BinLoaderTransfer {
                 val dataOffset = entry.int.toLong() and 0xffffffffL
                 val dataSize = entry.int.toLong() and 0xffffffffL
                 if ((flags1 and Int.MIN_VALUE) != 0 || dataSize !in 1..1_048_576) return@runCatching
-                val sfo = fetchRange(sourceUrl, dataOffset, dataOffset + dataSize - 1L)
+                val sfo = fetchRange(sourceUrl, dataOffset, dataOffset + dataSize - 1L, userAgent, referrer, cookie)
                 val values = parseSfo(sfo)
                 title = values["TITLE"]?.takeIf { it.isNotBlank() } ?: title
                 category = values["CATEGORY"]?.takeIf { it.isNotBlank() } ?: category
@@ -244,19 +244,20 @@ internal object BinLoaderTransfer {
         return PkgInfo(title, contentId, category, size, digest)
     }
 
-    private fun contentRangeTotal(url: String): Long? = runCatching {
+    private fun contentRangeTotal(url: String, userAgent: String, referrer: String, cookie: String): Long? = runCatching {
         val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
             connectTimeout = 12_000
             readTimeout = 12_000
             instanceFollowRedirects = true
             requestMethod = "GET"
             setRequestProperty("Range", "bytes=0-0")
+            applySourceHeaders(this, userAgent, referrer, cookie)
         }
         try {
             when (connection.responseCode) {
-                206 -> connection.getHeaderField("Content-Range")
-                    ?.substringAfterLast('/')
-                    ?.toLongOrNull()
+                206 -> BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
+                    ?.takeIf { it.start == 0L && it.endInclusive == 0L && connection.contentLengthLong == 1L }
+                    ?.total
                 200 -> connection.contentLengthLong.takeIf { it > 0L }
                 else -> null
             }
@@ -265,12 +266,13 @@ internal object BinLoaderTransfer {
         }
     }.getOrNull()
 
-    private fun headLength(url: String): Long {
+    private fun headLength(url: String, userAgent: String, referrer: String, cookie: String): Long {
         val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
             connectTimeout = 12_000
             readTimeout = 12_000
             instanceFollowRedirects = true
             requestMethod = "HEAD"
+            applySourceHeaders(this, userAgent, referrer, cookie)
         }
         return try {
             require(connection.responseCode in 200..299) { "تعذر التحقق من مصدر PKG" }
@@ -280,7 +282,14 @@ internal object BinLoaderTransfer {
         }
     }
 
-    private fun fetchRange(url: String, start: Long, end: Long): ByteArray {
+    private fun fetchRange(
+        url: String,
+        start: Long,
+        end: Long,
+        userAgent: String,
+        referrer: String,
+        cookie: String
+    ): ByteArray {
         require(start >= 0 && end >= start && end - start <= 1_048_575L)
         val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
             connectTimeout = 15_000
@@ -288,10 +297,17 @@ internal object BinLoaderTransfer {
             instanceFollowRedirects = true
             requestMethod = "GET"
             setRequestProperty("Range", "bytes=$start-$end")
+            applySourceHeaders(this, userAgent, referrer, cookie)
         }
         return try {
             val status = connection.responseCode
-            require(status == 206 || (status == 200 && start == 0L)) {
+            val range = BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
+            val exactPartial = status == 206 && range != null &&
+                range.start == start && range.endInclusive == end &&
+                connection.contentLengthLong == end - start + 1L
+            val completeInitial = status == 200 && start == 0L &&
+                connection.contentLengthLong >= end + 1L
+            require(exactPartial || completeInitial) {
                 if (status == 200) {
                     "خادم PKG تجاهل طلب HTTP Range؛ لا يمكن قراءة بيانات الحزمة من منتصف الملف"
                 } else {
@@ -315,6 +331,18 @@ internal object BinLoaderTransfer {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun applySourceHeaders(
+        connection: HttpsURLConnection,
+        userAgent: String,
+        referrer: String,
+        cookie: String
+    ) {
+        connection.setRequestProperty("Accept-Encoding", "identity")
+        if (userAgent.isNotBlank()) connection.setRequestProperty("User-Agent", userAgent)
+        if (referrer.isNotBlank()) connection.setRequestProperty("Referer", referrer)
+        if (cookie.isNotBlank()) connection.setRequestProperty("Cookie", cookie)
     }
 
     private fun parseSfo(data: ByteArray): Map<String, String> {
@@ -347,20 +375,6 @@ internal object BinLoaderTransfer {
             }
         }
         return result
-    }
-
-    private fun buildManifest(sourceUrl: String, pkg: PkgInfo): String {
-        val piece = JSONObject()
-            .put("fileSize", pkg.size)
-            .put("fileOffset", 0)
-            .put("url", sourceUrl)
-            .put("hashValue", "0000000000000000000000000000000000000000")
-        return JSONObject()
-            .put("originalFileSize", pkg.size)
-            .put("packageDigest", pkg.digest)
-            .put("numberOfSplitFiles", 1)
-            .put("pieces", JSONArray().put(piece))
-            .toString()
     }
 
     private fun buildPackageDescriptor(
