@@ -57,6 +57,14 @@ internal object BinLoaderProtocol {
         return result
     }
 
+    /** Reads the authoritative total PKG size from the PS4 header (big-endian offset 0x430). */
+    fun readPackageSize(header: ByteArray): Long? {
+        if (header.size < 0x438) return null
+        if (!header.copyOfRange(0, 4).contentEquals(byteArrayOf(0x7f, 0x43, 0x4e, 0x54))) return null
+        val size = java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.BIG_ENDIAN).getLong(0x430)
+        return size.takeIf { it >= 0x1000L }
+    }
+
     fun parseContentRange(value: String?): ContentRange? {
         if (value.isNullOrBlank()) return null
         val match = Regex("""^bytes\s+(\d+)-(\d+)/(\d+)$""", RegexOption.IGNORE_CASE)
