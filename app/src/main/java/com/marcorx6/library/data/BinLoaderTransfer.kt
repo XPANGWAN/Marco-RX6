@@ -3,9 +3,7 @@ package com.marcorx6.library.data
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
-import java.io.InputStreamReader
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -24,8 +22,8 @@ import com.marcorx6.library.network.SecureUrlPolicy
  *
  * The PS4 payload is injected over TCP/9090. It then connects back to the
  * temporary TCP callback listener, receives the package descriptor, and
- * fetches a local JSON manifest. The PKG itself is downloaded by the PS4
- * from its original HTTPS URL (it is not uploaded from the phone).
+ * fetches a local JSON manifest and piece URLs. The phone relays byte ranges
+ * from the original HTTPS source so protected links and large split PKGs work.
  */
 internal object BinLoaderTransfer {
     private const val BINLOADER_PORT = 9090
@@ -87,9 +85,6 @@ internal object BinLoaderTransfer {
                             sourceUrl,
                             pkg.size,
                             pkg.digest,
-                            pkg.title,
-                            pkg.contentId,
-                            pkg.category,
                             userAgent,
                             referrer,
                             cookie
