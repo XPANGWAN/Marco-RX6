@@ -14,6 +14,7 @@ on:
       - feature/download-engine-v2
       - feature/marco-rx6-updates
       - feature/notifications-rebuild
+      - binloader-on-port-9090
 
 permissions:
   contents: write
