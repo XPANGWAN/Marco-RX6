@@ -229,12 +229,12 @@ internal object BinLoaderTransfer {
                 entry.int // flags2
                 val dataOffset = entry.int.toLong() and 0xffffffffL
                 val dataSize = entry.int.toLong() and 0xffffffffL
-                if ((flags1 and Int.MIN_VALUE) != 0 || dataSize !in 1..1_048_576) break
+                if ((flags1 and Int.MIN_VALUE) != 0 || dataSize !in 1..1_048_576) return@runCatching
                 val sfo = fetchRange(sourceUrl, dataOffset, dataOffset + dataSize - 1L)
                 val values = parseSfo(sfo)
                 title = values["TITLE"]?.takeIf { it.isNotBlank() } ?: title
                 category = values["CATEGORY"]?.takeIf { it.isNotBlank() } ?: category
-                break
+                return@runCatching
             }
         }
 
