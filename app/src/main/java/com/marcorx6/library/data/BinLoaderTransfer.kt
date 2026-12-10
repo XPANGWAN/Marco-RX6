@@ -103,7 +103,13 @@ internal object BinLoaderTransfer {
 
                         status("جارٍ الاتصال بجهاز PS4 على المنفذ 9090…")
                         Socket().use { ps4 ->
-                            ps4.connect(InetSocketAddress(ps4Ip, BINLOADER_PORT), 8_000)
+                            try {
+                                ps4.connect(InetSocketAddress(ps4Ip, BINLOADER_PORT), 8_000)
+                            } catch (_: java.net.SocketTimeoutException) {
+                                error("انتهت مهلة الاتصال؛ تأكد من عنوان PS4 ومن تفعيل BinLoader على TCP/9090")
+                            } catch (_: java.net.ConnectException) {
+                                error("رفض PS4 الاتصال على المنفذ 9090؛ افتح GoldHEN وفعّل BinLoader")
+                            }
                             ps4.soTimeout = 8_000
                             ps4.tcpNoDelay = true
                             ps4.getOutputStream().apply {
