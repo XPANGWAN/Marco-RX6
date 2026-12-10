@@ -39,7 +39,9 @@ internal object BinLoaderProtocol {
     }
 
     /** Creates ordered, gap-free pieces whose URLs can each serve an independent byte stream. */
-    fun planPieces(totalSize: Long, maxPieceBytes: Long = 2_000_000_000L, maxPieces: Int = 64): List<PieceRange> {
+    // 1 GiB pieces keep offsets and piece lengths safely representable while
+    // allowing packages up to 512 GiB (including the requested 500 GB range).
+    fun planPieces(totalSize: Long, maxPieceBytes: Long = 1_073_741_824L, maxPieces: Int = 512): List<PieceRange> {
         require(totalSize > 0L) { "PKG size must be positive" }
         require(maxPieceBytes > 0L && maxPieces > 0) { "Invalid piece limits" }
         val countLong = totalSize / maxPieceBytes + if (totalSize % maxPieceBytes == 0L) 0L else 1L
