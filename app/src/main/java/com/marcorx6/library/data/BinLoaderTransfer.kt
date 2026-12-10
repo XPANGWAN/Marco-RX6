@@ -94,7 +94,8 @@ internal object BinLoaderTransfer {
                             pkg.digest,
                             userAgent,
                             referrer,
-                            effectiveCookie
+                            effectiveCookie,
+                            onActivity = { message -> status(message) }
                         )
                         val manifestUrl = proxy.manifestUrl(phoneIp)
                         val payload = loadAndPatchPayload(
