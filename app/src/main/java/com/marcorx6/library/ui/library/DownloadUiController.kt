@@ -91,11 +91,19 @@ internal class DownloadUiController(
                                         Toast.makeText(activity, "أدخل عنوان IP لجهاز PS4", Toast.LENGTH_LONG).show()
                                     } else {
                                         Toast.makeText(activity, "جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…", Toast.LENGTH_LONG).show()
+                                        val sessionCookie = android.webkit.CookieManager.getInstance()
+                                            .getCookie(secureLink).orEmpty()
                                         com.marcorx6.library.data.BinLoaderTransfer.send(
-                                            activity, secureLink, pkgName, ip
+                                            activity,
+                                            secureLink,
+                                            pkgName,
+                                            ip,
+                                            userAgent,
+                                            referrer,
+                                            sessionCookie
                                         ) { result ->
                                             val message = result.fold(
-                                                onSuccess = { bytes -> "تم تسليم طلب تثبيت PKG إلى PS4 (" + bytes + " bytes)" },
+                                                onSuccess = { bytes -> "اكتمل نقل بيانات PKG إلى PS4 (" + bytes + " bytes)؛ تحقق من شاشة الجهاز لإتمام التثبيت" },
                                                 onFailure = { error -> error.message ?: "فشل الإرسال إلى BinLoader" }
                                             )
                                             Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
