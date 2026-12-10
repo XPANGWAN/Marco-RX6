@@ -410,7 +410,7 @@ internal object BinLoaderTransfer {
                         "حجم PKG داخل الرأس لا يطابق النسخة المؤقتة"
                     }
                     val stagedContentId = String(header, 0x40, 48, Charsets.US_ASCII)
-                        .trim('\\u0000', ' ', '\\r', '\\n')
+                        .trim('\u0000', ' ', '\r', '\n')
                     require(stagedContentId == expectedContentId) {
                         "Content ID في النسخة المؤقتة لا يطابق الحزمة التي تم فحصها"
                     }
