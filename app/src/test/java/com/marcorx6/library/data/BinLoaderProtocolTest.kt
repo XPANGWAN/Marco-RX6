@@ -21,6 +21,27 @@ class BinLoaderProtocolTest {
         assertNull(BinLoaderProtocol.parseContentRange(null))
     }
 
+    @Test fun splitsLargePackagesIntoContiguousIndependentPieces() {
+        val total = 4_500_000_123L
+        val pieces = BinLoaderProtocol.planPieces(total)
+        assertEquals(3, pieces.size)
+        assertEquals(0L, pieces[0].offset)
+        assertEquals(2_000_000_000L, pieces[0].size)
+        assertEquals(2_000_000_000L, pieces[1].offset)
+        assertEquals(2_000_000_000L, pieces[1].size)
+        assertEquals(4_000_000_000L, pieces[2].offset)
+        assertEquals(500_000_123L, pieces[2].size)
+        assertEquals(total - 1L, pieces.last().endInclusive)
+    }
+
+    @Test fun keepsSmallPackageAsOnePieceAndRejectsInvalidSizes() {
+        assertEquals(1, BinLoaderProtocol.planPieces(1_024L).size)
+        try {
+            BinLoaderProtocol.planPieces(0L)
+            fail("Expected invalid size to be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
     @Test fun requiresExactRequestedRangeAndLength() {
         assertTrue(BinLoaderProtocol.isExactRange(206, "bytes 100-199/1000", 100, 100, 199, 1000))
         assertFalse(BinLoaderProtocol.isExactRange(200, "bytes 100-199/1000", 100, 100, 199, 1000))
