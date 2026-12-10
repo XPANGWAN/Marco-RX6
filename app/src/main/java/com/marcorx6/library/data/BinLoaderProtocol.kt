@@ -6,6 +6,27 @@ internal object BinLoaderProtocol {
         val length: Long get() = endInclusive - start + 1L
     }
 
+    data class PieceRange(val index: Int, val offset: Long, val size: Long) {
+        val endInclusive: Long get() = offset + size - 1L
+    }
+
+    /** Creates ordered, gap-free pieces whose URLs can each serve an independent byte stream. */
+    fun planPieces(totalSize: Long, maxPieceBytes: Long = 2_000_000_000L, maxPieces: Int = 64): List<PieceRange> {
+        require(totalSize > 0L) { "PKG size must be positive" }
+        require(maxPieceBytes > 0L && maxPieces > 0) { "Invalid piece limits" }
+        val countLong = totalSize / maxPieceBytes + if (totalSize % maxPieceBytes == 0L) 0L else 1L
+        require(countLong <= maxPieces.toLong()) { "PKG requires too many split pieces" }
+        var offset = 0L
+        val result = List(countLong.toInt()) { index ->
+            val pieceSize = minOf(maxPieceBytes, totalSize - offset)
+            PieceRange(index, offset, pieceSize).also { offset += pieceSize }
+        }
+        check(offset == totalSize)
+        check(result.first().offset == 0L && result.last().endInclusive == totalSize - 1L)
+        check(result.zipWithNext().all { (a, b) -> a.endInclusive + 1L == b.offset })
+        return result
+    }
+
     fun parseContentRange(value: String?): ContentRange? {
         if (value.isNullOrBlank()) return null
         val match = Regex("""^bytes\s+(\d+)-(\d+)/(\d+)$""", RegexOption.IGNORE_CASE)
