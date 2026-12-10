@@ -350,9 +350,11 @@ internal object BinLoaderTransfer {
                 connection.disconnect()
             }
         }.getOrDefault(false)
-        // Probe both ends: some hosts return a plausible first-byte response but
-        // mishandle ranges near EOF, which breaks split-file transfers.
-        return exactByte(0L) && exactByte(totalSize - 1L)
+        // Probe the beginning, middle, and end. Some CDNs honor the first
+        // and last byte but normalize or cache interior ranges incorrectly;
+        // that failure otherwise appears only after the PS4 has started downloading.
+        val middle = totalSize / 2L
+        return exactByte(0L) && exactByte(middle) && exactByte(totalSize - 1L)
     }
 
     private fun stagePackage(
