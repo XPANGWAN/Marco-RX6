@@ -42,6 +42,23 @@ class BinLoaderProtocolTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun parsesPieceRelativeHttpRangesAndRejectsInvalidRanges() {
+        val whole = BinLoaderProtocol.parseRequestRange(null, 1000)
+        assertNotNull(whole)
+        assertEquals(0L, whole!!.start)
+        assertEquals(999L, whole.endInclusive)
+        val partial = BinLoaderProtocol.parseRequestRange("bytes=120-199", 1000)
+        assertNotNull(partial)
+        assertEquals(120L, partial!!.start)
+        assertEquals(199L, partial.endInclusive)
+        val openEnded = BinLoaderProtocol.parseRequestRange("bytes=900-", 1000)
+        assertNotNull(openEnded)
+        assertEquals(999L, openEnded!!.endInclusive)
+        assertNull(BinLoaderProtocol.parseRequestRange("bytes=1000-1100", 1000))
+        assertNull(BinLoaderProtocol.parseRequestRange("bytes=10-9", 1000))
+        assertNull(BinLoaderProtocol.parseRequestRange("bytes=0-1,4-5", 1000))
+    }
+
     @Test fun requiresExactRequestedRangeAndLength() {
         assertTrue(BinLoaderProtocol.isExactRange(206, "bytes 100-199/1000", 100, 100, 199, 1000))
         assertFalse(BinLoaderProtocol.isExactRange(200, "bytes 100-199/1000", 100, 100, 199, 1000))
