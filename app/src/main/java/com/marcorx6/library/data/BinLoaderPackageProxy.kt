@@ -2,6 +2,8 @@ package com.marcorx6.library.data
 
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.RandomAccessFile
+import java.io.File
 import java.net.ServerSocket
 import java.net.URL
 import java.net.URI
@@ -28,6 +30,7 @@ internal class BinLoaderPackageProxy(
     private val userAgent: String,
     private val referrer: String,
     private val cookie: String,
+    private val stagedFile: File? = null,
     private val onActivity: (String) -> Unit = {}
 ) {
     companion object {
@@ -184,6 +187,10 @@ internal class BinLoaderPackageProxy(
 
         val remoteStart = piece.offset + localRange.start
         val remoteEnd = piece.offset + localRange.endInclusive
+        stagedFile?.let { file ->
+            serveStagedRange(socket, file, piece, localRange, expected, partialRequest, localContentRange, remoteStart)
+            return
+        }
         val connection = try {
             openRange(remoteStart, remoteEnd)
         } catch (error: Exception) {
@@ -241,6 +248,43 @@ internal class BinLoaderPackageProxy(
             }
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun serveStagedRange(
+        socket: java.net.Socket,
+        file: File,
+        piece: BinLoaderProtocol.PieceRange,
+        range: BinLoaderProtocol.ByteRange,
+        expected: Long,
+        partialRequest: Boolean,
+        contentRange: String?,
+        absoluteStart: Long
+    ) {
+        var responseStarted = false
+        try {
+            check(file.isFile && file.length() == totalSize) { "نسخة PKG المؤقتة غير مكتملة أو حُذفت" }
+            writeHeaders(socket, if (partialRequest) 206 else 200, "application/octet-stream", expected, contentRange)
+            responseStarted = true
+            RandomAccessFile(file, "r").use { input ->
+                input.seek(absoluteStart)
+                val output = socket.getOutputStream()
+                val buffer = ByteArray(128 * 1024)
+                var sent = 0L
+                while (sent < expected) {
+                    val count = input.read(buffer, 0, minOf(buffer.size.toLong(), expected - sent).toInt())
+                    if (count < 0) break
+                    if (count == 0) continue
+                    output.write(buffer, 0, count)
+                    sent += count
+                }
+                output.flush()
+                check(sent == expected) { "انتهى ملف PKG المؤقت قبل اكتمال الجزء ${piece.index + 1}" }
+            }
+            markPieceRangeCompleted(piece, range)
+        } catch (error: Exception) {
+            recordPieceFailure(piece, error)
+            if (!responseStarted) runCatching { respondText(socket, 502, error.message ?: "Staged PKG read failed") }
         }
     }
 
