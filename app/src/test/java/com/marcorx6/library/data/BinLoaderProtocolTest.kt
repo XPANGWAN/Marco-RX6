@@ -59,6 +59,23 @@ class BinLoaderProtocolTest {
         assertNull(BinLoaderProtocol.parseRequestRange("bytes=0-1,4-5", 1000))
     }
 
+    @Test fun detectsCompletePieceCoverageAcrossOutOfOrderRanges() {
+        val ranges = listOf(
+            BinLoaderProtocol.ByteRange(50, 99),
+            BinLoaderProtocol.ByteRange(0, 24),
+            BinLoaderProtocol.ByteRange(20, 59),
+            BinLoaderProtocol.ByteRange(100, 149)
+        )
+        assertTrue(BinLoaderProtocol.coversWholeResource(ranges, 150))
+        assertFalse(BinLoaderProtocol.coversWholeResource(ranges.dropLast(1), 150))
+        assertFalse(
+            BinLoaderProtocol.coversWholeResource(
+                listOf(BinLoaderProtocol.ByteRange(0, 40), BinLoaderProtocol.ByteRange(50, 99)),
+                100
+            )
+        )
+    }
+
     @Test fun requiresExactRequestedRangeAndLength() {
         assertTrue(BinLoaderProtocol.isExactRange(206, "bytes 100-199/1000", 100, 100, 199, 1000))
         assertFalse(BinLoaderProtocol.isExactRange(200, "bytes 100-199/1000", 100, 100, 199, 1000))
