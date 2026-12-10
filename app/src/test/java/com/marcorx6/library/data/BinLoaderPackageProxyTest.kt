@@ -69,6 +69,26 @@ class BinLoaderPackageProxyTest {
             assertEquals(1, manifest.getInt("numberOfSplitFiles"))
             assertEquals(1_024L, manifest.getJSONArray("pieces").getJSONObject(0).getLong("fileSize"))
 
+            // HEAD must expose the same range metadata without marking bytes complete.
+            val headRange = request(
+                server.localPort,
+                "HEAD /pkg/0 HTTP/1.1",
+                "Range: bytes=512-1023"
+            )
+            assertEquals(206, statusCode(headRange))
+            assertEquals("bytes 512-1023/1024", header(headRange, "content-range"))
+            assertTrue(body(headRange).isEmpty())
+
+            val invalidRange = request(
+                server.localPort,
+                "GET /pkg/0 HTTP/1.1",
+                "Range: bytes=1024-1200"
+            )
+            assertEquals(416, statusCode(invalidRange))
+
+            val unknownPiece = request(server.localPort, "GET /pkg/9 HTTP/1.1")
+            assertEquals(404, statusCode(unknownPiece))
+
             val upperHalf = request(
                 server.localPort,
                 "GET /pkg/0 HTTP/1.1",

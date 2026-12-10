@@ -83,8 +83,16 @@ internal class BinLoaderPackageProxy(
                 "انتهت مهلة انتظار نقل أجزاء PKG من الهاتف إلى PS4"
             }
         } finally {
+            // A piece can become fully covered while another duplicate/range request
+            // is still streaming. Do not return (and close the HTTP server/delete a
+            // staged PKG) while any handler is still using it.
             workers.shutdown()
-            workers.awaitTermination(30, TimeUnit.SECONDS)
+            if (!workers.awaitTermination(65, TimeUnit.SECONDS)) {
+                workers.shutdownNow()
+                check(workers.awaitTermination(5, TimeUnit.SECONDS)) {
+                    "انتهت جلسة BinLoader بينما بقيت طلبات HTTP معلقة"
+                }
+            }
         }
     }
 
@@ -182,6 +190,7 @@ internal class BinLoaderPackageProxy(
             return
         }
         var responseStarted = false
+        var upstreamReadFailed = false
         try {
             writeHeaders(
                 socket,
@@ -192,24 +201,41 @@ internal class BinLoaderPackageProxy(
             )
             responseStarted = true
             var sent = 0L
-            connection.inputStream.use { input ->
+            val input = try {
+                connection.inputStream
+            } catch (error: Exception) {
+                upstreamReadFailed = true
+                throw error
+            }
+            input.use {
                 val output = socket.getOutputStream()
                 val buffer = ByteArray(128 * 1024)
                 while (sent < expected) {
-                    val count = input.read(buffer, 0, minOf(buffer.size.toLong(), expected - sent).toInt())
-                    if (count < 0) break
+                    val count = try {
+                        it.read(buffer, 0, minOf(buffer.size.toLong(), expected - sent).toInt())
+                    } catch (error: Exception) {
+                        upstreamReadFailed = true
+                        throw error
+                    }
+                    if (count < 0) {
+                        upstreamReadFailed = true
+                        break
+                    }
                     if (count == 0) continue
+                    // A downstream PS4 socket write failure is not an upstream
+                    // source failure; PS4 may legitimately retry that byte range.
                     output.write(buffer, 0, count)
                     sent += count
                 }
                 output.flush()
             }
+            if (sent != expected) upstreamReadFailed = true
             check(sent == expected) {
                 "انقطع مصدر PKG أثناء نقل الجزء ${piece.index + 1}: $sent/$expected"
             }
             markPieceRangeCompleted(piece, localRange)
         } catch (error: Exception) {
-            recordPieceFailure(piece, error)
+            if (upstreamReadFailed) recordPieceFailure(piece, error)
             if (!responseStarted) {
                 runCatching { respondText(socket, 502, error.message ?: "Upstream error") }
             }
@@ -229,6 +255,7 @@ internal class BinLoaderPackageProxy(
         absoluteStart: Long
     ) {
         var responseStarted = false
+        var stagedReadFailed = false
         try {
             check(file.isFile && file.length() == totalSize) { "نسخة PKG المؤقتة غير مكتملة أو حُذفت" }
             writeHeaders(socket, if (partialRequest) 206 else 200, "application/octet-stream", expected, contentRange)
@@ -239,18 +266,27 @@ internal class BinLoaderPackageProxy(
                 val buffer = ByteArray(128 * 1024)
                 var sent = 0L
                 while (sent < expected) {
-                    val count = input.read(buffer, 0, minOf(buffer.size.toLong(), expected - sent).toInt())
-                    if (count < 0) break
+                    val count = try {
+                        input.read(buffer, 0, minOf(buffer.size.toLong(), expected - sent).toInt())
+                    } catch (error: Exception) {
+                        stagedReadFailed = true
+                        throw error
+                    }
+                    if (count < 0) {
+                        stagedReadFailed = true
+                        break
+                    }
                     if (count == 0) continue
                     output.write(buffer, 0, count)
                     sent += count
                 }
                 output.flush()
+                if (sent != expected) stagedReadFailed = true
                 check(sent == expected) { "انتهى ملف PKG المؤقت قبل اكتمال الجزء ${piece.index + 1}" }
             }
             markPieceRangeCompleted(piece, range)
         } catch (error: Exception) {
-            recordPieceFailure(piece, error)
+            if (stagedReadFailed) recordPieceFailure(piece, error)
             if (!responseStarted) runCatching { respondText(socket, 502, error.message ?: "Staged PKG read failed") }
         }
     }
