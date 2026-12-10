@@ -34,6 +34,8 @@ internal sealed class DownloadStartResult {
     data class RefreshSource(val sourcePostUrl: String) : DownloadStartResult()
 }
 
+internal data class BinLoaderSource(val url: String, val cookie: String, val fileName: String?)
+
 /** Owns the app's persistent, resumable download queue. */
 internal class DownloadRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -55,6 +57,29 @@ internal class DownloadRepository(context: Context) {
         // Re-queue reservations left behind if Android killed the process
         // between the SQLite slot claim and WorkManager starting its worker.
         DownloadWorkScheduler.recoverAndSchedule(appContext)
+    }
+
+    /** Resolve the same final file endpoint used by phone downloads, without changing the phone queue. */
+    fun resolveBinLoaderSource(
+        link: String,
+        userAgent: String,
+        contentDisposition: String,
+        hintedMimeType: String,
+        referrer: String
+    ): BinLoaderSource {
+        val safeLink = SecureUrlPolicy.toHttpsUrl(link)
+            ?.let { com.marcorx6.library.network.DownloadSourceResolver.normalizeKnownProviderUrl(it) }
+            ?: throw SecurityException("رابط التنزيل غير آمن أو غير صالح؛ يجب استخدام HTTPS")
+        val probe = inspect(safeLink, userAgent, contentDisposition, hintedMimeType, referrer)
+        require(probe.isDirectFile) { "الرابط يفتح صفحة ويب وليس ملف PKG مباشراً؛ افتح صفحة التحميل واختر رابط الملف أولاً" }
+        require(SecureUrlPolicy.isAllowedDownloadUrl(probe.finalUrl)) {
+            "رابط PKG النهائي غير آمن أو غير مسموح"
+        }
+        return BinLoaderSource(
+            probe.finalUrl,
+            CookieManager.getInstance().getCookie(probe.finalUrl).orEmpty(),
+            probe.fileName
+        )
     }
 
     private data class EnqueueReservation(

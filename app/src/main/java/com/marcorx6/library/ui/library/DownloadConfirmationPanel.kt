@@ -20,6 +20,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.marcorx6.library.data.DownloadStoragePreferences
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -37,7 +38,8 @@ internal class DownloadConfirmationPanel(
         url: String,
         suggestedName: String,
         mimeType: String,
-        onConfirm: (String) -> Unit
+        onConfirm: (String) -> Unit,
+        onBinLoader: ((String, String) -> Unit)? = null
     ) {
         if (activity.isFinishing || activity.isDestroyed) return
 
@@ -307,7 +309,47 @@ internal class DownloadConfirmationPanel(
                 onConfirm(name)
             }
         }
-        actions.addView(start, LinearLayout.LayoutParams(0, dp(50), 1.5f))
+        actions.addView(start, LinearLayout.LayoutParams(0, dp(50), 1.15f).apply {
+            marginEnd = dp(8)
+        })
+        if (onBinLoader != null && fileName.endsWith(".pkg", true)) {
+            val binLoader = TextView(activity).apply {
+                text = translate("تثبيت على PS4")
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(heading)
+                this.background = shape(surface, silver)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    val address = EditText(activity).apply {
+                        hint = "PS4 IP (مثال: 192.168.1.50)"
+                        setSingleLine(true)
+                        inputType = InputType.TYPE_CLASS_TEXT
+                    }
+                    android.app.AlertDialog.Builder(activity)
+                        .setTitle("تثبيت PKG على PS4")
+                        .setMessage("أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090.")
+                        .setView(address)
+                        .setNegativeButton(translate("إلغاء"), null)
+                        .setPositiveButton("بدء التثبيت") { _, _ ->
+                            val name = nameInput.text.toString().trim()
+                            val ip = address.text.toString().trim()
+                            if (!name.endsWith(".pkg", true)) {
+                                nameInput.error = "اختر ملف PKG صالحاً"
+                            } else if (ip.isBlank()) {
+                                Toast.makeText(activity, "أدخل عنوان IP لجهاز PS4", Toast.LENGTH_LONG).show()
+                            } else {
+                                dialog.dismiss()
+                                onBinLoader(name, ip)
+                            }
+                        }
+                        .show()
+                }
+            }
+            actions.addView(binLoader, LinearLayout.LayoutParams(0, dp(50), 0.95f))
+        }
         root.addView(actions)
 
         dialog.setContentView(scroll)

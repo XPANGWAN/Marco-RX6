@@ -111,6 +111,14 @@ Choose the APK package that matches your device:
 
 To update an existing installation, install the newer official APK over the current version. Keep the existing app installed; Android should retain app data when the package signature is compatible. Always download releases from the official links above.
 
+## PS4 BinLoader (port 9090)
+
+On supported setups, MARCO RX6 can send a compatible PKG download directly to a PS4 through BinLoader on TCP port **9090**. The phone and PS4 must be able to communicate over the same reachable network, and the PS4 must be prepared to receive the transfer. Large packages are served through a temporary range-based HTTP bridge; exact compatibility depends on the package source, network, and PS4 environment. This feature is intended for user-owned or otherwise lawfully obtained packages.
+
+## Mandatory app updates
+
+When the official update service announces a newer required version, the app blocks normal use until the update is installed. The update screen offers an in-app APK download or the official MARCO website. Always install official signed builds.
+
 ## Notifications
 
 MARCO includes notification features for supported events, such as app updates and game-related activity.
@@ -137,8 +145,8 @@ When reporting a problem, include your app version, Android version, device mode
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
 | Latest app version | [See the latest GitHub release](https://github.com/XPANGWAN/Marco-RX6/releases/latest) |
-| Version configured in the current source | 8.43 (version code 60) |
-| Version code | 60 |
+| Version configured in the current source | 8.46 (version code 63) |
+| Version code | 63 |
 | Minimum Android | 8.0 (API 26) |
 | Compile / target SDK | 36 |
 | Main development language | Kotlin |
@@ -155,7 +163,12 @@ The project integrates Android platform components and services including Fireba
 - [Privacy policy](docs/privacy-policy.html)
 - [Account deletion information](docs/delete-account.html)
 
-## Privacy and security
+## Privacy, security, and software protection
+
+Release APKs enable Android R8 code shrinking and obfuscation to make casual inspection and repackaging more difficult. This is a deterrent only: no client-side Android app can be made impossible to decompile or reverse engineer. Do not store private server credentials or signing secrets in the APK.
+
+Original project code, UI, artwork, and branding are protected by the [copyright notice](COPYRIGHT.md). Copying, repackaging, redistribution, or reverse engineering intended to reproduce protected proprietary implementation is not authorized without prior written permission, except where applicable law provides otherwise. Third-party components remain subject to their own licenses.
+
 
 - Review the [privacy policy](docs/privacy-policy.html) to learn about app data practices.
 - Use the in-app account options and [account deletion information](docs/delete-account.html) for account-related requests.

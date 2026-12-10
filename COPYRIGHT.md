@@ -51,3 +51,14 @@ repository owner through [XPANGWAN on GitHub](https://github.com/XPANGWAN).
 
 *This document is an informational project notice, not legal advice. The
 applicable law and the facts of authorship determine the scope of any rights.*
+
+## Reverse engineering and redistribution
+
+No permission is granted to decompile, disassemble, reverse engineer, modify,
+repackage, or redistribute the original proprietary MARCO RX6 implementation,
+or to use such activity to reproduce protected source code, designs, or branding,
+without prior written permission, to the extent permitted by applicable law.
+Nothing in this notice overrides mandatory rights or exceptions under applicable
+law, and it does not restrict analysis of third-party components beyond the
+rights held by this project. Third-party components remain governed by their
+own licenses.

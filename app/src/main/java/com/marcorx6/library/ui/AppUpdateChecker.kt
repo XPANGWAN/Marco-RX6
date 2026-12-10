@@ -29,7 +29,20 @@ internal class AppUpdateChecker(
     fun checkAutomatically() {
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val lastCheck = preferences.getLong(LAST_CHECK_KEY, 0L)
-        if (System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) return
+        if (System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) {
+            val cachedVersion = preferences.getString(REQUIRED_UPDATE_VERSION, null)
+            if (!cachedVersion.isNullOrBlank() &&
+                compareVersions(cachedVersion, BuildConfig.VERSION_NAME) > 0
+            ) {
+                val cachedNotes = preferences.getString(REQUIRED_UPDATE_NOTES, "").orEmpty()
+                activity.runOnUiThread {
+                    if (!activity.isFinishing && !activity.isDestroyed) {
+                        showFullScreenUpdate(cachedVersion, preferredVariant(), cachedNotes)
+                    }
+                }
+            }
+            return
+        }
 
         Thread({
             var connection: HttpURLConnection? = null
@@ -58,9 +71,18 @@ internal class AppUpdateChecker(
                 preferences.edit().putLong(LAST_CHECK_KEY, System.currentTimeMillis()).apply()
 
                 if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) <= 0) {
+                    preferences.edit()
+                        .remove(REQUIRED_UPDATE_VERSION)
+                        .remove(REQUIRED_UPDATE_NOTES)
+                        .apply()
                     return@Thread
                 }
                 val notes = update.optString("releaseNotes").trim().take(MAX_NOTES_LENGTH)
+                // Every published version newer than the installed one is mandatory.
+                preferences.edit()
+                    .putString(REQUIRED_UPDATE_VERSION, latestVersion)
+                    .putString(REQUIRED_UPDATE_NOTES, notes)
+                    .apply()
 
                 activity.runOnUiThread {
                     if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
@@ -124,7 +146,7 @@ internal class AppUpdateChecker(
             setPadding(0, dp(16), 0, dp(8))
         }
         root.addView(heading)
-        root.addView(label(translate("سيتم تنزيل النسخة المناسبة مباشرة داخل التطبيق"), 14f, muted), android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(22) })
+        root.addView(label(translate("يجب تثبيت هذا التحديث للمتابعة. اختر طريقة التحديث:"), 14f, muted), android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(22) })
 
         val versions = panel()
         val currentRow = android.widget.LinearLayout(activity).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
@@ -166,16 +188,19 @@ internal class AppUpdateChecker(
                 setPadding(dp(16), dp(15), dp(16), dp(15))
                 setOnClickListener { click() }
             }
-        root.addView(actionButton(translate("تحديث الآن"), true) {
-            dialog.dismiss()
+        root.addView(actionButton(translate("تحميل من داخل التطبيق"), true) {
             startApkDownload(variant, version)
         }, android.widget.LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(12) })
-        root.addView(actionButton(translate("لاحقاً"), false) {
-            dialog.dismiss()
+        root.addView(actionButton(translate("تحميل من الموقع"), false) {
+            runCatching {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_DOWNLOAD_PAGE)))
+            }.onFailure {
+                Toast.makeText(activity, translate("تعذر فتح موقع التحديث"), Toast.LENGTH_LONG).show()
+            }
         }, android.widget.LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(10) })
 
         dialog.setContentView(scroll)
-        dialog.setCancelable(true)
+        dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
         dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(screenBackground))
         dialog.show()
@@ -218,11 +243,7 @@ internal class AppUpdateChecker(
             max = 100
             progress = 0
             setCancelable(false)
-            setButton(ProgressDialog.BUTTON_NEGATIVE, translate("إلغاء")) { _, _ ->
-                manager.remove(id)
-                activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
-                    .edit().remove(PENDING_DOWNLOAD_ID).apply()
-            }
+            // A mandatory update download cannot be cancelled from this dialog.
             show()
         }
         val handler = Handler(Looper.getMainLooper())
@@ -322,6 +343,8 @@ internal class AppUpdateChecker(
         private const val OFFICIAL_DOWNLOAD_PREFIX = "https://marcorx6app.dpdns.org/"
         private const val PREFERENCES = "app_settings"
         private const val LAST_CHECK_KEY = "last_automatic_update_check"
+        private const val REQUIRED_UPDATE_VERSION = "mandatory_update_version"
+        private const val REQUIRED_UPDATE_NOTES = "mandatory_update_notes"
         private const val PENDING_DOWNLOAD_ID = "pending_app_update_download_id"
         private const val PENDING_INSTALL_URI = "pending_app_update_install_uri"
         private const val INSTALL_PERMISSION_PROMPTED = "app_update_install_permission_prompted"
