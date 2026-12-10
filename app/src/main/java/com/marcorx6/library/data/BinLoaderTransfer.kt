@@ -26,19 +26,19 @@ internal object BinLoaderTransfer {
         ps4Address: String,
         onResult: (Result<Long>) -> Unit
     ) {
-        require(fileName.substringAfterLast('.', "").equals("bin", true)) {
-            "BinLoader يقبل ملفات Payload بصيغة .bin فقط"
-        }
         val host = ps4Address.trim()
-        require(host.matches(Regex("""(?:\d{1,3}\.){3}\d{1,3}"""))) {
-            "أدخل عنوان IPv4 صحيحاً لجهاز PS4"
-        }
-        val octets = host.split('.').map { it.toIntOrNull() ?: -1 }
-        require(octets.all { it in 0..255 } && octets[0] !in setOf(0, 127, 224, 255)) {
-            "عنوان IP غير صالح"
-        }
         executor.execute {
             val result = runCatching {
+                require(fileName.substringAfterLast('.', "").equals("bin", true)) {
+                    "BinLoader يقبل ملفات Payload بصيغة .bin فقط"
+                }
+                require(host.matches(Regex("""(?:\d{1,3}\.){3}\d{1,3}"""))) {
+                    "أدخل عنوان IPv4 صحيحاً لجهاز PS4"
+                }
+                val octets = host.split('.').map { it.toIntOrNull() ?: -1 }
+                require(octets.all { it in 0..255 } && octets[0] !in setOf(0, 127, 224, 255)) {
+                    "عنوان IP غير صالح"
+                }
                 val url = URL(sourceUrl)
                 require(url.protocol.equals("https", true)) { "مصدر Payload يجب أن يستخدم HTTPS" }
                 val connection = (url.openConnection() as HttpsURLConnection).apply {
