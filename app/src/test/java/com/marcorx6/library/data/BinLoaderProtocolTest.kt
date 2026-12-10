@@ -4,6 +4,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BinLoaderProtocolTest {
+    @Test fun readsTotalPackageSizeFromPkgHeaderOffset430NotBodyOffset() {
+        val header = ByteArray(0x1000)
+        header[0] = 0x7f
+        header[1] = 0x43
+        header[2] = 0x4e
+        header[3] = 0x54
+        val buffer = java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.BIG_ENDIAN)
+        buffer.putLong(0x20, 0x2000L) // body_offset
+        buffer.putLong(0x430, 0x50BB0000L) // pkg_size
+        assertEquals(0x50BB0000L, BinLoaderProtocol.readPackageSize(header))
+        assertNull(BinLoaderProtocol.readPackageSize(ByteArray(0x437)))
+        assertNull(BinLoaderProtocol.readPackageSize(ByteArray(0x1000)))
+    }
+
     @Test fun parsesExactContentRange() {
         val range = BinLoaderProtocol.parseContentRange("bytes 200-299/1000")
         assertNotNull(range)
