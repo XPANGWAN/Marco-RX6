@@ -50,23 +50,8 @@ internal class BinLoaderPackageProxy(
 
     fun manifestUrl(host: String): String = "http://$host:${server.localPort}/json/0.json"
 
-    fun manifestJson(host: String): String {
-        val root = JSONObject()
-            .put("originalFileSize", totalSize)
-            .put("packageDigest", digest)
-            .put("numberOfSplitFiles", pieces.size)
-        val array = JSONArray()
-        pieces.forEach { piece ->
-            array.put(
-                JSONObject()
-                    .put("fileSize", piece.size)
-                    .put("fileOffset", piece.offset)
-                    .put("url", "http://$host:${server.localPort}/pkg/${piece.index}")
-                    .put("hashValue", "0000000000000000000000000000000000000000")
-            )
-        }
-        return root.put("pieces", array).toString()
-    }
+    fun manifestJson(host: String): String =
+        BinLoaderProtocol.buildManifestJson(host, server.localPort, totalSize, digest, pieces)
 
     /**
      * Serve manifest + pieces until every piece has been fully streamed to PS4.
