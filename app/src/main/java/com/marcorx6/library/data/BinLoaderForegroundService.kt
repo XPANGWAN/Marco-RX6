@@ -150,7 +150,7 @@ internal class BinLoaderForegroundService : Service() {
     }
 
     private fun buildNotification(message: String, ongoing: Boolean): Notification {
-        val progress = Regex("""(\\d{1,3})%""").find(message)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100)
+        val progress = Regex("""(\d{1,3})%""").find(message)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0, 100)
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = launchIntent?.let {
             PendingIntent.getActivity(

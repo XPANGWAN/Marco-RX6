@@ -780,4 +780,14 @@ class LanguageTranslatorTest {
         assertEquals(" favorite game", LanguageTranslator.translate(" لعبة مفضلة", "en"))
     }
 
+
+    @Test
+    fun translatesBinLoaderConnectionPreparationToast() {
+        val source = "جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…"
+        assertEquals("Preparing the connection to PS4 via BinLoader…", LanguageTranslator.translate(source, "en"))
+        assertEquals("Préparation de la connexion à la PS4 via BinLoader…", LanguageTranslator.translate(source, "fr"))
+        assertEquals("Preparando la conexión con PS4 mediante BinLoader…", LanguageTranslator.translate(source, "es"))
+        assertEquals(source, LanguageTranslator.translate(source, "ar"))
+    }
+
 }

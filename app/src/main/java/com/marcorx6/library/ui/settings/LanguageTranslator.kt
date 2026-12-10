@@ -1197,6 +1197,7 @@ internal object LanguageTranslator {
             "PS4 اتصل بخادم Manifest بنجاح؛ جارٍ انتظار طلب ملف PKG…" to listOf("PS4 connected to the Manifest server successfully; waiting for the PKG file request…", "La PS4 s’est connectée au serveur Manifest ; en attente de la demande du fichier PKG…", "PS4 se conectó correctamente al servidor Manifest; esperando la solicitud del archivo PKG…"),
             "PS4 بدأ طلب بيانات PKG؛ النقل جارٍ الآن…" to listOf("PS4 started requesting PKG data; transfer is now in progress…", "La PS4 a commencé à demander les données PKG ; le transfert est en cours…", "PS4 comenzó a solicitar los datos PKG; la transferencia está en curso…"),
             "تم إيقاف إعادة محاولة مصدر PKG" to listOf("The PKG source retry was interrupted", "La nouvelle tentative de la source PKG a été interrompue", "Se interrumpió el reintento de la fuente PKG"),
+            "جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…" to listOf("Preparing the connection to PS4 via BinLoader…", "Préparation de la connexion à la PS4 via BinLoader…", "Preparando la conexión con PS4 mediante BinLoader…"),
         )
 
     // Compile parameterized-message patterns once. Translation is called while building
