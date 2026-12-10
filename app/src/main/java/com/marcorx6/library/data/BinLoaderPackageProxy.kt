@@ -209,7 +209,7 @@ internal class BinLoaderPackageProxy(
                 parsed.start == remoteStart &&
                 parsed.endInclusive == remoteEnd &&
                 parsed.total == totalSize &&
-                connection.contentLengthLong == expected
+                (connection.contentLengthLong == -1L || connection.contentLengthLong == expected)
             val validWhole = remoteStart == 0L && remoteEnd == totalSize - 1L &&
                 code == 200 && connection.contentLengthLong == totalSize
             check(validPartial || validWhole) {

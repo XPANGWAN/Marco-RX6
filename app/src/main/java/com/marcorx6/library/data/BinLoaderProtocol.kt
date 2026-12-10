@@ -108,6 +108,6 @@ internal object BinLoaderProtocol {
             range.start == start &&
             range.endInclusive == endInclusive &&
             range.total == total &&
-            contentLength == endInclusive - start + 1L
+            (contentLength == -1L || contentLength == endInclusive - start + 1L)
     }
 }

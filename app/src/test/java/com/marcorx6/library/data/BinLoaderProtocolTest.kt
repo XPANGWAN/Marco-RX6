@@ -113,5 +113,6 @@ class BinLoaderProtocolTest {
         assertFalse(BinLoaderProtocol.isExactRange(200, "bytes 100-199/1000", 100, 100, 199, 1000))
         assertFalse(BinLoaderProtocol.isExactRange(206, "bytes 99-199/1000", 101, 100, 199, 1000))
         assertFalse(BinLoaderProtocol.isExactRange(206, "bytes 100-199/1000", 99, 100, 199, 1000))
+        assertTrue(BinLoaderProtocol.isExactRange(206, "bytes 100-199/1000", -1, 100, 199, 1000))
     }
 }
