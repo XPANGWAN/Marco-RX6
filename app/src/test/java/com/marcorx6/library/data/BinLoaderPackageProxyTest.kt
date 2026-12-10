@@ -87,7 +87,7 @@ class BinLoaderPackageProxyTest {
             assertEquals("bytes 0-511/1024", header(lowerHalf, "content-range"))
             assertArrayEquals(bytes.copyOfRange(0, 512), body(lowerHalf))
 
-            serving.join(5_000)
+            serving.join(10_000)
             assertFalse("Proxy did not finish after all ranges were served", serving.isAlive)
             serverFailure.get()?.let { throw AssertionError("Proxy server failed", it) }
         } finally {

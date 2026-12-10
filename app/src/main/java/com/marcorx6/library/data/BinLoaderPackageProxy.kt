@@ -58,7 +58,7 @@ internal class BinLoaderPackageProxy(
      * A timeout is reported as a transfer failure, not a false install success.
      */
     fun serveUntilComplete(manifestHost: String, timeoutMinutes: Long = 180) {
-        server.soTimeout = 5_000
+        server.soTimeout = 1_000
         val startedAt = System.nanoTime()
         val deadline = startedAt + TimeUnit.MINUTES.toNanos(timeoutMinutes)
         try {

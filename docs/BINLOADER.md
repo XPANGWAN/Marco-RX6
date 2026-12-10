@@ -12,7 +12,7 @@ MARCO RX6 transfers a PS4 PKG to a console running GoldHEN BinLoader through the
 
 ## PKG header validation
 
-The total package size is read from the big-endian `pkg_size` field at offset `0x430` in the 0x1000-byte PS4 PKG header. Offset `0x20` is `body_offset` and must never be used as the total file size. The 36-byte Content ID is validated at offset `0x40`. The 32-byte PackageDigest is stored at offset `0xFE0`; MARCO verifies it as SHA-256 of header bytes `0x000..0xFDF` before using it in the DPI manifest. This is a header-integrity check, not a full-file hash.
+The total package size is read from the big-endian `pkg_size` field at offset `0x430` in the 0x1000-byte PS4 PKG header. Offset `0x20` is `body_offset` and must never be used as the total file size. The 36-byte Content ID is validated at offset `0x40`. The 32-byte PackageDigest field is read from offset `0xFE0` and passed unchanged into the DirectPackageInstaller manifest. Its presence and preservation are checked, but MARCO does not claim to independently verify the digest formula or the complete package payload.
 
 ## Transfer flow
 

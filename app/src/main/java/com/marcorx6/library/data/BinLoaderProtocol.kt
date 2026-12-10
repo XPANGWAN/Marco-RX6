@@ -72,21 +72,19 @@ internal object BinLoaderProtocol {
             .trimEnd('\u0000', ' ', '\r', '\n')
         return value.takeIf {
             it.length == 36 &&
-                Regex("""[A-Z0-9]{6}-[A-Z0-9]{9}_00-[A-Z0-9]{16}""", RegexOption.IGNORE_CASE).matches(it)
+                Regex("""[A-Z0-9]{6}-[A-Z0-9]{9}_[A-Z0-9]{2}-[A-Z0-9]{16}""", RegexOption.IGNORE_CASE).matches(it)
         }
     }
 
     /**
-     * PKG PackageDigest is SHA-256 over header bytes [0, 0xFE0).
-     * This verifies the header digest; it is not a hash of the entire PKG payload.
+     * Reads the 32-byte PackageDigest field for the DPI manifest.
+     * The installer protocol carries this field as metadata; do not assume
+     * it is SHA-256(header[0..0xFDF]) or reject packages on that basis.
      */
-    fun readPackageDigest(header: ByteArray): String? {
+    fun readPackageDigestField(header: ByteArray): String? {
         if (header.size < 0x1000) return null
-        val expected = header.copyOfRange(0xFE0, 0x1000)
-        val actual = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(header.copyOfRange(0, 0xFE0))
-        if (!java.security.MessageDigest.isEqual(expected, actual)) return null
-        return expected.joinToString("") { "%02X".format(it) }
+        return header.copyOfRange(0xFE0, 0x1000)
+            .joinToString("") { "%02X".format(it) }
     }
 
     fun parseContentRange(value: String?): ContentRange? {

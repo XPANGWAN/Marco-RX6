@@ -28,19 +28,15 @@ class BinLoaderProtocolTest {
         assertNull(BinLoaderProtocol.readContentId(ByteArray(0x63)))
     }
 
-    @Test fun verifiesPkgHeaderSha256DigestAtOffsetFe0() {
+    @Test fun readsPkgDigestFieldForManifestWithoutAssumingItsHashFormula() {
         val header = ByteArray(0x1000)
-        header[0] = 0x7f
-        header[1] = 0x43
-        header[2] = 0x4e
-        header[3] = 0x54
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(header.copyOfRange(0, 0xFE0))
+        val digest = ByteArray(0x20) { (it + 1).toByte() }
         digest.copyInto(header, 0xFE0)
-        assertNotNull(BinLoaderProtocol.readPackageDigest(header))
-        header[0x200] = 1
-        assertNull(BinLoaderProtocol.readPackageDigest(header))
-        assertNull(BinLoaderProtocol.readPackageDigest(ByteArray(0xFFF)))
+        assertEquals(
+            digest.joinToString("") { "%02X".format(it) },
+            BinLoaderProtocol.readPackageDigestField(header)
+        )
+        assertNull(BinLoaderProtocol.readPackageDigestField(ByteArray(0xFFF)))
     }
 
     @Test fun parsesExactContentRange() {

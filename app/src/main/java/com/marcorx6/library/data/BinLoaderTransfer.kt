@@ -294,7 +294,7 @@ internal object BinLoaderTransfer {
             }
         }
 
-        val digest = BinLoaderProtocol.readPackageDigest(header)
+        val digest = BinLoaderProtocol.readPackageDigestField(header)
             ?: error("بصمة رأس PKG غير صحيحة: SHA-256 عند الإزاحة 0xFE0 لا يطابق الرأس")
         return PkgInfo(title, contentId, category, size, digest)
     }
@@ -412,7 +412,7 @@ internal object BinLoaderTransfer {
                     require(stagedContentId == expectedContentId) {
                         "Content ID في النسخة المؤقتة لا يطابق الحزمة التي تم فحصها"
                     }
-                    val stagedDigest = BinLoaderProtocol.readPackageDigest(header)
+                    val stagedDigest = BinLoaderProtocol.readPackageDigestField(header)
                         ?: error("بصمة رأس النسخة المؤقتة غير صحيحة")
                     require(stagedDigest.equals(expectedDigest, ignoreCase = true)) {
                         "بصمة PKG في النسخة المؤقتة لا تطابق الرأس الذي تم فحصه"
