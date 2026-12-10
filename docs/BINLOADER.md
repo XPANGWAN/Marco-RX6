@@ -10,6 +10,10 @@ MARCO RX6 transfers a PS4 PKG to a console running GoldHEN BinLoader through the
 - The phone must remain awake and connected while the PS4 downloads through the temporary local proxy.
 - If the source does not implement exact HTTP byte ranges, the app needs temporary cache space for a complete staged copy (PKG size plus a safety margin).
 
+## PKG header validation
+
+The total package size is read from the big-endian `pkg_size` field at offset `0x430` in the 0x1000-byte PS4 PKG header. Offset `0x20` is `body_offset` and must never be used as the total file size. The 32-byte package digest is read from offset `0xFE0`.
+
 ## Transfer flow
 
 1. Open a direct PKG link in the MARCO RX6 download browser and choose **تثبيت على PS4**.
