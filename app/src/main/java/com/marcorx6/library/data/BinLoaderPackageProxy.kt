@@ -305,11 +305,11 @@ internal class BinLoaderPackageProxy(
             else -> "Bad Gateway"
         }
         socket.getOutputStream().apply {
-            write(("HTTP/1.1 $status $reason\\r\\n" +
-                "Content-Type: $contentType\\r\\n" +
-                "Content-Length: $length\\r\\n" +
-                (contentRange?.let { "Content-Range: $it\\r\\n" } ?: "") +
-                "Connection: close\\r\\n\\r\\n").toByteArray(Charsets.US_ASCII))
+            write(("HTTP/1.1 $status $reason\r\n" +
+                "Content-Type: $contentType\r\n" +
+                "Content-Length: $length\r\n" +
+                (contentRange?.let { "Content-Range: $it\r\n" } ?: "") +
+                "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
             flush()
         }
     }
