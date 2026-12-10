@@ -108,6 +108,15 @@ class BinLoaderProtocolTest {
         assertFalse(BinLoaderProtocol.isAcceptableHeaderResponse(200, null, 3000L, 0, 4095))
     }
 
+    @Test fun retriesOnlyTransientUpstreamHttpStatuses() {
+        listOf(408, 425, 429, 500, 502, 503, 504).forEach {
+            assertTrue("Expected HTTP $it to be retryable", BinLoaderProtocol.isRetryableUpstreamStatus(it))
+        }
+        listOf(200, 206, 301, 302, 403, 404, 416).forEach {
+            assertFalse("HTTP $it must not be retried as a transient failure", BinLoaderProtocol.isRetryableUpstreamStatus(it))
+        }
+    }
+
     @Test fun requiresExactRequestedRangeAndLength() {
         assertTrue(BinLoaderProtocol.isExactRange(206, "bytes 100-199/1000", 100, 100, 199, 1000))
         assertFalse(BinLoaderProtocol.isExactRange(200, "bytes 100-199/1000", 100, 100, 199, 1000))

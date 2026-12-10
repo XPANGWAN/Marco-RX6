@@ -183,22 +183,6 @@ internal class BinLoaderPackageProxy(
         }
         var responseStarted = false
         try {
-            val code = connection.responseCode
-            check(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
-                "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
-            }
-            val parsed = BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
-            val validPartial = code == 206 && parsed != null &&
-                parsed.start == remoteStart &&
-                parsed.endInclusive == remoteEnd &&
-                parsed.total == totalSize &&
-                (connection.contentLengthLong == -1L || connection.contentLengthLong == expected)
-            val validWhole = remoteStart == 0L && remoteEnd == totalSize - 1L &&
-                code == 200 && connection.contentLengthLong == totalSize
-            check(validPartial || validWhole) {
-                "مصدر PKG لم يُرجع نطاق HTTP صحيحاً للجزء ${piece.index + 1} (HTTP $code)"
-            }
-
             writeHeaders(
                 socket,
                 if (partialRequest) 206 else 200,
@@ -297,42 +281,60 @@ internal class BinLoaderPackageProxy(
     }
 
     private fun openRange(start: Long, endInclusive: Long): HttpsURLConnection {
-        var current = URL(sourceUrl)
-        var cookieHeader = cookie
-        var refererHeader = referrer
-        repeat(8) {
-            val connection = (current.openConnection() as HttpsURLConnection).apply {
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = false
-                requestMethod = "GET"
-                setRequestProperty("Range", "bytes=$start-$endInclusive")
-                setRequestProperty("Accept-Encoding", "identity")
-                if (userAgent.isNotBlank()) setRequestProperty("User-Agent", userAgent)
-                if (refererHeader.isNotBlank()) setRequestProperty("Referer", refererHeader)
-                if (cookieHeader.isNotBlank()) setRequestProperty("Cookie", cookieHeader)
-            }
-            val status = connection.responseCode
-            if (status in setOf(301, 302, 303, 307, 308)) {
-                val location = connection.getHeaderField("Location")
-                    ?: run { connection.disconnect(); error("مصدر PKG أعاد تحويلًا دون وجهة") }
-                val next = URL(current, location)
-                require(next.protocol.equals("https", true) &&
-                    com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(next.toString())) {
+        var lastFailure: Exception? = null
+        repeat(3) { attempt ->
+            var connection: HttpsURLConnection? = null
+            try {
+                connection = openSourceConnection(
+                    sourceUrl,
+                    "GET",
+                    "bytes=$start-$endInclusive",
+                    userAgent,
+                    referrer,
+                    cookie
+                ).apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                }
+                val status = connection.responseCode
+                check(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
                     "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
                 }
-                if (!current.host.equals(next.host, ignoreCase = true)) {
-                    // Never forward browser cookies or a full referrer across origins.
-                    cookieHeader = ""
-                    refererHeader = ""
-                }
+                val parsed = BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
+                val expected = endInclusive - start + 1L
+                val validPartial = status == 206 && parsed != null &&
+                    parsed.start == start &&
+                    parsed.endInclusive == endInclusive &&
+                    parsed.total == totalSize &&
+                    (connection.contentLengthLong == -1L || connection.contentLengthLong == expected)
+                val validWhole = start == 0L && endInclusive == totalSize - 1L &&
+                    status == 200 && connection.contentLengthLong == totalSize
+                if (validPartial || validWhole) return connection
+
+                val failure = java.io.IOException(
+                    "مصدر PKG لم يُرجع نطاق HTTP صحيحاً للجزء (HTTP $status)"
+                )
                 connection.disconnect()
-                current = next
-            } else {
-                return connection
+                connection = null
+                if (!BinLoaderProtocol.isRetryableUpstreamStatus(status)) throw failure
+                lastFailure = failure
+            } catch (error: java.io.IOException) {
+                connection?.disconnect()
+                lastFailure = error
+            } catch (error: Exception) {
+                connection?.disconnect()
+                throw error
+            }
+            if (attempt < 2) {
+                try {
+                    Thread.sleep(400L * (attempt + 1))
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw java.io.IOException("تم إيقاف إعادة محاولة مصدر PKG", interrupted)
+                }
             }
         }
-        error("تجاوز مصدر PKG الحد الأقصى للتحويلات")
+        throw lastFailure ?: java.io.IOException("تعذر فتح نطاق PKG")
     }
 
     private fun respondBytes(

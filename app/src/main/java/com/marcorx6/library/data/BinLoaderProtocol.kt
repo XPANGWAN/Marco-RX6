@@ -106,6 +106,10 @@ internal object BinLoaderProtocol {
             .toString()
     }
 
+    /** HTTP statuses that commonly indicate a transient upstream failure. */
+    fun isRetryableUpstreamStatus(statusCode: Int): Boolean =
+        statusCode in setOf(408, 425, 429, 500, 502, 503, 504)
+
     /** Accepts exact 206 ranges even when Content-Length is omitted by chunked servers. */
     fun isAcceptableHeaderResponse(
         statusCode: Int,
