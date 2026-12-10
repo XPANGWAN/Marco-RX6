@@ -4,6 +4,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.URL
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -93,36 +94,70 @@ internal class BinLoaderPackageProxy(
             socket.soTimeout = READ_TIMEOUT_MS
             val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.US_ASCII))
             val requestLine = reader.readLine().orEmpty()
+            val headers = mutableMapOf<String, String>()
             while (true) {
                 val line = reader.readLine() ?: break
                 if (line.isEmpty()) break
+                val separator = line.indexOf(':')
+                if (separator > 0) {
+                    headers[line.substring(0, separator).trim().lowercase(Locale.ROOT)] =
+                        line.substring(separator + 1).trim()
+                }
             }
             val method = requestLine.substringBefore(' ')
-            val path = requestLine.split(' ').getOrNull(1).orEmpty()
+            val path = requestLine.split(' ').getOrNull(1).orEmpty().substringBefore('?')
             when {
                 (method == "GET" || method == "HEAD") && path == "/json/0.json" ->
                     respondBytes(socket, 200, "application/json; charset=utf-8",
                         manifestJson(manifestHost).toByteArray(Charsets.UTF_8), method == "HEAD")
                 (method == "GET" || method == "HEAD") && path.startsWith("/pkg/") ->
-                    servePiece(socket, path.substringAfterLast('/').toIntOrNull(), method == "HEAD")
+                    servePiece(
+                        socket,
+                        path.substringAfterLast('/').toIntOrNull(),
+                        method == "HEAD",
+                        headers["range"]
+                    )
                 else -> respondText(socket, 404, "Not Found")
             }
         }
     }
 
-    private fun servePiece(socket: java.net.Socket, index: Int?, headOnly: Boolean) {
+    private fun servePiece(
+        socket: java.net.Socket,
+        index: Int?,
+        headOnly: Boolean,
+        rangeHeader: String?
+    ) {
         val piece = index?.let { pieces.getOrNull(it) }
         if (piece == null) {
             respondText(socket, 404, "Unknown package piece")
             return
         }
+        val localRange = BinLoaderProtocol.parseRequestRange(rangeHeader, piece.size)
+        if (localRange == null) {
+            respondText(socket, 416, "Requested range is not satisfiable")
+            return
+        }
+        val expected = localRange.length
+        val partialRequest = !rangeHeader.isNullOrBlank()
+        val localContentRange = if (partialRequest) {
+            "bytes ${localRange.start}-${localRange.endInclusive}/${piece.size}"
+        } else null
         if (headOnly) {
-            writeHeaders(socket, 200, "application/octet-stream", piece.size)
+            writeHeaders(
+                socket,
+                if (partialRequest) 206 else 200,
+                "application/octet-stream",
+                expected,
+                localContentRange
+            )
             return
         }
 
+        val remoteStart = piece.offset + localRange.start
+        val remoteEnd = piece.offset + localRange.endInclusive
         val connection = try {
-            openRange(piece)
+            openRange(remoteStart, remoteEnd)
         } catch (error: Exception) {
             recordPieceFailure(piece, error)
             runCatching { respondText(socket, 502, error.message ?: "Upstream connection failed") }
@@ -134,21 +169,25 @@ internal class BinLoaderPackageProxy(
             check(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
                 "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
             }
-            val contentRange = connection.getHeaderField("Content-Range")
-            val parsed = BinLoaderProtocol.parseContentRange(contentRange)
-            val expected = piece.size
+            val parsed = BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
             val validPartial = code == 206 && parsed != null &&
-                parsed.start == piece.offset &&
-                parsed.endInclusive == piece.endInclusive &&
+                parsed.start == remoteStart &&
+                parsed.endInclusive == remoteEnd &&
                 parsed.total == totalSize &&
                 connection.contentLengthLong == expected
-            val validWhole = pieces.size == 1 && piece.offset == 0L &&
+            val validWhole = remoteStart == 0L && remoteEnd == totalSize - 1L &&
                 code == 200 && connection.contentLengthLong == totalSize
             check(validPartial || validWhole) {
-                "مصدر PKG لم يُرجع نطاق HTTP صحيحاً للجزء ${piece.index} (HTTP $code)"
+                "مصدر PKG لم يُرجع نطاق HTTP صحيحاً للجزء ${piece.index + 1} (HTTP $code)"
             }
 
-            writeHeaders(socket, 200, "application/octet-stream", expected)
+            writeHeaders(
+                socket,
+                if (partialRequest) 206 else 200,
+                "application/octet-stream",
+                expected,
+                localContentRange
+            )
             responseStarted = true
             var sent = 0L
             connection.inputStream.use { input ->
@@ -157,16 +196,19 @@ internal class BinLoaderPackageProxy(
                 while (sent < expected) {
                     val count = input.read(buffer, 0, minOf(buffer.size.toLong(), expected - sent).toInt())
                     if (count < 0) break
+                    if (count == 0) continue
                     output.write(buffer, 0, count)
                     sent += count
                 }
                 output.flush()
             }
             check(sent == expected) {
-                "انقطع مصدر PKG أثناء نقل الجزء ${piece.index}: $sent/$expected"
+                "انقطع مصدر PKG أثناء نقل الجزء ${piece.index + 1}: $sent/$expected"
             }
             synchronized(completed) {
-                if (!completed[piece.index]) {
+                if (!completed[piece.index] && localRange.start == 0L &&
+                    localRange.endInclusive == piece.size - 1L
+                ) {
                     completed[piece.index] = true
                     completedCount.incrementAndGet()
                 }
@@ -191,7 +233,7 @@ internal class BinLoaderPackageProxy(
         }
     }
 
-    private fun openRange(piece: BinLoaderProtocol.PieceRange): HttpsURLConnection {
+    private fun openRange(start: Long, endInclusive: Long): HttpsURLConnection {
         var current = URL(sourceUrl)
         var cookieHeader = cookie
         var refererHeader = referrer
@@ -201,7 +243,7 @@ internal class BinLoaderPackageProxy(
                 readTimeout = READ_TIMEOUT_MS
                 instanceFollowRedirects = false
                 requestMethod = "GET"
-                setRequestProperty("Range", "bytes=${piece.offset}-${piece.endInclusive}")
+                setRequestProperty("Range", "bytes=$start-$endInclusive")
                 setRequestProperty("Accept-Encoding", "identity")
                 if (userAgent.isNotBlank()) setRequestProperty("User-Agent", userAgent)
                 if (refererHeader.isNotBlank()) setRequestProperty("Referer", refererHeader)
