@@ -2,7 +2,6 @@ package com.marcorx6.library.data
 
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URL
 import java.util.concurrent.Executors
@@ -30,8 +29,7 @@ internal class BinLoaderPackageProxy(
     private val cookie: String
 ) {
     companion object {
-        private const val MAX_PIECE_BYTES = 2_000_000_000L
-        private const val CONNECT_TIMEOUT_MS = 20_000
+                private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 60_000
     }
 
@@ -169,19 +167,42 @@ internal class BinLoaderPackageProxy(
         }
     }
 
-    private fun openRange(piece: Piece): HttpsURLConnection {
-        val connection = (URL(sourceUrl).openConnection() as HttpsURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            setRequestProperty("Range", "bytes=${piece.offset}-${piece.endInclusive}")
-            setRequestProperty("Accept-Encoding", "identity")
-            if (userAgent.isNotBlank()) setRequestProperty("User-Agent", userAgent)
-            if (referrer.isNotBlank()) setRequestProperty("Referer", referrer)
-            if (cookie.isNotBlank()) setRequestProperty("Cookie", cookie)
+    private fun openRange(piece: BinLoaderProtocol.PieceRange): HttpsURLConnection {
+        var current = URL(sourceUrl)
+        var cookieHeader = cookie
+        var refererHeader = referrer
+        repeat(8) {
+            val connection = (current.openConnection() as HttpsURLConnection).apply {
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                setRequestProperty("Range", "bytes=${piece.offset}-${piece.endInclusive}")
+                setRequestProperty("Accept-Encoding", "identity")
+                if (userAgent.isNotBlank()) setRequestProperty("User-Agent", userAgent)
+                if (refererHeader.isNotBlank()) setRequestProperty("Referer", refererHeader)
+                if (cookieHeader.isNotBlank()) setRequestProperty("Cookie", cookieHeader)
+            }
+            val status = connection.responseCode
+            if (status in setOf(301, 302, 303, 307, 308)) {
+                val location = connection.getHeaderField("Location")
+                    ?: run { connection.disconnect(); error("مصدر PKG أعاد تحويلًا دون وجهة") }
+                val next = URL(current, location)
+                require(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(next.toString())) {
+                    "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
+                }
+                if (!current.host.equals(next.host, ignoreCase = true)) {
+                    // Never forward browser cookies or a full referrer across origins.
+                    cookieHeader = ""
+                    refererHeader = ""
+                }
+                connection.disconnect()
+                current = next
+            } else {
+                return connection
+            }
         }
-        return connection
+        error("تجاوز مصدر PKG الحد الأقصى للتحويلات")
     }
 
     private fun respondBytes(
