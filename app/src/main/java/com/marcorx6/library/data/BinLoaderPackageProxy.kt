@@ -318,6 +318,9 @@ internal class BinLoaderPackageProxy(
                 "Content-Type: $contentType\r\n" +
                 "Content-Length: $length\r\n" +
                 (contentRange?.let { "Content-Range: $it\r\n" } ?: "") +
+                "Accept-Ranges: bytes\r\n" +
+                (if (contentType == "application/octet-stream") "Content-Disposition: attachment; filename=\"app.pkg\"\r\n" else "") +
+                "Cache-Control: no-transform\r\n" +
                 "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
             flush()
         }
