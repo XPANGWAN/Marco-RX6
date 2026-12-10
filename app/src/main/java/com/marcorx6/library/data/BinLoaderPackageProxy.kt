@@ -127,6 +127,9 @@ internal class BinLoaderPackageProxy(
         val connection = openRange(piece)
         try {
             val code = connection.responseCode
+            check(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
+                "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
+            }
             val contentRange = connection.getHeaderField("Content-Range")
             val parsed = BinLoaderProtocol.parseContentRange(contentRange)
             val expected = piece.size
