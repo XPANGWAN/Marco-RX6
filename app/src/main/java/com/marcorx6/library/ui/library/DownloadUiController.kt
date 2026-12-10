@@ -93,32 +93,24 @@ internal class DownloadUiController(
                                         Toast.makeText(activity, "جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…", Toast.LENGTH_LONG).show()
                                         val sessionCookie = android.webkit.CookieManager.getInstance()
                                             .getCookie(secureLink).orEmpty()
-                                        com.marcorx6.library.data.BinLoaderTransfer.send(
-                                            activity,
-                                            secureLink,
-                                            pkgName,
-                                            ip,
-                                            userAgent,
-                                            referrer,
-                                            sessionCookie,
-                                            sourceResolver = {
-                                                downloadRepository.resolveBinLoaderSource(
-                                                    secureLink, userAgent, contentDisposition, hintedMimeType, referrer
-                                                )
-                                            },
-                                            onStatus = { stage ->
-                                                if (!activity.isFinishing && !activity.isDestroyed) {
-                                                    Toast.makeText(activity, translate(stage), Toast.LENGTH_SHORT).show()
-                                                }
-                                            }
-                                        ) { result ->
-                                            val message = result.fold(
-                                                onSuccess = { bytes -> "اكتمل نقل بيانات PKG إلى PS4 (" + bytes + " bytes)؛ تحقق من شاشة الجهاز لإتمام التثبيت" },
-                                                onFailure = { error -> error.message ?: "فشل الإرسال إلى BinLoader" }
+                                        runCatching {
+                                            com.marcorx6.library.data.BinLoaderForegroundService.start(
+                                                activity,
+                                                secureLink,
+                                                pkgName,
+                                                ip,
+                                                userAgent,
+                                                referrer,
+                                                sessionCookie,
+                                                contentDisposition,
+                                                hintedMimeType
                                             )
-                                            if (!activity.isFinishing && !activity.isDestroyed) {
-                                                Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
-                                            }
+                                        }.onFailure { error ->
+                                            Toast.makeText(
+                                                activity,
+                                                translate(error.message ?: "تعذر بدء خدمة BinLoader"),
+                                                Toast.LENGTH_LONG
+                                            ).show()
                                         }
                                     }
                                 }
