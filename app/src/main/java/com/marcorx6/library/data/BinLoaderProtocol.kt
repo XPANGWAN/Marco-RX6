@@ -76,6 +76,36 @@ internal object BinLoaderProtocol {
         return ContentRange(start, end, total)
     }
 
+    /** Builds the DirectPackageInstaller manifest from the same ordered ranges used by the proxy. */
+    fun buildManifestJson(
+        host: String,
+        port: Int,
+        totalSize: Long,
+        digest: String,
+        pieces: List<PieceRange>
+    ): String {
+        require(host.isNotBlank() && port in 1..65535 && totalSize > 0L && digest.isNotBlank())
+        require(pieces.isNotEmpty() && pieces.first().offset == 0L &&
+            pieces.last().endInclusive == totalSize - 1L &&
+            pieces.zipWithNext().all { (left, right) -> left.endInclusive + 1L == right.offset })
+        val array = org.json.JSONArray()
+        pieces.forEach { piece ->
+            array.put(
+                org.json.JSONObject()
+                    .put("fileSize", piece.size)
+                    .put("fileOffset", piece.offset)
+                    .put("url", "http://$host:$port/pkg/${piece.index}")
+                    .put("hashValue", "0000000000000000000000000000000000000000")
+            )
+        }
+        return org.json.JSONObject()
+            .put("originalFileSize", totalSize)
+            .put("packageDigest", digest)
+            .put("numberOfSplitFiles", pieces.size)
+            .put("pieces", array)
+            .toString()
+    }
+
     /** Accepts exact 206 ranges even when Content-Length is omitted by chunked servers. */
     fun isAcceptableHeaderResponse(
         statusCode: Int,
