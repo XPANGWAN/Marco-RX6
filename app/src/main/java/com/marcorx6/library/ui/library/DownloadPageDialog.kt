@@ -31,6 +31,7 @@ import android.widget.Toast
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.marcorx6.library.network.SecureUrlPolicy
+import com.marcorx6.library.data.BinLoaderTransfer
 import java.io.ByteArrayInputStream
 import org.json.JSONArray
 import org.json.JSONTokener
@@ -471,6 +472,15 @@ internal class DownloadPageDialog(
                         mimeType,
                         webView.url.orEmpty()
                     )
+                },
+                onBinLoader = { fileName, ps4Ip ->
+                    BinLoaderTransfer.send(safeUrl, fileName, ps4Ip) { result ->
+                        val message = result.fold(
+                            onSuccess = { bytes -> "تم إرسال Payload إلى PS4 بنجاح (" + bytes + " bytes)" },
+                            onFailure = { error -> error.message ?: "فشل الإرسال إلى BinLoader" }
+                        )
+                        Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+                    }
                 }
             )
         }
