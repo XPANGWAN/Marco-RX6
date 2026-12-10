@@ -259,14 +259,9 @@ internal object BinLoaderTransfer {
             "قيمة Content ID داخل PKG غير صالحة"
         }
 
-        // Large packages must prove that the origin supports exact byte ranges
-        // against the size declared by the PKG itself. Smaller packages are also
-        // checked against the origin's Content-Range while the proxy streams them.
-        if (declaredSize > 2_000_000_000L) {
-            require(hasExactRangeSupport(sourceUrl, declaredSize, userAgent, referrer, cookie)) {
-                "هذا PKG أكبر من 2GB، لكن خادم المصدر لا يدعم HTTP Range بدقة؛ لا يمكن تقسيمه بأمان"
-            }
-        }
+        // Do not reject large PKGs here. The caller decides whether the source
+        // supports exact ranges or must be staged locally before the proxy starts.
+        // Keeping this check out of inspection also allows packages above 2 GB.
         val size = declaredSize
 
         val headerType = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getInt(0x74)
@@ -384,10 +379,9 @@ internal object BinLoaderTransfer {
                 require(SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
                     "وجهة PKG المؤقتة غير آمنة"
                 }
-                val remoteLength = connection.contentLengthLong
-                require(remoteLength < 0L || remoteLength == expectedSize) {
-                    "حجم PKG من المصدر لا يطابق الحجم المعلن داخل الرأس"
-                }
+                // Content-Length is advisory: some CDN/proxy responses expose
+                // a stale or transformed header even when the streamed entity is valid.
+                // Verify the actual byte count at EOF against the PKG header instead.
                 var written = 0L
                 connection.inputStream.use { input ->
                     staged.outputStream().buffered(256 * 1024).use { output ->
