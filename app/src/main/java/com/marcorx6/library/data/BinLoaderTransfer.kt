@@ -146,7 +146,21 @@ internal object BinLoaderTransfer {
                             // every PKG piece has been completely streamed to PS4.
                             status("تم تسليم بيانات الاتصال؛ ينتظر التطبيق تنزيل PS4 لجميع أجزاء PKG عبر الهاتف…")
                             proxy.serveUntilComplete(phoneIp)
-                            status("اكتمل نقل جميع بيانات PKG إلى PS4؛ أكمل التثبيت من شاشة الجهاز.")
+
+                            // The bundled DirectPackageInstaller payload loops after starting
+                            // a BGFT task and opens a fresh callback connection for the next
+                            // package. Send its documented zero command so the one-shot mobile
+                            // session exits cleanly instead of leaving the PS4 payload blocked
+                            // (or producing a delayed GET INFO ERROR notification).
+                            callbackServer.soTimeout = 10_000
+                            runCatching { callbackServer.accept() }.getOrNull()?.use { exitClient ->
+                                exitClient.soTimeout = 5_000
+                                exitClient.getOutputStream().apply {
+                                    write(byteArrayOf(0, 0, 0, 0))
+                                    flush()
+                                }
+                            }
+                            status("اكتمل إرسال بيانات PKG؛ تم إنهاء جلسة BinLoader بشكل سليم. تحقق من إشعارات التنزيل على PS4.")
                         }
                     }
                 }
