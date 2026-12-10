@@ -20,6 +20,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.marcorx6.library.data.DownloadStoragePreferences
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -335,8 +336,8 @@ internal class DownloadConfirmationPanel(
                         .setPositiveButton("بدء التثبيت") { _, _ ->
                             val name = nameInput.text.toString().trim()
                             val ip = address.text.toString().trim()
-                            if (!name.endsWith(".bin", true)) {
-                                nameInput.error = "BinLoader يدعم ملفات .bin فقط"
+                            if (!name.endsWith(".pkg", true)) {
+                                nameInput.error = "اختر ملف PKG صالحاً"
                             } else if (ip.isBlank()) {
                                 Toast.makeText(activity, "أدخل عنوان IP لجهاز PS4", Toast.LENGTH_LONG).show()
                             } else {
