@@ -96,8 +96,9 @@ internal object BinLoaderTransfer {
                             }
                         }
 
-                        val callback = callbackServer.accept()
-                        callback.use { client ->
+                        // Keep the payload callback socket open until it has fetched
+                        // the manifest, matching DPI's persistent service connection.
+                        callbackServer.accept().use { client ->
                             client.soTimeout = 10_000
                             val descriptor = buildPackageDescriptor(
                                 manifestUrl,
@@ -110,31 +111,31 @@ internal object BinLoaderTransfer {
                                 write(descriptor)
                                 flush()
                             }
-                        }
 
-                        // The payload requests this manifest after receiving the
-                        // package descriptor. Only report success after that request.
-                        httpServer.accept().use { request ->
-                            request.soTimeout = 8_000
-                            val reader = BufferedReader(InputStreamReader(request.getInputStream(), Charsets.US_ASCII))
-                            val requestLine = reader.readLine().orEmpty()
-                            while (true) {
-                                val header = reader.readLine() ?: break
-                                if (header.isEmpty()) break
+                            // The payload requests this manifest after receiving the
+                            // package descriptor. Only report success after that request.
+                            httpServer.accept().use { request ->
+                                request.soTimeout = 8_000
+                                val reader = BufferedReader(InputStreamReader(request.getInputStream(), Charsets.US_ASCII))
+                                val requestLine = reader.readLine().orEmpty()
+                                while (true) {
+                                    val header = reader.readLine() ?: break
+                                    if (header.isEmpty()) break
+                                }
+                                require(requestLine.startsWith("GET /json/0.json ")) {
+                                    "وصل اتصال من PS4 لكن طلب ملف تعريف PKG غير متوقع"
+                                }
+                                val body = manifest.toByteArray(Charsets.UTF_8)
+                                val response = request.getOutputStream()
+                                response.write(
+                                    ("HTTP/1.1 200 OK\r\n" +
+                                        "Content-Type: application/json; charset=utf-8\r\n" +
+                                        "Content-Length: ${body.size}\r\n" +
+                                        "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII)
+                                )
+                                response.write(body)
+                                response.flush()
                             }
-                            require(requestLine.startsWith("GET /json/0.json ")) {
-                                "وصل اتصال من PS4 لكن طلب ملف تعريف PKG غير متوقع"
-                            }
-                            val body = manifest.toByteArray(Charsets.UTF_8)
-                            val response = request.getOutputStream()
-                            response.write(
-                                ("HTTP/1.1 200 OK\r\n" +
-                                    "Content-Type: application/json; charset=utf-8\r\n" +
-                                    "Content-Length: ${body.size}\r\n" +
-                                    "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII)
-                            )
-                            response.write(body)
-                            response.flush()
                         }
                     }
                 }
