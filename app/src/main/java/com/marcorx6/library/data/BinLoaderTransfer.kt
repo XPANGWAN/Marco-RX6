@@ -462,18 +462,11 @@ internal object BinLoaderTransfer {
                 "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
             }
             val range = BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
-            val expected = end - start + 1L
-            val responseLength = connection.contentLengthLong
-            // Content-Length is optional on chunked/streamed CDN responses. For a
-            // 206 response, Content-Range is authoritative; the body is still read
-            // to the exact requested byte count below. For a 200 response, only an
-            // initial read from offset zero is safe because the server ignored Range.
-            val exactPartial = status == 206 && range != null &&
-                range.start == start && range.endInclusive == end &&
-                (responseLength == -1L || responseLength == expected)
-            val completeInitial = status == 200 && start == 0L &&
-                (responseLength == -1L || responseLength >= end + 1L)
-            require(exactPartial || completeInitial) {
+            val accepted = BinLoaderProtocol.isAcceptableHeaderResponse(
+                status, connection.getHeaderField("Content-Range"),
+                connection.contentLengthLong, start, end
+            )
+            require(accepted) {
                 if (status == 200) {
                     "خادم PKG تجاهل طلب HTTP Range؛ يمكن قراءة البداية فقط، ولا يمكن قراءة بيانات الحزمة من منتصف الملف"
                 } else {
