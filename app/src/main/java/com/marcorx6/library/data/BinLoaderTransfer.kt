@@ -253,10 +253,13 @@ internal object BinLoaderTransfer {
             setRequestProperty("Range", "bytes=0-0")
         }
         try {
-            if (connection.responseCode != 206) return@runCatching null
-            connection.getHeaderField("Content-Range")
-                ?.substringAfterLast('/')
-                ?.toLongOrNull()
+            when (connection.responseCode) {
+                206 -> connection.getHeaderField("Content-Range")
+                    ?.substringAfterLast('/')
+                    ?.toLongOrNull()
+                200 -> connection.contentLengthLong.takeIf { it > 0L }
+                else -> null
+            }
         } finally {
             connection.disconnect()
         }
@@ -287,19 +290,25 @@ internal object BinLoaderTransfer {
             setRequestProperty("Range", "bytes=$start-$end")
         }
         return try {
-            require(connection.responseCode == 206) {
-                "مصدر PKG لا يدعم HTTP Range؛ لا يمكن فحص الحزمة بأمان"
+            val status = connection.responseCode
+            require(status == 206 || (status == 200 && start == 0L)) {
+                if (status == 200) {
+                    "خادم PKG تجاهل طلب HTTP Range؛ لا يمكن قراءة بيانات الحزمة من منتصف الملف"
+                } else {
+                    "تعذر قراءة رأس PKG من المصدر (HTTP $status)"
+                }
             }
             connection.inputStream.use { input ->
                 val output = ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
-                while (true) {
-                    val count = input.read(buffer)
+                val expected = end - start + 1L
+                while (output.size().toLong() < expected) {
+                    val count = input.read(buffer, 0, minOf(buffer.size.toLong(), expected - output.size()).toInt())
                     if (count < 0) break
                     output.write(buffer, 0, count)
-                    require(output.size() <= end - start + 1L) {
-                        "استجاب خادم PKG ببيانات أكبر من النطاق المطلوب"
-                    }
+                }
+                require(output.size().toLong() == expected) {
+                    "استجابة مصدر PKG أقصر من بيانات الرأس المطلوبة"
                 }
                 output.toByteArray()
             }
