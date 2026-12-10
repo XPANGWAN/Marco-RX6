@@ -120,6 +120,8 @@ internal object BinLoaderTransfer {
                             error("لم يصل اتصال callback من PS4 خلال 15 ثانية؛ تحقق من GoldHEN وBinLoader والمنفذ 9090 واتصال الجهازين بالشبكة نفسها")
                         }
                         callbackClient.use { client ->
+                            // Keep the DPI callback channel open for the lifetime
+                            // of the manifest and package transfer session.
                             client.soTimeout = 10_000
                             val descriptor = buildPackageDescriptor(
                                 manifestUrl,
@@ -132,13 +134,13 @@ internal object BinLoaderTransfer {
                                 write(descriptor)
                                 flush()
                             }
-                        }
 
-                        // Keep the local proxy alive until every PKG piece has
-                        // been completely streamed to the PS4.
-                        status("تم تسليم بيانات الاتصال؛ ينتظر التطبيق تنزيل PS4 لجميع أجزاء PKG عبر الهاتف…")
-                        proxy.serveUntilComplete(phoneIp)
-                        status("اكتمل نقل جميع بيانات PKG إلى PS4؛ أكمل التثبيت من شاشة الجهاز.")
+                            // Keep the local proxy and callback channel alive until
+                            // every PKG piece has been completely streamed to PS4.
+                            status("تم تسليم بيانات الاتصال؛ ينتظر التطبيق تنزيل PS4 لجميع أجزاء PKG عبر الهاتف…")
+                            proxy.serveUntilComplete(phoneIp)
+                            status("اكتمل نقل جميع بيانات PKG إلى PS4؛ أكمل التثبيت من شاشة الجهاز.")
+                        }
                     }
                 }
                 pkg.size
