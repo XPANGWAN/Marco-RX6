@@ -250,14 +250,7 @@ internal object BinLoaderTransfer {
     }
 
     private fun contentRangeTotal(url: String, userAgent: String, referrer: String, cookie: String): Long? = runCatching {
-        val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
-            connectTimeout = 12_000
-            readTimeout = 12_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            setRequestProperty("Range", "bytes=0-0")
-            applySourceHeaders(this, userAgent, referrer, cookie)
-        }
+        val connection = openSourceConnection(url, "GET", "bytes=0-0", userAgent, referrer, cookie)
         try {
             val status = connection.responseCode
             require(SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
@@ -307,13 +300,7 @@ internal object BinLoaderTransfer {
     }.getOrDefault(false)
 
     private fun headLength(url: String, userAgent: String, referrer: String, cookie: String): Long {
-        val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
-            connectTimeout = 12_000
-            readTimeout = 12_000
-            instanceFollowRedirects = true
-            requestMethod = "HEAD"
-            applySourceHeaders(this, userAgent, referrer, cookie)
-        }
+        val connection = openSourceConnection(url, "HEAD", null, userAgent, referrer, cookie)
         return try {
             require(connection.responseCode in 200..299) { "تعذر التحقق من مصدر PKG" }
             require(SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
@@ -334,14 +321,9 @@ internal object BinLoaderTransfer {
         cookie: String
     ): ByteArray {
         require(start >= 0 && end >= start && end - start <= 1_048_575L)
-        val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 20_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            setRequestProperty("Range", "bytes=$start-$end")
-            applySourceHeaders(this, userAgent, referrer, cookie)
-        }
+        val connection = openSourceConnection(
+            url, "GET", "bytes=$start-$end", userAgent, referrer, cookie
+        )
         return try {
             val status = connection.responseCode
             require(SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
@@ -377,6 +359,50 @@ internal object BinLoaderTransfer {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun openSourceConnection(
+        rawUrl: String,
+        method: String,
+        range: String?,
+        userAgent: String,
+        referrer: String,
+        cookie: String
+    ): HttpsURLConnection {
+        var current = URL(rawUrl)
+        require(current.protocol.equals("https", true)) { "مصدر PKG يجب أن يستخدم HTTPS" }
+        var cookieHeader = cookie
+        var refererHeader = referrer
+        repeat(8) {
+            val connection = (current.openConnection() as HttpsURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                requestMethod = method
+                if (range != null) setRequestProperty("Range", range)
+                applySourceHeaders(this, userAgent, refererHeader, cookieHeader)
+            }
+            val status = connection.responseCode
+            if (status in setOf(301, 302, 303, 307, 308)) {
+                val location = connection.getHeaderField("Location")
+                    ?: run { connection.disconnect(); error("مصدر PKG أعاد تحويلاً دون وجهة") }
+                val next = URL(current, location)
+                require(next.protocol.equals("https", true) &&
+                    SecureUrlPolicy.isAllowedDownloadUrl(next.toString())) {
+                    "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
+                }
+                if (!current.host.equals(next.host, ignoreCase = true)) {
+                    // Browser cookies and referrers must not cross origin boundaries.
+                    cookieHeader = ""
+                    refererHeader = ""
+                }
+                connection.disconnect()
+                current = next
+            } else {
+                return connection
+            }
+        }
+        error("تجاوز مصدر PKG الحد الأقصى للتحويلات")
     }
 
     private fun applySourceHeaders(
