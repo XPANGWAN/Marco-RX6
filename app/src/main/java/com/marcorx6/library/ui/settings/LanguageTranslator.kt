@@ -1189,6 +1189,14 @@ internal object LanguageTranslator {
             "فشل الإرسال إلى BinLoader" to listOf("BinLoader transfer failed", "Échec du transfert BinLoader", "Falló la transferencia de BinLoader"),
             "ملف مباشر محتمل" to listOf("Possible direct file", "Fichier direct possible", "Posible archivo directo"),
             "MARCO  •  معاينة شكل النص قراءة أوضح وتجربة مريحة" to listOf("MARCO • Typography preview — clearer reading and a comfortable experience", "MARCO • Aperçu typographique — lecture plus claire et confort", "MARCO • Vista previa tipográfica: lectura más clara y cómoda"),
+            "جارٍ تجهيز جلسة الإشعارات. حاول مرة أخرى بعد لحظات." to listOf("Preparing the notification session. Try again in a moment.", "Préparation de la session de notifications. Réessayez dans un instant.", "Preparando la sesión de notificaciones. Vuelve a intentarlo en un momento."),
+            "تعذر فتح صفحة تحديث MARCO." to listOf("Could not open the MARCO update page.", "Impossible d’ouvrir la page de mise à jour de MARCO.", "No se pudo abrir la página de actualización de MARCO."),
+            "رابط تحديث MARCO غير صالح." to listOf("The MARCO update link is invalid.", "Le lien de mise à jour de MARCO est invalide.", "El enlace de actualización de MARCO no es válido."),
+            " لعبة مفضلة" to listOf(" favorite game", " jeu favori", " juego favorito"),
+            " لعبة محفوظة في المفضلة" to listOf(" game saved as a favorite", " jeu enregistré comme favori", " juego guardado como favorito"),
+            "PS4 اتصل بخادم Manifest بنجاح؛ جارٍ انتظار طلب ملف PKG…" to listOf("PS4 connected to the Manifest server successfully; waiting for the PKG file request…", "La PS4 s’est connectée au serveur Manifest ; en attente de la demande du fichier PKG…", "PS4 se conectó correctamente al servidor Manifest; esperando la solicitud del archivo PKG…"),
+            "PS4 بدأ طلب بيانات PKG؛ النقل جارٍ الآن…" to listOf("PS4 started requesting PKG data; transfer is now in progress…", "La PS4 a commencé à demander les données PKG ; le transfert est en cours…", "PS4 comenzó a solicitar los datos PKG; la transferencia está en curso…"),
+            "تم إيقاف إعادة محاولة مصدر PKG" to listOf("The PKG source retry was interrupted", "La nouvelle tentative de la source PKG a été interrompue", "Se interrumpió el reintento de la fuente PKG"),
         )
 
     // Compile parameterized-message patterns once. Translation is called while building
@@ -1229,6 +1237,9 @@ internal object LanguageTranslator {
     private val blockedAdsPattern = Regex("^عدد الإعلانات المحجوبة: (\\d+)$")
     private val stepPattern = Regex("^خطوة (\\d+)$")
     private val blockedTrackersPattern = Regex("^الإعلانات والمتتبعات المحجوبة: (\\d+)$")
+
+    private val binLoaderProgressPattern = Regex("^تقدم نقل PKG: (\\d{1,3})%$")
+    private val binLoaderRangeStatusPattern = Regex("^مصدر PKG لم يُرجع نطاق HTTP صحيحاً للجزء \\(HTTP (\\d+)\\)$")
     private val binLoaderSentBytesPattern = Regex("^أُرسلَت بيانات PKG \\((\\d+) bytes\\)\\. تحقق من إشعارات التنزيل على PS4\\.$")
     private val binLoaderFailurePattern = Regex("^فشل BinLoader: (.*)$")
     private val binLoaderTempHttpPattern = Regex("^تعذر تنزيل نسخة PKG المؤقتة \\(HTTP (\\d+)\\)$")
@@ -1246,6 +1257,24 @@ internal object LanguageTranslator {
         val index = when (lang) { "en" -> 0; "fr" -> 1; "es" -> 2; else -> return ar }
         fun localized(key: String): String? = translations[key]?.getOrNull(index)
 
+        binLoaderProgressPattern.matchEntire(ar)?.let { match ->
+            val percent = match.groupValues[1]
+            return when (lang) {
+                "en" -> "PKG transfer progress: $percent%"
+                "fr" -> "Progression du transfert PKG : $percent%"
+                "es" -> "Progreso de la transferencia PKG: $percent%"
+                else -> ar
+            }
+        }
+        binLoaderRangeStatusPattern.matchEntire(ar)?.let { match ->
+            val status = match.groupValues[1]
+            return when (lang) {
+                "en" -> "The PKG source did not return a valid HTTP range for the piece (HTTP $status)"
+                "fr" -> "La source PKG n’a pas renvoyé de plage HTTP valide pour le segment (HTTP $status)"
+                "es" -> "La fuente PKG no devolvió un rango HTTP válido para la parte (HTTP $status)"
+                else -> ar
+            }
+        }
         binLoaderSentBytesPattern.matchEntire(ar)?.let { match ->
             val bytes = match.groupValues[1]
             return when (lang) {

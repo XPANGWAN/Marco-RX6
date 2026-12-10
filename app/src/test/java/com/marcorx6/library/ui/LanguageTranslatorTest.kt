@@ -759,4 +759,25 @@ class LanguageTranslatorTest {
         )
     }
 
+
+    @Test
+    fun translatesBinLoaderLiveProgressAndRemainingAccountMessages() {
+        assertEquals("PKG transfer progress: 72%", LanguageTranslator.translate("تقدم نقل PKG: 72%", "en"))
+        assertEquals("Progression du transfert PKG : 72%", LanguageTranslator.translate("تقدم نقل PKG: 72%", "fr"))
+        assertEquals("Progreso de la transferencia PKG: 72%", LanguageTranslator.translate("تقدم نقل PKG: 72%", "es"))
+        assertEquals(
+            "The PKG source did not return a valid HTTP range for the piece (HTTP 200)",
+            LanguageTranslator.translate("مصدر PKG لم يُرجع نطاق HTTP صحيحاً للجزء (HTTP 200)", "en")
+        )
+        assertEquals(
+            "PS4 connected to the Manifest server successfully; waiting for the PKG file request…",
+            LanguageTranslator.translate("PS4 اتصل بخادم Manifest بنجاح؛ جارٍ انتظار طلب ملف PKG…", "en")
+        )
+        assertEquals(
+            "Preparing the notification session. Try again in a moment.",
+            LanguageTranslator.translate("جارٍ تجهيز جلسة الإشعارات. حاول مرة أخرى بعد لحظات.", "en")
+        )
+        assertEquals(" favorite game", LanguageTranslator.translate(" لعبة مفضلة", "en"))
+    }
+
 }
