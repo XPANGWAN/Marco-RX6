@@ -284,8 +284,9 @@ internal class BinLoaderPackageProxy(
         var lastFailure: Exception? = null
         repeat(3) { attempt ->
             var connection: HttpsURLConnection? = null
+            var responseStatus: Int? = null
             try {
-                connection = openSourceConnection(
+                val active = openSourceConnection(
                     sourceUrl,
                     "GET",
                     "bytes=$start-$endInclusive",
@@ -296,30 +297,35 @@ internal class BinLoaderPackageProxy(
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
                 }
-                val status = connection.responseCode
-                check(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
+                connection = active
+                val status = active.responseCode
+                responseStatus = status
+                check(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(active.url.toString())) {
                     "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
                 }
-                val parsed = BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
+                val parsed = BinLoaderProtocol.parseContentRange(active.getHeaderField("Content-Range"))
                 val expected = endInclusive - start + 1L
                 val validPartial = status == 206 && parsed != null &&
                     parsed.start == start &&
                     parsed.endInclusive == endInclusive &&
                     parsed.total == totalSize &&
-                    (connection.contentLengthLong == -1L || connection.contentLengthLong == expected)
+                    (active.contentLengthLong == -1L || active.contentLengthLong == expected)
                 val validWhole = start == 0L && endInclusive == totalSize - 1L &&
-                    status == 200 && connection.contentLengthLong == totalSize
-                if (validPartial || validWhole) return connection
+                    status == 200 && active.contentLengthLong == totalSize
+                if (validPartial || validWhole) return active
 
                 val failure = java.io.IOException(
                     "مصدر PKG لم يُرجع نطاق HTTP صحيحاً للجزء (HTTP $status)"
                 )
-                connection.disconnect()
+                active.disconnect()
                 connection = null
                 if (!BinLoaderProtocol.isRetryableUpstreamStatus(status)) throw failure
                 lastFailure = failure
             } catch (error: java.io.IOException) {
                 connection?.disconnect()
+                if (responseStatus != null &&
+                    !BinLoaderProtocol.isRetryableUpstreamStatus(responseStatus)
+                ) throw error
                 lastFailure = error
             } catch (error: Exception) {
                 connection?.disconnect()
