@@ -49,6 +49,7 @@ internal object BinLoaderTransfer {
         userAgent: String = "",
         referrer: String = "",
         cookie: String = "",
+        sourceResolver: (() -> BinLoaderSource)? = null,
         onStatus: (String) -> Unit = {},
         onResult: (Result<Long>) -> Unit
     ) {
@@ -60,12 +61,18 @@ internal object BinLoaderTransfer {
                     "BinLoader يقبل ملفات PS4 بصيغة .pkg فقط"
                 }
                 val ps4Ip = validateIpv4(ps4Address)
-                val url = URL(sourceUrl)
+                // Resolve landing pages and provider redirects exactly like the phone-download path.
+                // This is isolated to BinLoader; the normal phone download flow is untouched.
+                val resolved = sourceResolver?.invoke()
+                val effectiveSourceUrl = resolved?.url ?: sourceUrl
+                val effectiveCookie = resolved?.cookie?.takeIf { it.isNotBlank() } ?: cookie
+                val effectiveFileName = resolved?.fileName?.takeIf { it.endsWith(".pkg", true) } ?: fileName
+                val url = URL(effectiveSourceUrl)
                 require(SecureUrlPolicy.isAllowedDownloadUrl(url.toString())) {
                     "مصدر PKG غير آمن؛ يجب استخدام HTTPS عام صالح"
                 }
 
-                val pkg = inspectPkg(sourceUrl, fileName, userAgent, referrer, cookie)
+                val pkg = inspectPkg(effectiveSourceUrl, effectiveFileName, userAgent, referrer, effectiveCookie)
                 status("تم التحقق من PKG؛ جارٍ تجهيز اتصال الهاتف وتقسيم الملف…")
                 val phoneAddress = localAddressFor(ps4Ip)
                 val phoneIp = phoneAddress.hostAddress
@@ -82,12 +89,12 @@ internal object BinLoaderTransfer {
 
                         val proxy = BinLoaderPackageProxy(
                             httpServer,
-                            sourceUrl,
+                            effectiveSourceUrl,
                             pkg.size,
                             pkg.digest,
                             userAgent,
                             referrer,
-                            cookie
+                            effectiveCookie
                         )
                         val manifestUrl = proxy.manifestUrl(phoneIp)
                         val payload = loadAndPatchPayload(
