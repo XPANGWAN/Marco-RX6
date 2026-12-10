@@ -65,6 +65,30 @@ internal object BinLoaderProtocol {
         return size.takeIf { it >= 0x1000L }
     }
 
+    /** Reads and validates the fixed-width PS4 Content ID field (0x40..0x63). */
+    fun readContentId(header: ByteArray): String? {
+        if (header.size < 0x64) return null
+        val value = String(header, 0x40, 0x24, Charsets.US_ASCII)
+            .trimEnd('\u0000', ' ', '\r', '\n')
+        return value.takeIf {
+            it.length == 36 &&
+                Regex("""[A-Z0-9]{6}-[A-Z0-9]{9}_00-[A-Z0-9]{16}""", RegexOption.IGNORE_CASE).matches(it)
+        }
+    }
+
+    /**
+     * PKG PackageDigest is SHA-256 over header bytes [0, 0xFE0).
+     * This verifies the header digest; it is not a hash of the entire PKG payload.
+     */
+    fun readPackageDigest(header: ByteArray): String? {
+        if (header.size < 0x1000) return null
+        val expected = header.copyOfRange(0xFE0, 0x1000)
+        val actual = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(header.copyOfRange(0, 0xFE0))
+        if (!java.security.MessageDigest.isEqual(expected, actual)) return null
+        return expected.joinToString("") { "%02X".format(it) }
+    }
+
     fun parseContentRange(value: String?): ContentRange? {
         if (value.isNullOrBlank()) return null
         val match = Regex("""^bytes\s+(\d+)-(\d+)/(\d+)$""", RegexOption.IGNORE_CASE)

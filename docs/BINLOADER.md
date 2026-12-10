@@ -12,7 +12,7 @@ MARCO RX6 transfers a PS4 PKG to a console running GoldHEN BinLoader through the
 
 ## PKG header validation
 
-The total package size is read from the big-endian `pkg_size` field at offset `0x430` in the 0x1000-byte PS4 PKG header. Offset `0x20` is `body_offset` and must never be used as the total file size. The 32-byte package digest is read from offset `0xFE0`.
+The total package size is read from the big-endian `pkg_size` field at offset `0x430` in the 0x1000-byte PS4 PKG header. Offset `0x20` is `body_offset` and must never be used as the total file size. The 36-byte Content ID is validated at offset `0x40`. The 32-byte PackageDigest is stored at offset `0xFE0`; MARCO verifies it as SHA-256 of header bytes `0x000..0xFDF` before using it in the DPI manifest. This is a header-integrity check, not a full-file hash.
 
 ## Transfer flow
 
@@ -38,7 +38,7 @@ The total package size is read from the big-endian `pkg_size` field at offset `0
 
 - Redirects are bounded and must remain HTTPS and pass the app's download URL policy. Cookies and referrers are not forwarded across host changes.
 - Upstream range responses must match the requested start, end, total size, and expected response length. Truncated data is not marked complete.
-- Keep the phone app open and avoid changing Wi-Fi/mobile networks during the transfer.
+- BinLoader runs inside the existing foreground data-sync service with a partial Wake Lock, so leaving the app screen or removing its task from Recents should not end the session. Android force-stop, process termination by the OS, network loss, or device shutdown can still interrupt the transfer; the current session does not promise automatic recovery after process death.
 - A successful transfer status means all package bytes were streamed to the PS4. Check the PS4's download/notification UI for the console-side result; the phone cannot certify that installation completed.
 
 ## Payload attribution

@@ -18,6 +18,31 @@ class BinLoaderProtocolTest {
         assertNull(BinLoaderProtocol.readPackageSize(ByteArray(0x1000)))
     }
 
+    @Test fun readsOnlyAWellFormed36CharacterPs4ContentId() {
+        val header = ByteArray(0x1000)
+        val id = "UP0001-CUSA00000_00-ABCDEFGHIJKLMNOP"
+        id.toByteArray(Charsets.US_ASCII).copyInto(header, 0x40)
+        assertEquals(id, BinLoaderProtocol.readContentId(header))
+        header[0x40] = '!'.code.toByte()
+        assertNull(BinLoaderProtocol.readContentId(header))
+        assertNull(BinLoaderProtocol.readContentId(ByteArray(0x63)))
+    }
+
+    @Test fun verifiesPkgHeaderSha256DigestAtOffsetFe0() {
+        val header = ByteArray(0x1000)
+        header[0] = 0x7f
+        header[1] = 0x43
+        header[2] = 0x4e
+        header[3] = 0x54
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(header.copyOfRange(0, 0xFE0))
+        digest.copyInto(header, 0xFE0)
+        assertNotNull(BinLoaderProtocol.readPackageDigest(header))
+        header[0x200] = 1
+        assertNull(BinLoaderProtocol.readPackageDigest(header))
+        assertNull(BinLoaderProtocol.readPackageDigest(ByteArray(0xFFF)))
+    }
+
     @Test fun parsesExactContentRange() {
         val range = BinLoaderProtocol.parseContentRange("bytes 200-299/1000")
         assertNotNull(range)

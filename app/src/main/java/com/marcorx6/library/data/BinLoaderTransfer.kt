@@ -253,11 +253,8 @@ internal object BinLoaderTransfer {
         val declaredSize = BinLoaderProtocol.readPackageSize(header)
             ?: error("حجم PKG داخل الرأس غير صالح أو أن الرأس غير مكتمل")
 
-        val contentId = String(header, 0x40, 48, Charsets.US_ASCII)
-            .trim('\u0000', ' ', '\r', '\n')
-        require(contentId.length in 16..48 && contentId.all { it.code in 0x21..0x7e }) {
-            "قيمة Content ID داخل PKG غير صالحة"
-        }
+        val contentId = BinLoaderProtocol.readContentId(header)
+            ?: error("قيمة Content ID داخل PKG غير صالحة أو لا تطابق حقل PS4 ذي 36 حرفاً")
 
         // Do not reject large PKGs here. The caller decides whether the source
         // supports exact ranges or must be staged locally before the proxy starts.
@@ -297,8 +294,8 @@ internal object BinLoaderTransfer {
             }
         }
 
-        val digestBytes = header.copyOfRange(0xFE0, 0x1000)
-        val digest = digestBytes.joinToString("") { "%02X".format(it) }
+        val digest = BinLoaderProtocol.readPackageDigest(header)
+            ?: error("بصمة رأس PKG غير صحيحة: SHA-256 عند الإزاحة 0xFE0 لا يطابق الرأس")
         return PkgInfo(title, contentId, category, size, digest)
     }
 
@@ -410,13 +407,13 @@ internal object BinLoaderTransfer {
                     require(BinLoaderProtocol.readPackageSize(header) == expectedSize) {
                         "حجم PKG الحقيقي عند الإزاحة 0x430 لا يطابق النسخة المؤقتة"
                     }
-                    val stagedContentId = String(header, 0x40, 48, Charsets.US_ASCII)
-                        .trim('\u0000', ' ', '\r', '\n')
+                    val stagedContentId = BinLoaderProtocol.readContentId(header)
+                        ?: error("Content ID في النسخة المؤقتة غير صالح")
                     require(stagedContentId == expectedContentId) {
                         "Content ID في النسخة المؤقتة لا يطابق الحزمة التي تم فحصها"
                     }
-                    val stagedDigest = header.copyOfRange(0xFE0, 0x1000)
-                        .joinToString("") { "%02X".format(it) }
+                    val stagedDigest = BinLoaderProtocol.readPackageDigest(header)
+                        ?: error("بصمة رأس النسخة المؤقتة غير صحيحة")
                     require(stagedDigest.equals(expectedDigest, ignoreCase = true)) {
                         "بصمة PKG في النسخة المؤقتة لا تطابق الرأس الذي تم فحصه"
                     }
