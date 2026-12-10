@@ -311,9 +311,9 @@ internal class DownloadConfirmationPanel(
         actions.addView(start, LinearLayout.LayoutParams(0, dp(50), 1.15f).apply {
             marginEnd = dp(8)
         })
-        if (onBinLoader != null) {
+        if (onBinLoader != null && fileName.endsWith(".pkg", true)) {
             val binLoader = TextView(activity).apply {
-                text = "BinLoader"
+                text = translate("تثبيت على PS4")
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 gravity = Gravity.CENTER
@@ -328,11 +328,11 @@ internal class DownloadConfirmationPanel(
                         inputType = InputType.TYPE_CLASS_TEXT
                     }
                     android.app.AlertDialog.Builder(activity)
-                        .setTitle("إرسال Payload إلى PS4")
-                        .setMessage("أدخل عنوان IP لجهاز PS4 المتصل بنفس الشبكة. المنفذ 9090.")
+                        .setTitle("تثبيت PKG على PS4")
+                        .setMessage("أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090.")
                         .setView(address)
                         .setNegativeButton(translate("إلغاء"), null)
-                        .setPositiveButton("إرسال") { _, _ ->
+                        .setPositiveButton("بدء التثبيت") { _, _ ->
                             val name = nameInput.text.toString().trim()
                             val ip = address.text.toString().trim()
                             if (!name.endsWith(".bin", true)) {
