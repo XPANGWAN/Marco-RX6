@@ -474,6 +474,7 @@ internal class DownloadPageDialog(
                     )
                 },
                 onBinLoader = { fileName, ps4Ip ->
+                    Toast.makeText(activity, translate("جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…"), Toast.LENGTH_LONG).show()
                     BinLoaderTransfer.send(activity, safeUrl, fileName, ps4Ip) { result ->
                         val message = result.fold(
                             onSuccess = { bytes -> "تم تسليم طلب تثبيت PKG إلى PS4 (" + bytes + " bytes)" },
