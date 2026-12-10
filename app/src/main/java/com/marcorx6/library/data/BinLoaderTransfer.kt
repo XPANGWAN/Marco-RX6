@@ -82,7 +82,8 @@ internal object BinLoaderTransfer {
                     status("المصدر لا يدعم HTTP Range بدقة؛ جارٍ تجهيز نسخة مؤقتة خاصة بإرسال PS4…")
                     stagePackage(context.cacheDir, effectiveSourceUrl, pkg.size, userAgent, referrer, effectiveCookie)
                 }
-                status("تم التحقق من PKG؛ جارٍ تجهيز اتصال الهاتف وتقسيم الملف…")
+                try {
+                    status("تم التحقق من PKG؛ جارٍ تجهيز اتصال الهاتف وتقسيم الملف…")
                 val phoneAddress = localAddressFor(ps4Ip)
                 val phoneIp = phoneAddress.hostAddress
                     ?: error("تعذر تحديد عنوان IP الهاتف على الشبكة المحلية")
@@ -175,7 +176,10 @@ internal object BinLoaderTransfer {
                         }
                     }
                 }
-                pkg.size
+                    pkg.size
+                } finally {
+                    stagedPackage?.delete()
+                }
             }
             main.post { onResult(result) }
         }
