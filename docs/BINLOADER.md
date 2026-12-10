@@ -1,40 +1,42 @@
 # PS4 BinLoader — direct PKG installation
 
-MARCO RX6 uses the DirectPackageInstaller (DPI) payload protocol to hand a compatible PS4 PKG to a PS4 running GoldHEN BinLoader.
+MARCO RX6 transfers a PS4 PKG to a console running GoldHEN BinLoader through the DirectPackageInstaller (DPI) payload protocol.
 
 ## Requirements
 
 - PS4 and Android phone on the same reachable local IPv4 network.
-- GoldHEN running on the PS4 with BinLoader listening on TCP **9090**.
+- GoldHEN running with BinLoader listening on TCP port **9090**.
 - A direct HTTPS URL to one complete PS4 `.pkg` file.
-- The source must allow the phone to read the PKG header. PKGs larger than 2 GB must support exact HTTP byte-range requests.
-- The phone must remain awake/connected to the network while the PS4 downloads the package through the temporary local proxy.
+- The phone must remain awake and connected while the PS4 downloads through the temporary local proxy.
+- If the source does not implement exact HTTP byte ranges, the app needs temporary cache space for a complete staged copy (PKG size plus a safety margin).
 
-## Flow
+## Transfer flow
 
-1. Open a direct PKG link in the MARCO RX6 download browser.
-2. Choose **تثبيت على PS4** in the confirmation panel.
-3. Enter the PS4 IPv4 address.
-4. MARCO RX6 reads and validates the PKG magic, Content ID, declared package size, and header digest.
-5. The app uses the browser User-Agent, referrer, and current source-site cookies for requests from the phone. Redirects are followed with a bounded hop count; cookies and referrers are not forwarded across host changes.
-6. The app starts a temporary callback TCP listener and a local HTTP proxy on the phone.
-7. It patches the six-byte callback IP/port placeholder in the bundled DPI payload, then sends that payload to the PS4 over TCP/9090.
-8. The PS4 payload connects back to the phone, receives the package descriptor, fetches the JSON manifest, then requests each piece from the local proxy.
-9. The phone fetches each corresponding byte range from the original HTTPS source and streams the exact bytes to the PS4. The app reports transfer completion only after every piece has been fully streamed.
+1. Open a direct PKG link in the MARCO RX6 download browser and choose **تثبيت على PS4**.
+2. Enter the PS4 IPv4 address.
+3. Resolve supported landing pages/redirects and preserve the source site's request context where safe.
+4. Read and validate the PKG magic, declared size, Content ID, and header digest.
+5. Probe exact one-byte HTTP ranges at the beginning, middle, and end of the source.
+6. If all probes pass, relay exact source byte ranges. If they do not, stage a temporary complete copy in the app cache, validate its actual byte count and PKG identity, then serve local ranges from that copy.
+7. Start the phone callback listener and local HTTP manifest/package proxy.
+8. Patch the DPI payload's callback address in memory and send the payload to PS4 over TCP/9090.
+9. The PS4 connects back, reads the manifest, and requests package pieces. The phone serves each requested range and tracks completed byte coverage.
+10. Report transfer completion only after every byte range of every piece has been served. This confirms delivery to the PS4, not completion of console-side installation.
 
-## Large PKG files
+## Large files and splitting
 
-The manifest uses independently served pieces, each no larger than 2,000,000,000 bytes. Piece offsets are contiguous, non-overlapping, and cover the complete package. The phone proxy gives each piece a separate local URL; the original full-file URL is never incorrectly repeated as if it were a separate split file.
+- Piece size is 1 GiB; the current planner supports up to 512 pieces (512 GiB maximum by the planner).
+- Piece offsets are contiguous, non-overlapping, and cover the declared PKG size.
+- A 500 GB file is within the planner's piece-count limit, but this is not a promise that the phone, storage, network, source host, or PS4 can practically transfer a file of that size.
+- When a source lacks reliable byte-range support, staging requires free phone cache space of at least the declared PKG size plus 64 MiB. The app does not enqueue this staged copy as a normal phone download.
 
-If the source ignores Range requests or returns a mismatched Content-Range/Content-Length, the app rejects the piece instead of silently assembling a corrupt PKG. Very large files that exceed the supported piece-count limit are rejected before transfer.
+## Network, errors, and verification
 
-## Network and status behavior
-
-- The app distinguishes PKG validation, PS4 connection, callback wait, active transfer, and completed transfer.
-- A callback timeout explains that GoldHEN/BinLoader, TCP/9090, and the local network should be checked.
-- The phone acts as a relay for package bytes, so keep the app available and avoid switching networks during transfer.
-- A completed transfer means all PKG bytes were sent to the PS4. It does **not** prove that console-side package installation has finished; verify the final result on the PS4.
+- Redirects are bounded and must remain HTTPS and pass the app's download URL policy. Cookies and referrers are not forwarded across host changes.
+- Upstream range responses must match the requested start, end, total size, and expected response length. Truncated data is not marked complete.
+- Keep the phone app open and avoid changing Wi-Fi/mobile networks during the transfer.
+- A successful transfer status means all package bytes were streamed to the PS4. Check the PS4's download/notification UI for the console-side result; the phone cannot certify that installation completed.
 
 ## Payload attribution
 
-The unmodified DPI payload is sourced from [marcussacana/DirectPackageInstaller](https://github.com/marcussacana/DirectPackageInstaller) and is distributed under GPL-3.0. MARCO RX6 changes only the six-byte callback IP/port placeholder in memory at runtime. The corresponding license and notice are in `app/src/main/assets/ps4/`.
+The DPI payload is sourced from [marcussacana/DirectPackageInstaller](https://github.com/marcussacana/DirectPackageInstaller) and distributed under GPL-3.0. MARCO RX6 patches the callback IP/port placeholder in memory at runtime. The corresponding license and notice are in `app/src/main/assets/ps4/`.
