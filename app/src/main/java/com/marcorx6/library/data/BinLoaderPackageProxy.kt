@@ -7,6 +7,8 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicIntegerArray
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,6 +35,8 @@ internal class BinLoaderPackageProxy(
     private val pieces = BinLoaderProtocol.planPieces(totalSize)
     private val completed = BooleanArray(pieces.size)
     private val completedCount = AtomicInteger(0)
+    private val attempts = AtomicIntegerArray(pieces.size)
+    private val fatalError = AtomicReference<String?>(null)
     private val workers = Executors.newFixedThreadPool(4) { task ->
         Thread(task, "Marco-BinLoader-Proxy").apply { isDaemon = true }
     }
@@ -66,6 +70,7 @@ internal class BinLoaderPackageProxy(
         val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(timeoutMinutes)
         try {
             while (completedCount.get() < pieces.size && System.nanoTime() < deadline) {
+                fatalError.get()?.let { error(it) }
                 val client = try {
                     server.accept()
                 } catch (_: java.net.SocketTimeoutException) {
@@ -73,6 +78,7 @@ internal class BinLoaderPackageProxy(
                 }
                 workers.execute { handle(client, manifestHost) }
             }
+            fatalError.get()?.let { error(it) }
             check(completedCount.get() == pieces.size) {
                 "انتهت مهلة انتظار نقل أجزاء PKG من الهاتف إلى PS4"
             }
@@ -115,7 +121,13 @@ internal class BinLoaderPackageProxy(
             return
         }
 
-        val connection = openRange(piece)
+        val connection = try {
+            openRange(piece)
+        } catch (error: Exception) {
+            recordPieceFailure(piece, error)
+            runCatching { respondText(socket, 502, error.message ?: "Upstream connection failed") }
+            return
+        }
         try {
             val code = connection.responseCode
             check(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
@@ -158,9 +170,20 @@ internal class BinLoaderPackageProxy(
                 }
             }
         } catch (error: Exception) {
+            recordPieceFailure(piece, error)
             runCatching { respondText(socket, 502, error.message ?: "Upstream error") }
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun recordPieceFailure(piece: BinLoaderProtocol.PieceRange, error: Exception) {
+        val failures = attempts.incrementAndGet(piece.index)
+        if (failures >= 3) {
+            fatalError.compareAndSet(
+                null,
+                "تعذر تنزيل جزء PKG رقم ${piece.index + 1} بعد ثلاث محاولات: ${error.message ?: "خطأ شبكة"}"
+            )
         }
     }
 
