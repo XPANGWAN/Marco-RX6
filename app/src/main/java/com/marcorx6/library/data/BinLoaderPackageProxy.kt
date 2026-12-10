@@ -188,7 +188,8 @@ internal class BinLoaderPackageProxy(
                 val location = connection.getHeaderField("Location")
                     ?: run { connection.disconnect(); error("مصدر PKG أعاد تحويلًا دون وجهة") }
                 val next = URL(current, location)
-                require(com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(next.toString())) {
+                require(next.protocol.equals("https", true) &&
+                    com.marcorx6.library.network.SecureUrlPolicy.isAllowedDownloadUrl(next.toString())) {
                     "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
                 }
                 if (!current.host.equals(next.host, ignoreCase = true)) {
