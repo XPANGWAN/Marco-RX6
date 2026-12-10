@@ -195,6 +195,11 @@ internal object BinLoaderTransfer {
         val sizeFromRange = contentRangeTotal(sourceUrl, userAgent, referrer, cookie)
         val size = sizeFromRange ?: headLength(sourceUrl, userAgent, referrer, cookie)
         require(size > 0L) { "تعذر معرفة حجم ملف PKG من المصدر" }
+        if (size > 2_000_000_000L) {
+            require(hasExactRangeSupport(sourceUrl, size, userAgent, referrer, cookie)) {
+                "هذا PKG أكبر من 2GB، لكن خادم المصدر لا يدعم HTTP Range بدقة؛ لا يمكن تقسيمه بأمان"
+            }
+        }
 
         val contentId = String(header, 0x40, 48, Charsets.US_ASCII)
             .trim('\u0000', ' ', '\r', '\n')
@@ -254,7 +259,11 @@ internal object BinLoaderTransfer {
             applySourceHeaders(this, userAgent, referrer, cookie)
         }
         try {
-            when (connection.responseCode) {
+            val status = connection.responseCode
+            require(SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
+                "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
+            }
+            when (status) {
                 206 -> BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
                     ?.takeIf { it.start == 0L && it.endInclusive == 0L && connection.contentLengthLong == 1L }
                     ?.total
@@ -266,6 +275,37 @@ internal object BinLoaderTransfer {
         }
     }.getOrNull()
 
+    private fun hasExactRangeSupport(
+        url: String,
+        totalSize: Long,
+        userAgent: String,
+        referrer: String,
+        cookie: String
+    ): Boolean = runCatching {
+        val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
+            connectTimeout = 12_000
+            readTimeout = 12_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("Range", "bytes=0-0")
+            applySourceHeaders(this, userAgent, referrer, cookie)
+        }
+        try {
+            val status = connection.responseCode
+            SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString()) &&
+                BinLoaderProtocol.isExactRange(
+                    status,
+                    connection.getHeaderField("Content-Range"),
+                    connection.contentLengthLong,
+                    0L,
+                    0L,
+                    totalSize
+                )
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrDefault(false)
+
     private fun headLength(url: String, userAgent: String, referrer: String, cookie: String): Long {
         val connection = (URL(url).openConnection() as HttpsURLConnection).apply {
             connectTimeout = 12_000
@@ -276,6 +316,9 @@ internal object BinLoaderTransfer {
         }
         return try {
             require(connection.responseCode in 200..299) { "تعذر التحقق من مصدر PKG" }
+            require(SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
+                "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
+            }
             connection.contentLengthLong
         } finally {
             connection.disconnect()
@@ -301,6 +344,9 @@ internal object BinLoaderTransfer {
         }
         return try {
             val status = connection.responseCode
+            require(SecureUrlPolicy.isAllowedDownloadUrl(connection.url.toString())) {
+                "وجهة تحويل مصدر PKG غير آمنة أو غير مسموحة"
+            }
             val range = BinLoaderProtocol.parseContentRange(connection.getHeaderField("Content-Range"))
             val exactPartial = status == 206 && range != null &&
                 range.start == start && range.endInclusive == end &&
