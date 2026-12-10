@@ -4,6 +4,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.URL
+import java.net.URI
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -26,7 +27,8 @@ internal class BinLoaderPackageProxy(
     private val digest: String,
     private val userAgent: String,
     private val referrer: String,
-    private val cookie: String
+    private val cookie: String,
+    private val onActivity: (String) -> Unit = {}
 ) {
     companion object {
         private const val CONNECT_TIMEOUT_MS = 20_000
@@ -39,6 +41,8 @@ internal class BinLoaderPackageProxy(
     private val completedCount = AtomicInteger(0)
     private val attempts = AtomicIntegerArray(pieces.size)
     private val fatalError = AtomicReference<String?>(null)
+    private val manifestRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val packageRequested = java.util.concurrent.atomic.AtomicBoolean(false)
     private val workers = Executors.newFixedThreadPool(4) { task ->
         Thread(task, "Marco-BinLoader-Proxy").apply { isDaemon = true }
     }
@@ -68,11 +72,19 @@ internal class BinLoaderPackageProxy(
      * A timeout is reported as a transfer failure, not a false install success.
      */
     fun serveUntilComplete(manifestHost: String, timeoutMinutes: Long = 180) {
-        server.soTimeout = 30_000
-        val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(timeoutMinutes)
+        server.soTimeout = 5_000
+        val startedAt = System.nanoTime()
+        val deadline = startedAt + TimeUnit.MINUTES.toNanos(timeoutMinutes)
         try {
             while (completedCount.get() < pieces.size && System.nanoTime() < deadline) {
                 fatalError.get()?.let { error(it) }
+                val elapsedSeconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startedAt)
+                if (!manifestRequested.get() && elapsedSeconds >= 90L) {
+                    error("أُرسل payload إلى PS4 لكن الجهاز لم يطلب Manifest خلال 90 ثانية؛ تحقق من توافق BinLoader في GoldHEN ومن اتصال الهاتف وPS4 بالشبكة نفسها")
+                }
+                if (manifestRequested.get() && !packageRequested.get() && elapsedSeconds >= 180L) {
+                    error("PS4 وصل إلى Manifest لكنه لم يبدأ طلب بيانات PKG؛ تحقق من بيانات الحزمة ونوعها ومساحة التخزين في الجهاز")
+                }
                 val client = try {
                     server.accept()
                 } catch (_: java.net.SocketTimeoutException) {
@@ -106,18 +118,33 @@ internal class BinLoaderPackageProxy(
                 }
             }
             val method = requestLine.substringBefore(' ')
-            val path = requestLine.split(' ').getOrNull(1).orEmpty().substringBefore('?')
+            val rawTarget = requestLine.split(' ').getOrNull(1).orEmpty()
+            // Accept both origin-form and absolute-form request targets, and tolerate
+            // a trailing slash just like the original DirectPackageInstaller server.
+            val targetPath = runCatching {
+                if (rawTarget.startsWith("http://", true) || rawTarget.startsWith("https://", true)) {
+                    URI(rawTarget).rawPath.orEmpty()
+                } else rawTarget.substringBefore('?')
+            }.getOrDefault(rawTarget.substringBefore('?')).trimEnd('/')
             when {
-                (method == "GET" || method == "HEAD") && path == "/json/0.json" ->
+                (method == "GET" || method == "HEAD") && targetPath == "/json/0.json" -> {
+                    if (manifestRequested.compareAndSet(false, true)) {
+                        onActivity("PS4 اتصل بخادم Manifest بنجاح؛ جارٍ انتظار طلب ملف PKG…")
+                    }
                     respondBytes(socket, 200, "application/json; charset=utf-8",
                         manifestJson(manifestHost).toByteArray(Charsets.UTF_8), method == "HEAD")
-                (method == "GET" || method == "HEAD") && path.startsWith("/pkg/") ->
+                }
+                (method == "GET" || method == "HEAD") && targetPath.startsWith("/pkg/") -> {
+                    if (packageRequested.compareAndSet(false, true)) {
+                        onActivity("PS4 بدأ طلب بيانات PKG؛ النقل جارٍ الآن…")
+                    }
                     servePiece(
                         socket,
-                        path.substringAfterLast('/').toIntOrNull(),
+                        targetPath.substringAfterLast('/').toIntOrNull(),
                         method == "HEAD",
                         headers["range"]
                     )
+                }
                 else -> respondText(socket, 404, "Not Found")
             }
         }
