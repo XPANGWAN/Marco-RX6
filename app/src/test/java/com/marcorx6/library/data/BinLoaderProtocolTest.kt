@@ -18,6 +18,18 @@ class BinLoaderProtocolTest {
         assertNull(BinLoaderProtocol.readPackageSize(ByteArray(0x1000)))
     }
 
+    @Test fun acceptsDifferentTwoCharacterContentIdRevisionSuffixes() {
+        listOf(
+            "UP0001-CUSA00000_00-ABCDEFGHIJKLMNOP",
+            "EP0001-CUSA00000_01-ABCDEFGHIJKLMNOP",
+            "JP0001-CUSA00000_A2-ABCDEFGHIJKLMNOP"
+        ).forEach { id ->
+            val header = ByteArray(0x1000)
+            id.toByteArray(Charsets.US_ASCII).copyInto(header, 0x40)
+            assertEquals(id, BinLoaderProtocol.readContentId(header))
+        }
+    }
+
     @Test fun readsOnlyAWellFormed36CharacterPs4ContentId() {
         val header = ByteArray(0x1000)
         val id = "UP0001-CUSA00000_00-ABCDEFGHIJKLMNOP"

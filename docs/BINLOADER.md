@@ -7,7 +7,7 @@ MARCO RX6 transfers a PS4 PKG to a console running GoldHEN BinLoader through the
 - PS4 and Android phone on the same reachable local IPv4 network.
 - GoldHEN running with BinLoader listening on TCP port **9090**.
 - A direct HTTPS URL to one complete PS4 `.pkg` file.
-- The phone must remain awake and connected while the PS4 downloads through the temporary local proxy.
+- The phone must remain powered on, connected to the same reachable network, and allowed to run MARCO RX6's existing foreground data-sync service. The screen may turn off; a partial Wake Lock is held during the transfer.
 - If the source does not implement exact HTTP byte ranges, the app needs temporary cache space for a complete staged copy (PKG size plus a safety margin).
 
 ## PKG header validation
@@ -19,7 +19,7 @@ The total package size is read from the big-endian `pkg_size` field at offset `0
 1. Open a direct PKG link in the MARCO RX6 download browser and choose **تثبيت على PS4**.
 2. Enter the PS4 IPv4 address.
 3. Resolve supported landing pages/redirects and preserve the source site's request context where safe.
-4. Read and validate the PKG magic, declared size, Content ID, and header digest.
+4. Read and validate the PKG magic, declared size, and Content ID; preserve the 32-byte PackageDigest field for the DPI manifest without assuming an unverified hash formula.
 5. Probe exact one-byte HTTP ranges at the beginning, middle, and end of the source.
 6. If all probes pass, relay exact source byte ranges. If they do not, stage a temporary complete copy in the app cache, validate its actual byte count and PKG identity, then serve local ranges from that copy.
 7. Start the phone callback listener and local HTTP manifest/package proxy.
@@ -38,7 +38,7 @@ The total package size is read from the big-endian `pkg_size` field at offset `0
 
 - Redirects are bounded and must remain HTTPS and pass the app's download URL policy. Cookies and referrers are not forwarded across host changes.
 - Upstream range responses must match the requested start, end, total size, and expected response length. Truncated data is not marked complete.
-- BinLoader runs inside the existing foreground data-sync service with a partial Wake Lock, so leaving the app screen or removing its task from Recents should not end the session. Android force-stop, process termination by the OS, network loss, or device shutdown can still interrupt the transfer; the current session does not promise automatic recovery after process death.
+- BinLoader runs inside the existing foreground data-sync service with a partial Wake Lock. Turning off the screen or leaving the Activity should not stop the session; removing the task from Recents normally leaves a foreground service running, but some Android vendors may impose additional battery/background restrictions. Android force-stop, process termination by the OS, network loss, device shutdown, or the Wake Lock's six-hour safety timeout can interrupt the transfer. The current session does not promise automatic recovery after process death.
 - A successful transfer status means all package bytes were streamed to the PS4. Check the PS4's download/notification UI for the console-side result; the phone cannot certify that installation completed.
 
 ## Payload attribution
