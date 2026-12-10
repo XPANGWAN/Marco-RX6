@@ -101,6 +101,11 @@ internal class DownloadUiController(
                                             userAgent,
                                             referrer,
                                             sessionCookie,
+                                            sourceResolver = {
+                                                downloadRepository.resolveBinLoaderSource(
+                                                    secureLink, userAgent, contentDisposition, hintedMimeType, referrer
+                                                )
+                                            },
                                             onStatus = { stage ->
                                                 if (!activity.isFinishing && !activity.isDestroyed) {
                                                     Toast.makeText(activity, translate(stage), Toast.LENGTH_SHORT).show()
