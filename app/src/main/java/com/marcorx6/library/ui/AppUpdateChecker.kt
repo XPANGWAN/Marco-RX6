@@ -26,6 +26,18 @@ internal class AppUpdateChecker(
     private val activity: Activity,
     private val translate: (String) -> String
 ) {
+    private var updateDialogAlreadyShown = false
+
+    /** Reopen a previously confirmed mandatory update before the library UI is created. */
+    fun showCachedRequiredUpdateIfPresent(): Boolean {
+        val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
+        val version = preferences.getString(REQUIRED_UPDATE_VERSION, null)?.trim().orEmpty()
+        if (version.isBlank() || compareVersions(version, BuildConfig.VERSION_NAME) <= 0) return false
+        val notes = preferences.getString(REQUIRED_UPDATE_NOTES, "").orEmpty()
+        showFullScreenUpdate(version, preferredVariant(), notes)
+        return true
+    }
+
     fun checkAutomatically() {
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val lastCheck = preferences.getLong(LAST_CHECK_KEY, 0L)
@@ -102,6 +114,8 @@ internal class AppUpdateChecker(
      * hand-off remain unchanged; this only replaces the old compact alert.
      */
     private fun showFullScreenUpdate(version: String, variant: String, notes: String) {
+        if (updateDialogAlreadyShown) return
+        updateDialogAlreadyShown = true
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val appearance = AppearancePreferencesStore.appearance(activity)
         val dark = AppearancePreferencesStore.isDarkMode(appearance)
