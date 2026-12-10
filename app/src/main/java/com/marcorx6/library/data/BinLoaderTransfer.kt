@@ -248,10 +248,10 @@ internal object BinLoaderTransfer {
         // Some hosting providers return a transformed/partial Content-Length for HEAD or
         // ignore the initial Range request; treating that value as the PKG size rejects
         // otherwise valid packages before BinLoader can start.
-        val declaredSize = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getLong(0x20)
-        require(declaredSize >= 0x1000L) {
-            "حجم PKG داخل الرأس غير صالح"
-        }
+        // 0x20 is body_offset, NOT the total package size. The authoritative
+        // pkg_size field is the big-endian uint64 at header offset 0x430.
+        val declaredSize = BinLoaderProtocol.readPackageSize(header)
+            ?: error("حجم PKG داخل الرأس غير صالح أو أن الرأس غير مكتمل")
 
         val contentId = String(header, 0x40, 48, Charsets.US_ASCII)
             .trim('\u0000', ' ', '\r', '\n')
@@ -407,8 +407,8 @@ internal object BinLoaderTransfer {
                     require(String(header, 0, 4, Charsets.US_ASCII) == PKG_MAGIC) {
                         "النسخة المؤقتة ليست PKG صالحة"
                     }
-                    require(ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN).getLong(0x20) == expectedSize) {
-                        "حجم PKG داخل الرأس لا يطابق النسخة المؤقتة"
+                    require(BinLoaderProtocol.readPackageSize(header) == expectedSize) {
+                        "حجم PKG الحقيقي عند الإزاحة 0x430 لا يطابق النسخة المؤقتة"
                     }
                     val stagedContentId = String(header, 0x40, 48, Charsets.US_ASCII)
                         .trim('\u0000', ' ', '\r', '\n')
