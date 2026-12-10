@@ -111,7 +111,9 @@ internal class DownloadUiController(
                                                 onSuccess = { bytes -> "اكتمل نقل بيانات PKG إلى PS4 (" + bytes + " bytes)؛ تحقق من شاشة الجهاز لإتمام التثبيت" },
                                                 onFailure = { error -> error.message ?: "فشل الإرسال إلى BinLoader" }
                                             )
-                                            Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+                                            if (!activity.isFinishing && !activity.isDestroyed) {
+                                                Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+                                            }
                                         }
                                     }
                                 }
