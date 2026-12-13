@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.49: automatic Blogger download-link change tracking and alerts.
+    // MARCO 8.50: reliable first-link detection and stable cross-device update badges.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 66
-        versionName = "8.49"
+        versionCode = 67
+        versionName = "8.50"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
