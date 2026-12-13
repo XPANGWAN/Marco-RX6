@@ -9,7 +9,7 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
-const WORKER_BUILD_ID = "v8-62-cached-audience-and-firestore-read-budget-2026-12-13";
+const WORKER_BUILD_ID = "v8-63-stale-audience-fallback-and-quota-diagnostics-2026-12-13";
 const MAX_PUSH_ATTEMPTS = 12;
 export function pushRetryDelayMs(attempt) {
   return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
@@ -259,7 +259,7 @@ async function getDeviceAudience(env, storage) {
       if (device.fields?.blogNotificationsEnabled?.booleanValue !== false) blogUsers.add(match[1]);
     }
     const audience = {
-      expiresAt: Date.now() + 15 * 60_000,
+      expiresAt: Date.now() + 60 * 60_000,
       deviceDocs: devices.length,
       devicesWithToken,
       appUpdateUsers: [...appUpdateUsers],
@@ -270,7 +270,7 @@ async function getDeviceAudience(env, storage) {
     return audience;
   } catch (error) {
     if (cached && Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers)) {
-      const staleAudience = { ...cached, expiresAt: Date.now() + 60_000, stale: true };
+      const staleAudience = { ...cached, expiresAt: Date.now() + 15 * 60_000, stale: true };
       if (storage) await storage.put(cacheKey, staleAudience);
       console.warn("MARCO using last known notification audience after Firestore quota/read failure", error?.message || String(error));
       return staleAudience;
@@ -663,26 +663,36 @@ async function listDevices(env, userId, notificationType, storage) {
   const cacheKey = "userDevices:v1:" + encodeURIComponent(userId) + ":" + String(notificationType || "default");
   const cached = storage ? await storage.get(cacheKey) : null;
   if (cached && cached.expiresAt > Date.now() && Array.isArray(cached.devices)) return cached.devices;
-  const token = await accessToken(env);
-  const response = await fetch(
-    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/users/" + encodeURIComponent(userId) + "/devices",
-    { headers: { authorization: "Bearer " + token } }
-  );
-  if (!response.ok) throw new Error("Unable to read devices for user " + userId + ": " + response.status);
-  const body = await response.json();
-  const eligible = (body.documents || []).filter(doc => {
-    const enabled = notificationType === "app_update"
-      ? doc.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
-      : notificationType === "blog_game" || notificationType === "link_update"
-        ? doc.fields?.blogNotificationsEnabled?.booleanValue !== false
-        : true;
-    return Boolean(readString(doc, "token")) && enabled;
-  });
-  const uniqueTokens = new Map();
-  for (const device of eligible) uniqueTokens.set(readString(device, "token"), device);
-  const devices = [...uniqueTokens.values()];
-  if (storage) await storage.put(cacheKey, { expiresAt: Date.now() + 60_000, devices });
-  return devices;
+  try {
+    const token = await accessToken(env);
+    const response = await fetch(
+      "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/users/" + encodeURIComponent(userId) + "/devices",
+      { headers: { authorization: "Bearer " + token } }
+    );
+    if (!response.ok) throw new Error("Unable to read devices for user " + userId + ": " + response.status);
+    const body = await response.json();
+    const eligible = (body.documents || []).filter(doc => {
+      const enabled = notificationType === "app_update"
+        ? doc.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
+        : notificationType === "blog_game" || notificationType === "link_update"
+          ? doc.fields?.blogNotificationsEnabled?.booleanValue !== false
+          : true;
+      return Boolean(readString(doc, "token")) && enabled;
+    });
+    const uniqueTokens = new Map();
+    for (const device of eligible) uniqueTokens.set(readString(device, "token"), device);
+    const devices = [...uniqueTokens.values()];
+    if (storage) await storage.put(cacheKey, { expiresAt: Date.now() + 60_000, devices });
+    return devices;
+  } catch (error) {
+    if (cached && Array.isArray(cached.devices)) {
+      const staleDevices = { ...cached, expiresAt: Date.now() + 60_000, stale: true };
+      if (storage) await storage.put(cacheKey, staleDevices);
+      console.warn("MARCO using last known device tokens after Firestore read failure", error?.message || String(error));
+      return cached.devices;
+    }
+    throw error;
+  }
 }
 async function setPushStatus(env, documentName, status) {
   const name = documentName.replace(/^projects\/marco-rx6-v2\/databases\/\(default\)\/documents\//, "");
@@ -1107,7 +1117,16 @@ async function runPushCycle(env, storage) {
     }
   }
   const cycleSummary = { at: new Date().toISOString(), stages: {} };
+  const lastStageFailures = storage ? (await storage.get("lastStageFailures") || {}) : {};
   for (const [name, value] of Object.entries(results)) {
+    if (!value.ok && !value.skipped) {
+      lastStageFailures[name] = {
+        at: cycleSummary.at,
+        error: String(value.error || "unknown").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 300)
+      };
+    } else if (value.ok && !value.skipped) {
+      delete lastStageFailures[name];
+    }
     const errorText = value.error || "";
     const statusMatch = errorText.match(/(?:HTTP|Firestore|FCM rejected a message:)\s*(\d{3})/i);
     cycleSummary.stages[name] = {
@@ -1119,7 +1138,10 @@ async function runPushCycle(env, storage) {
       result: value.result || null
     };
   }
-  if (storage) await storage.put("lastCycleSummary", cycleSummary);
+  if (storage) {
+    await storage.put("lastCycleSummary", cycleSummary);
+    await storage.put("lastStageFailures", lastStageFailures);
+  }
   console.log("MARCO push cycle complete", JSON.stringify(results));
   return results;
 }
@@ -1152,6 +1174,7 @@ export class NotificationPoller {
         nextAlarm: alarm || 0,
         stageBackoff,
         deviceAudience: await this.ctx.storage.get("deviceAudience:v1") || null,
+        lastStageFailures: await this.ctx.storage.get("lastStageFailures") || {},
         lastCycle: await this.ctx.storage.get("lastCycleSummary") || null,
         lastCycleError: await this.ctx.storage.get("lastCycleError") || null
       });
