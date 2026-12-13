@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
 
     private val appUpdateChecker by lazy { com.marcorx6.library.ui.AppUpdateChecker(this, ::tr) }
     private val automaticUpdateCheckHandler by lazy { android.os.Handler(mainLooper) }
-    private val automaticUpdateCheckRunnable by lazy {
+    private val automaticUpdateCheckRunnable: Runnable by lazy {
         Runnable {
             if (!isFinishing && !isDestroyed &&
                 lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
