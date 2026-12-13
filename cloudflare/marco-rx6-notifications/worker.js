@@ -9,7 +9,7 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
-const WORKER_BUILD_ID = "v8-60-fcm-retry-and-runtime-diagnostics-2026-12-13";
+const WORKER_BUILD_ID = "v8-61-persistent-device-snapshot-2026-12-13";
 const MAX_PUSH_ATTEMPTS = 12;
 export function pushRetryDelayMs(attempt) {
   return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
