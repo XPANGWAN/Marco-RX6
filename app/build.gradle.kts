@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.51: resilient link-update identity matching and visible card indicators.
+    // MARCO 8.52: bounded Cloudflare discovery reads and original-resolution notification covers.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 68
-        versionName = "8.51"
+        versionCode = 69
+        versionName = "8.52"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
