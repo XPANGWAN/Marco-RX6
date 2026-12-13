@@ -77,9 +77,10 @@ internal class LinkUpdateRepository {
         val snapshot = Tasks.await(
             FirebaseFirestore.getInstance()
                 .collection("linkUpdates")
-                .select("postId", "postUrl", "gameName", "updatedAt")
+                // The Android Firestore SDK does not support field projection.
+                // Bound reads to the newest metadata records to keep badge sync predictable.
                 .orderBy("updatedAt", Query.Direction.DESCENDING)
-                .limit(1000)
+                .limit(500)
                 .get(),
             15,
             TimeUnit.SECONDS
