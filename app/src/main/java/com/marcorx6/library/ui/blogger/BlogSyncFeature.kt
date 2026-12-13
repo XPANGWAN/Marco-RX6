@@ -20,13 +20,18 @@ internal class BlogSyncFeature(
     renderGames: () -> Unit,
     translate: (String) -> String
 ) {
+    private val linkUpdates = LinkUpdateRepository()
+
     private val controller = BlogSyncController(
         context = context,
         executor = executor,
         isSyncing = isSyncing,
         setSyncing = setSyncing,
         fetch = { onBatch ->
-            BloggerFeedClient(feedUrl).fetchProgressively(onBatch).blogId
+            linkUpdates.beginSync()
+            BloggerFeedClient(feedUrl).fetchProgressively { blogId, games ->
+                onBatch(blogId, linkUpdates.enrich(games))
+            }.blogId
         },
         postToUi = postToUi,
         merge = merge,
