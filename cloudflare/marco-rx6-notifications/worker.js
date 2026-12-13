@@ -902,7 +902,11 @@ async function deliverPending(env) {
       const result = await sendOne(env, notification);
       if (result === "sent") sent++; else skipped++;
     } catch (error) {
-      console.error("Notification delivery failed:", error.message);
+      const message = error?.message || String(error);
+      console.error("Notification delivery failed:", message);
+      // A Firestore quota response must reach the stage scheduler so only
+      // delivery is paused; otherwise a batch can silently swallow 429s.
+      if (/\\b429\\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(message)) throw error;
     }
   }
   return { sent, skipped, checked: candidates.length, claimed, duplicatesPrevented, staleRecovered: staleSending.length };
@@ -913,7 +917,7 @@ async function handleRequest(request) {
     return Response.json({
       service: "marco-rx6-notifications",
       status: "ready",
-      build: "v8-58-firestore-quota-control-2026-12-13",
+      build: "v8-58-independent-notification-stage-backoff-2026-12-13",
       intervalSeconds: 30
     });
   }
@@ -934,28 +938,22 @@ async function runPushCycle(env, storage) {
     app_update_discovery: () => pollAppUpdate(env, storage),
     fcm_delivery: () => deliverPending(env)
   };
-  const backoffUntil = storage ? Number(await storage.get("firestoreBackoffUntil") || 0) : 0;
-  if (backoffUntil > now) {
-    const lastNoticeAt = Number(await storage.get("firestoreBackoffNoticeAt") || 0);
-    // A Durable Object alarm runs every 30 seconds. Do not emit the same
-    // cooldown warning on every tick; report it at most once per 5 minutes.
-    if (!lastNoticeAt || now - lastNoticeAt >= 5 * 60_000) {
-      console.warn("MARCO Firestore quota backoff active", JSON.stringify({
-        retryAt: new Date(backoffUntil).toISOString(),
-        remainingMs: backoffUntil - now,
-        noticeIntervalMs: 5 * 60_000
-      }));
-      await storage.put("firestoreBackoffNoticeAt", now);
-    }
-    return { skipped: "firestore_quota_backoff", retryAt: new Date(backoffUntil).toISOString() };
-  }
-  if (storage && backoffUntil) {
+  // Migrate away from the old global breaker. A quota error in discovery
+  // must never suppress delivery of notifications that are already queued.
+  if (storage) {
+    await storage.delete("firestoreBackoffUntil");
     await storage.delete("firestoreBackoffNoticeAt");
   }
   const results = {};
-  let quotaFailure = false;
   for (const [name, operation] of Object.entries(operations)) {
     const interval = intervals[name];
+    const stageBackoffUntil = storage
+      ? Number(await storage.get("firestoreStageBackoffUntil:" + name) || 0)
+      : 0;
+    if (stageBackoffUntil > now) {
+      results[name] = { ok: false, skipped: "stage_quota_backoff", retryAt: new Date(stageBackoffUntil).toISOString() };
+      continue;
+    }
     const lastSuccess = storage ? Number(await storage.get("stageSuccess:" + name) || 0) : 0;
     if (lastSuccess && now - lastSuccess < interval) {
       results[name] = { ok: true, skipped: true, nextInMs: interval - (now - lastSuccess) };
@@ -966,32 +964,31 @@ async function runPushCycle(env, storage) {
       const result = await operation();
       results[name] = { ok: true, durationMs: Date.now() - startedAt, result };
       console.log("MARCO push stage complete", JSON.stringify({ stage: name, durationMs: Date.now() - startedAt, result }));
-      if (storage) await storage.put("stageSuccess:" + name, Date.now());
+      if (storage) {
+        await storage.put("stageSuccess:" + name, Date.now());
+        await storage.put("firestoreStageQuotaFailures:" + name, 0);
+        await storage.delete("firestoreStageBackoffUntil:" + name);
+      }
     } catch (error) {
       const message = error?.message || String(error);
       results[name] = { ok: false, durationMs: Date.now() - startedAt, error: message };
       console.error("MARCO push stage failed", JSON.stringify({
         stage: name, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || ""
       }));
-      if (/\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(message)) {
-        quotaFailure = true;
-        break;
+      if (/\\b429\\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(message) && storage) {
+        const key = "firestoreStageQuotaFailures:" + name;
+        const failures = Math.min(6, Number(await storage.get(key) || 0) + 1);
+        const delayMs = Math.min(15 * 60_000, 30_000 * (2 ** (failures - 1)));
+        const retryAt = Date.now() + delayMs;
+        await storage.put(key, failures);
+        await storage.put("firestoreStageBackoffUntil:" + name, retryAt);
+        console.warn("MARCO Firestore stage quota backoff opened", JSON.stringify({
+          stage: name, failures, delayMs, retryAt: new Date(retryAt).toISOString()
+        }));
       }
+      // Continue with other stages. In particular, discovery quota errors
+      // must not block fcm_delivery in the same alarm cycle.
     }
-  }
-  if (storage && quotaFailure) {
-    const failures = Math.min(6, Number(await storage.get("firestoreQuotaFailures") || 0) + 1);
-    const delayMs = Math.min(15 * 60_000, 30_000 * (2 ** (failures - 1)));
-    const retryAt = Date.now() + delayMs;
-    await storage.put("firestoreQuotaFailures", failures);
-    await storage.put("firestoreBackoffUntil", retryAt);
-    await storage.put("firestoreBackoffNoticeAt", Date.now());
-    console.warn("MARCO Firestore quota circuit opened", JSON.stringify({
-      failures, delayMs, retryAt: new Date(retryAt).toISOString()
-    }));
-  } else if (storage && Object.values(results).some(item => item.ok && !item.skipped)) {
-    await storage.put("firestoreQuotaFailures", 0);
-    await storage.delete("firestoreBackoffUntil");
   }
   console.log("MARCO push cycle complete", JSON.stringify(results));
   return results;
