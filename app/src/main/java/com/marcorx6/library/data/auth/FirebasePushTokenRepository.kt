@@ -1,8 +1,6 @@
 package com.marcorx6.library.data.auth
 
 import android.content.Context
-import android.os.Build
-import com.marcorx6.library.BuildConfig
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -72,19 +70,15 @@ internal class FirebasePushTokenRepository(
             .digest(token.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
         val settings = context.getSharedPreferences("notification_settings", Context.MODE_PRIVATE)
+        // Keep this payload exactly aligned with firestore.rules: only token,
+        // platform, notification preferences, and updatedAt are writable.
+        // Extra diagnostic fields cause Firestore to reject the entire registration.
         val device = mapOf(
             "token" to token,
             "platform" to "android",
-            "tokenHash" to documentId,
-            "registrationSchema" to 2,
-            "appVersion" to BuildConfig.VERSION_NAME,
-            "androidSdk" to Build.VERSION.SDK_INT,
-            "deviceModel" to Build.MODEL.orEmpty().take(80),
             "blogNotificationsEnabled" to settings.getBoolean("enabled", true),
             "appUpdateNotificationsEnabled" to settings.getBoolean("app_updates_enabled", true),
-            "registeredAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp(),
-            "lastSeenAt" to FieldValue.serverTimestamp()
+            "updatedAt" to FieldValue.serverTimestamp()
         )
         firestore.collection("users").document(uid)
             .collection("devices").document(documentId)
