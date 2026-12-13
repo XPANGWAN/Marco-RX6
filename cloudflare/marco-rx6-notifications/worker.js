@@ -238,57 +238,58 @@ async function saveBlogCursor(env, storage, postId, publishedAt = "") {
   );
   if (!response.ok) throw new Error("Unable to save Blogger cursor: " + response.status + " " + (await response.text()).slice(0, 300));
 }
-async function getDeviceDocumentsSnapshot(env, storage) {
-  const metaKey = "androidDeviceSnapshot:v1:meta";
-  const cached = storage ? await storage.get(metaKey) : null;
-  if (cached && cached.expiresAt > Date.now() && Number.isInteger(cached.chunkCount)) {
-    const chunks = await Promise.all(
-      Array.from({ length: cached.chunkCount }, (_, index) =>
-        storage.get("androidDeviceSnapshot:v1:chunk:" + index)
-      )
-    );
-    if (chunks.every(Array.isArray)) return chunks.flat();
+async function getDeviceAudience(env, storage) {
+  const cacheKey = "deviceAudience:v1";
+  const cached = storage ? await storage.get(cacheKey) : null;
+  if (cached && cached.expiresAt > Date.now() &&
+      Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers)) {
+    return cached;
   }
-  const devices = await queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 1000);
-  if (storage) {
-    const chunkSize = 200;
-    const chunkCount = Math.ceil(devices.length / chunkSize);
-    for (let index = 0; index < chunkCount; index++) {
-      await storage.put(
-        "androidDeviceSnapshot:v1:chunk:" + index,
-        devices.slice(index * chunkSize, (index + 1) * chunkSize)
-      );
+  try {
+    const devices = await queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 1000);
+    const appUpdateUsers = new Set();
+    const blogUsers = new Set();
+    let devicesWithToken = 0;
+    for (const device of devices) {
+      if (!readString(device, "token")) continue;
+      devicesWithToken++;
+      const match = device.name?.match(/documents\/users\/([^/]+)\/devices\//);
+      if (!match) continue;
+      if (device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false) appUpdateUsers.add(match[1]);
+      if (device.fields?.blogNotificationsEnabled?.booleanValue !== false) blogUsers.add(match[1]);
     }
-    await storage.put(metaKey, {
-      expiresAt: Date.now() + 60_000,
-      chunkCount,
-      deviceCount: devices.length
-    });
+    const audience = {
+      expiresAt: Date.now() + 15 * 60_000,
+      deviceDocs: devices.length,
+      devicesWithToken,
+      appUpdateUsers: [...appUpdateUsers],
+      blogUsers: [...blogUsers],
+      stale: false
+    };
+    if (storage) await storage.put(cacheKey, audience);
+    return audience;
+  } catch (error) {
+    if (cached && Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers)) {
+      const staleAudience = { ...cached, expiresAt: Date.now() + 60_000, stale: true };
+      if (storage) await storage.put(cacheKey, staleAudience);
+      console.warn("MARCO using last known notification audience after Firestore quota/read failure", error?.message || String(error));
+      return staleAudience;
+    }
+    throw error;
   }
-  return devices;
 }
 async function optedInUsers(env, notificationType, storage) {
-  const devices = await getDeviceDocumentsSnapshot(env, storage);
-  const users = new Set();
-  let devicesWithToken = 0;
-  let enabledDevices = 0;
-  for (const device of devices) {
-    const hasToken = Boolean(readString(device, "token"));
-    const enabled = notificationType === "app_update"
-      ? device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
-      : device.fields?.blogNotificationsEnabled?.booleanValue !== false;
-    if (hasToken) devicesWithToken++;
-    if (hasToken && enabled) {
-      enabledDevices++;
-      const match = device.name?.match(/documents\/users\/([^/]+)\/devices\//);
-      if (match) users.add(match[1]);
-    }
-  }
-  console.log("MARCO device registration diagnostic", JSON.stringify({
-    notificationType, androidDeviceDocs: devices.length, devicesWithToken,
-    enabledDevices, optedInUsers: users.size, snapshotTtlSeconds: 60
+  const audience = await getDeviceAudience(env, storage);
+  const users = notificationType === "app_update" ? audience.appUpdateUsers : audience.blogUsers;
+  console.log("MARCO device audience diagnostic", JSON.stringify({
+    notificationType,
+    androidDeviceDocs: audience.deviceDocs,
+    devicesWithToken: audience.devicesWithToken,
+    optedInUsers: users.length,
+    staleAudience: Boolean(audience.stale),
+    audienceCacheExpiresAt: new Date(audience.expiresAt).toISOString()
   }));
-  return [...users];
+  return users;
 }
 async function queueBlogPost(env, userId, post) {
   const id = (await sha256(userId + ":" + post.id)).slice(0, 40);
@@ -659,24 +660,29 @@ async function pollBlogger(env, storage) {
   return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
 }
 async function listDevices(env, userId, notificationType, storage) {
-  const allDevices = await getDeviceDocumentsSnapshot(env, storage);
-  const userPath = "/documents/users/" + userId + "/devices/";
-  const eligible = allDevices.filter(device => {
-    if (!String(device.name || "").includes(userPath)) return false;
+  const cacheKey = "userDevices:v1:" + encodeURIComponent(userId) + ":" + String(notificationType || "default");
+  const cached = storage ? await storage.get(cacheKey) : null;
+  if (cached && cached.expiresAt > Date.now() && Array.isArray(cached.devices)) return cached.devices;
+  const token = await accessToken(env);
+  const response = await fetch(
+    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/users/" + encodeURIComponent(userId) + "/devices",
+    { headers: { authorization: "Bearer " + token } }
+  );
+  if (!response.ok) throw new Error("Unable to read devices for user " + userId + ": " + response.status);
+  const body = await response.json();
+  const eligible = (body.documents || []).filter(doc => {
     const enabled = notificationType === "app_update"
-      ? device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
+      ? doc.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
       : notificationType === "blog_game" || notificationType === "link_update"
-        ? device.fields?.blogNotificationsEnabled?.booleanValue !== false
+        ? doc.fields?.blogNotificationsEnabled?.booleanValue !== false
         : true;
-    return Boolean(readString(device, "token")) && enabled;
+    return Boolean(readString(doc, "token")) && enabled;
   });
   const uniqueTokens = new Map();
   for (const device of eligible) uniqueTokens.set(readString(device, "token"), device);
-  const result = [...uniqueTokens.values()];
-  console.log("MARCO recipient device lookup", JSON.stringify({
-    notificationType, deviceCount: result.length, sharedSnapshot: true
-  }));
-  return result;
+  const devices = [...uniqueTokens.values()];
+  if (storage) await storage.put(cacheKey, { expiresAt: Date.now() + 60_000, devices });
+  return devices;
 }
 async function setPushStatus(env, documentName, status) {
   const name = documentName.replace(/^projects\/marco-rx6-v2\/databases\/\(default\)\/documents\//, "");
@@ -946,7 +952,7 @@ async function deliverPending(env, storage) {
   const pending = await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "pending" }, MAX_PENDING_PER_RUN);
   const retryWaiting = pending.length >= MAX_PENDING_PER_RUN
     ? []
-    : await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "retry_wait" }, 10);
+    : await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "retry_wait" }, MAX_PENDING_PER_RUN);
   const now = Date.now();
   const dueRetries = retryWaiting.filter(item => {
     const retryAt = item.fields?.pushNextAttemptAt?.timestampValue;
@@ -954,7 +960,7 @@ async function deliverPending(env, storage) {
   });
   const remaining = Math.max(0, MAX_PENDING_PER_RUN - pending.length - dueRetries.length);
   const sending = remaining > 0
-    ? await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "sending" }, 10)
+    ? await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "sending" }, MAX_PENDING_PER_RUN)
     : [];
   const staleBefore = now - 10 * 60 * 1000;
   const staleSending = sending.filter(item => {
@@ -1144,7 +1150,7 @@ export class NotificationPoller {
         lastTick: await this.ctx.storage.get("lastTick") || 0,
         nextAlarm: alarm || 0,
         stageBackoff,
-        deviceSnapshot: await this.ctx.storage.get("androidDeviceSnapshot:v1:meta") || null,
+        deviceAudience: await this.ctx.storage.get("deviceAudience:v1") || null,
         lastCycle: await this.ctx.storage.get("lastCycleSummary") || null,
         lastCycleError: await this.ctx.storage.get("lastCycleError") || null
       });
