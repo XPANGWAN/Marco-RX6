@@ -452,10 +452,8 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId)
   await firestoreBatchWrite(env, writes, "link notification");
 }
 
-async function pollLinkUpdates(env) {
+async function pollLinkUpdates(env, storage) {
   const url = new URL(FEED_URL);
-  // Link monitoring only needs the most recently edited posts. Keep this
-  // below Firestore IN-query limits to avoid one query per 30-post chunk.
   url.searchParams.set("max-results", "30");
   url.searchParams.set("orderby", "updated");
   const response = await fetch(url.toString(), { headers: { accept: "application/json" } });
@@ -464,77 +462,68 @@ async function pollLinkUpdates(env) {
   const posts = (feed?.feed?.entry || []).map(entry => {
     const post = parsePost(entry);
     return post ? { ...post, downloadLinks: extractDownloadLinks(entry) } : null;
-  // Keep posts with an empty detected-link set in the baseline too. Otherwise,
-  // the first time a link is added to a previously linkless/unsupported post
-  // it is incorrectly treated as a first-seen baseline and no alert is sent.
   }).filter(Boolean);
+  const cacheKey = "linkWatchCache:v1";
+  const snapshots = storage ? (await storage.get(cacheKey) || {}) : null;
+  if (storage && Object.keys(snapshots).length === 0) {
+    const baseline = {};
+    for (const post of posts) {
+      baseline[post.id] = {
+        hash: await sha256(JSON.stringify(post.downloadLinks)),
+        postUrl: post.link || "",
+        title: post.title || "",
+        platform: post.platform || ""
+      };
+    }
+    await storage.put(cacheKey, baseline);
+    console.log("MARCO link-watch cache initialized in Durable Object storage", JSON.stringify({ baseline: posts.length }));
+    return { scanned: posts.length, changed: 0, baseline: posts.length, queued: 0, localCache: true };
+  }
   const changed = [];
-  let baseline = 0;
-  let baselineDeferred = 0;
-  const snapshots = await getLinkWatches(env, posts.map(post => post.id));
-  // On a first-time baseline, cap writes per minute. Remaining posts are
-  // picked up on the next cron without exhausting the invocation subrequest budget.
-  let baselineWrites = 0;
-  const MAX_BASELINE_WRITES_PER_RUN = 1;
   for (const post of posts) {
-    const watchId = (await sha256(post.id)).slice(0, 40);
     const linkHash = await sha256(JSON.stringify(post.downloadLinks));
-    const previous = snapshots.get(post.id);
-    const previousHash = previous?.linkHash?.stringValue || "";
-    if (!previousHash) {
-      if (baselineWrites < MAX_BASELINE_WRITES_PER_RUN) {
-        await saveLinkWatch(env, watchId, post, linkHash);
-        baselineWrites++;
-        baseline++;
-      } else {
-        baselineDeferred++;
-      }
-    } else if (previousHash !== linkHash) {
-      changed.push({ post, links: post.downloadLinks, linkHash, updateId: watchId });
+    const previous = storage ? snapshots[post.id] : null;
+    if (!previous) {
+      if (storage) snapshots[post.id] = {
+        hash: linkHash, postUrl: post.link || "", title: post.title || "", platform: post.platform || ""
+      };
+    } else if (previous.hash !== linkHash) {
+      changed.push({ post, links: post.downloadLinks, linkHash, updateId: (await sha256(post.id)).slice(0, 40) });
     }
   }
-  if (!changed.length) return { scanned: posts.length, changed: 0, baseline, baselineDeferred, queued: 0 };
-  // Process one changed game per minute. Unprocessed snapshots remain untouched,
-  // so they are safely picked up on the next cron without exceeding the Worker budget.
+  if (!changed.length) {
+    if (storage) await storage.put(cacheKey, snapshots);
+    return { scanned: posts.length, changed: 0, baseline: 0, queued: 0, localCache: Boolean(storage) };
+  }
   const changesToProcess = changed.slice(0, MAX_LINK_UPDATES_PER_RUN);
   const deferredChanges = changed.length - changesToProcess.length;
   const users = await optedInUsers(env, "link_update");
   for (const item of changesToProcess) {
     await queueLinkUpdateBatch(env, users, item.post, item.links, item.linkHash, item.updateId);
-    // Publish the public change record and advance its snapshot together only
-    // after all per-user create-only notification writes have completed.
-    const now = new Date().toISOString();
-    await firestoreBatchWrite(env, [
-      {
-        update: {
-          name: "projects/marco-rx6-v2/databases/(default)/documents/linkUpdates/" + item.updateId,
-          fields: {
-            postId: { stringValue: item.post.id },
-            postUrl: { stringValue: item.post.link || "" },
-            gameName: { stringValue: item.post.title || "" },
-            platform: { stringValue: item.post.platform || "" },
-            linkHash: { stringValue: item.linkHash },
-            newDownloadUrl: { stringValue: (item.links[0] || "").slice(0, 1800) },
-            updatedAt: { timestampValue: now }
-          }
-        }
-      },
-      {
-        update: {
-          name: "projects/marco-rx6-v2/databases/(default)/documents/linkWatch/" + item.updateId,
-          fields: {
-            postId: { stringValue: item.post.id },
-            postUrl: { stringValue: item.post.link || "" },
-            gameName: { stringValue: item.post.title || "" },
-            platform: { stringValue: item.post.platform || "" },
-            linkHash: { stringValue: item.linkHash },
-            checkedAt: { timestampValue: now }
-          }
+    await firestoreBatchWrite(env, [{
+      update: {
+        name: "projects/marco-rx6-v2/databases/(default)/documents/linkUpdates/" + item.updateId,
+        fields: {
+          postId: { stringValue: item.post.id },
+          postUrl: { stringValue: item.post.link || "" },
+          gameName: { stringValue: item.post.title || "" },
+          platform: { stringValue: item.post.platform || "" },
+          linkHash: { stringValue: item.linkHash },
+          newDownloadUrl: { stringValue: (item.links[0] || "").slice(0, 1800) },
+          updatedAt: { timestampValue: new Date().toISOString() }
         }
       }
-    ], "link watch state");
+    }], "link update");
+    if (storage) snapshots[item.post.id] = {
+      hash: item.linkHash, postUrl: item.post.link || "", title: item.post.title || "", platform: item.post.platform || ""
+    };
   }
-  return { scanned: posts.length, changed: changesToProcess.length, deferredChanges, baseline, baselineDeferred, optedInUsers: users.length, queued: changesToProcess.length * users.length };
+  if (storage) await storage.put(cacheKey, snapshots);
+  return {
+    scanned: posts.length, changed: changesToProcess.length, deferredChanges,
+    optedInUsers: users.length, queued: changesToProcess.length * users.length,
+    localCache: Boolean(storage)
+  };
 }
 
 async function pollBlogger(env, storage) {
@@ -941,7 +930,7 @@ async function runPushCycle(env, storage) {
   };
   const operations = {
     blogger_discovery: () => pollBlogger(env, storage),
-    link_update_discovery: () => pollLinkUpdates(env),
+    link_update_discovery: () => pollLinkUpdates(env, storage),
     app_update_discovery: () => pollAppUpdate(env, storage),
     fcm_delivery: () => deliverPending(env)
   };
