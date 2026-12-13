@@ -334,6 +334,29 @@ async function getLinkWatches(env, postIds) {
   }
   return snapshots;
 }
+async function firestoreBatchWrite(env, writes, label) {
+  if (!writes.length) return [];
+  const token = await accessToken(env);
+  const response = await fetch(
+    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents:batchWrite",
+    {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ writes })
+    }
+  );
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error("Firestore " + label + " batch write " + response.status + ": " + JSON.stringify(body).slice(0, 400));
+  }
+  const statuses = Array.isArray(body.status) ? body.status : [];
+  const failures = statuses.map((status, index) => ({ status, index }))
+    .filter(item => item.status?.code && item.status.code !== 6);
+  if (failures.length) {
+    throw new Error("Firestore " + label + " batch write failed: " + JSON.stringify(failures).slice(0, 500));
+  }
+  return statuses;
+}
 async function saveLinkWatch(env, id, post, linkHash) {
   const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/linkWatch/" + encodeURIComponent(id), {
     method: "PATCH",
@@ -359,24 +382,31 @@ async function publishLinkUpdate(env, id, post, links, linkHash) {
   });
   if (!response.ok) throw new Error("Unable to publish link update: " + response.status);
 }
-async function queueLinkUpdate(env, userId, post, links, linkHash, updateId) {
-  const id = (await sha256("link-update:" + userId + ":" + post.id + ":" + linkHash)).slice(0, 40);
-  const path = "users/" + encodeURIComponent(userId) + "/notifications?documentId=" + id;
-  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path, {
-    method: "POST",
-    headers: { authorization: "Bearer " + await accessToken(env), "content-type": "application/json" },
-    body: JSON.stringify({ fields: {
-      ...fields({
-        type: "link_update", actorUid: "system", title: "تم تحديث رابط تحميل لعبة",
-        body: post.title, gameName: post.title, platform: post.platform || "",
-        postUrl: post.link || "", newDownloadUrl: (links[0] || "").slice(0, 1800),
-        linkUpdateId: updateId, read: false, pushStatus: "pending"
-      }),
-      createdAt: { timestampValue: new Date().toISOString() }
-    } })
-  });
-  if (!response.ok && response.status !== 409) throw new Error("Unable to queue link update notification: " + response.status);
+async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId) {
+  const createdAt = new Date().toISOString();
+  const writes = await Promise.all(users.map(async userId => {
+    const id = (await sha256("link-update:" + userId + ":" + post.id + ":" + linkHash)).slice(0, 40);
+    return {
+      update: {
+        name: "projects/marco-rx6-v2/databases/(default)/documents/users/" +
+          encodeURIComponent(userId) + "/notifications/" + id,
+        fields: {
+          ...fields({
+            type: "link_update", actorUid: "system", title: "تم تحديث رابط تحميل لعبة",
+            body: post.title, gameName: post.title, platform: post.platform || "",
+            postUrl: post.link || "", newDownloadUrl: (links[0] || "").slice(0, 1800),
+            linkUpdateId: updateId, read: false, pushStatus: "pending"
+          }),
+          createdAt: { timestampValue: createdAt }
+        }
+      },
+      currentDocument: { exists: false }
+    };
+  }));
+  // Existing deterministic notification IDs are expected duplicates, not errors.
+  await firestoreBatchWrite(env, writes, "link notification");
 }
+
 async function pollLinkUpdates(env) {
   const url = new URL(FEED_URL);
   // Link monitoring only needs the most recently edited posts. Keep this
@@ -425,12 +455,39 @@ async function pollLinkUpdates(env) {
   const deferredChanges = changed.length - changesToProcess.length;
   const users = await optedInUsers(env, "link_update");
   for (const item of changesToProcess) {
-    for (const userId of users) {
-      await queueLinkUpdate(env, userId, item.post, item.links, item.linkHash, item.updateId);
-    }
-    // Advance the watch snapshot only after all notification writes succeeded.
-    await publishLinkUpdate(env, item.updateId, item.post, item.links, item.linkHash);
-    await saveLinkWatch(env, item.updateId, item.post, item.linkHash);
+    await queueLinkUpdateBatch(env, users, item.post, item.links, item.linkHash, item.updateId);
+    // Publish the public change record and advance its snapshot together only
+    // after all per-user create-only notification writes have completed.
+    const now = new Date().toISOString();
+    await firestoreBatchWrite(env, [
+      {
+        update: {
+          name: "projects/marco-rx6-v2/databases/(default)/documents/linkUpdates/" + item.updateId,
+          fields: {
+            postId: { stringValue: item.post.id },
+            postUrl: { stringValue: item.post.link || "" },
+            gameName: { stringValue: item.post.title || "" },
+            platform: { stringValue: item.post.platform || "" },
+            linkHash: { stringValue: item.linkHash },
+            newDownloadUrl: { stringValue: (item.links[0] || "").slice(0, 1800) },
+            updatedAt: { timestampValue: now }
+          }
+        }
+      },
+      {
+        update: {
+          name: "projects/marco-rx6-v2/databases/(default)/documents/linkWatch/" + item.updateId,
+          fields: {
+            postId: { stringValue: item.post.id },
+            postUrl: { stringValue: item.post.link || "" },
+            gameName: { stringValue: item.post.title || "" },
+            platform: { stringValue: item.post.platform || "" },
+            linkHash: { stringValue: item.linkHash },
+            checkedAt: { timestampValue: now }
+          }
+        }
+      }
+    ], "link watch state");
   }
   return { scanned: posts.length, changed: changesToProcess.length, deferredChanges, baseline, baselineDeferred, optedInUsers: users.length, queued: changesToProcess.length * users.length };
 }
