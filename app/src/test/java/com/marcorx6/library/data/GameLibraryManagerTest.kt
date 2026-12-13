@@ -159,6 +159,45 @@ class GameLibraryManagerTest {
         assertTrue(current.isEmpty())
     }
 
+    @Test fun storeRemoveFindsRefreshedInstanceByBloggerPostIdentity() {
+        val selectedBeforeRefresh = game("Old title", "PS3").copy(bloggerPostId = "post-900")
+        val currentAfterRefresh = selectedBeforeRefresh.copy(
+            name = "Updated title",
+            sourcePostUrl = "https://example.com/new-permalink"
+        )
+        val current = mutableListOf(currentAfterRefresh)
+        val tombstones = mutableSetOf<String>()
+        val store = GameLibraryStore(
+            games = current,
+            persist = {},
+            isDeletedBloggerPost = { it.bloggerPostId in tombstones },
+            rememberDeletedBloggerPost = { tombstones.add(it.bloggerPostId) }
+        )
+
+        assertTrue(store.remove(selectedBeforeRefresh))
+        assertTrue(current.isEmpty())
+        val imported = currentAfterRefresh.copy(name = "Cached deleted title")
+        assertEquals(0, store.mergeImported(listOf(imported)).added)
+        assertTrue(current.isEmpty())
+    }
+
+    @Test fun storeRemoveRemembersDeletedPostEvenWhenSelectedInstanceIsAlreadyGone() {
+        val selected = game("Deleted title", "PS4").copy(bloggerPostId = "post-901")
+        val tombstones = mutableSetOf<String>()
+        val current = mutableListOf<Game>()
+        val store = GameLibraryStore(
+            games = current,
+            persist = {},
+            isDeletedBloggerPost = { it.bloggerPostId in tombstones },
+            rememberDeletedBloggerPost = { tombstones.add(it.bloggerPostId) }
+        )
+
+        assertTrue(!store.remove(selected))
+        assertEquals(setOf("post-901"), tombstones)
+        assertEquals(0, store.mergeImported(listOf(selected)).added)
+        assertTrue(current.isEmpty())
+    }
+
     @Test fun mergeMarksOnlyActualDownloadLinkChanges() {
         val oldLinks = """[{"label":"Download","url":"https://files.example/old.pkg"}]"""
         val newLinks = """[{"label":"Download","url":"https://files.example/new.pkg"}]"""
