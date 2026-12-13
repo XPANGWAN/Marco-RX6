@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.52: bounded Cloudflare discovery reads and original-resolution notification covers.
+    // MARCO 8.53: bounded Worker polling and corrected cover badge placement.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 69
-        versionName = "8.52"
+        versionCode = 70
+        versionName = "8.53"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
