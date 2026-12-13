@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         Runnable {
             if (!isFinishing && !isDestroyed &&
                 lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
-                userExperienceRuntimeFeature.isSetupCompleted()
+                startupReady && userExperienceRuntimeFeature.isSetupCompleted()
             ) {
                 // Bypass the previous-run cooldown on foreground entry, then keep
                 // checking once per minute while the app remains in the foreground.
@@ -63,9 +63,10 @@ class MainActivity : ComponentActivity() {
 
     // While the library is being rebuilt, Back must remain free to finish the Activity.
     private var renderingMainLibrary = false
-    // A game push received on a cold launch must wait until the splash/startup
-    // sequence has completed and the library data/UI are ready for navigation.
+    // Startup stays behind the splash until the mandatory-update decision is known.
     private var startupReady = false
+    private var startupUpdateRequired: Boolean? = null
+    private var startupContinuation: (() -> Unit)? = null
 
     private val secondaryScreenBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -628,11 +629,28 @@ class MainActivity : ComponentActivity() {
             loadGames = gameDataRuntimeFeature::loadGames,
             restoreAdminSession = { bloggerRuntimeFeature.refreshAccess() },
             createInterface = {
-                createInterface()
-                startupReady = true
-                // A notification can launch MainActivity before the splash finishes.
-                // Replay its still-unconsumed intent only after the main UI is ready.
-                handleDownloadNotificationIntent()
+                val continueStartup = {
+                    startupContinuation = null
+                    val mandatoryUpdate = startupUpdateRequired == true ||
+                        appUpdateChecker.showCachedRequiredUpdateIfPresent()
+                    if (mandatoryUpdate) {
+                        startupUpdateRequired = true
+                        com.marcorx6.library.AppDiagnostics.log(
+                            "INFO", "AppUpdate", "Mandatory update blocks initial library composition"
+                        )
+                    } else {
+                        createInterface()
+                        startupReady = true
+                        // A notification can launch MainActivity before the splash finishes.
+                        // Replay its still-unconsumed intent only after the main UI is ready.
+                        handleDownloadNotificationIntent()
+                    }
+                }
+                if (startupUpdateRequired == null) {
+                    startupContinuation = continueStartup
+                } else {
+                    continueStartup()
+                }
             },
             showStartupExperience = { onStartupFinished ->
                 if (!startupExperienceShown) {
@@ -682,9 +700,15 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, secondaryScreenBackCallback)
         appearancePreferences().registerOnSharedPreferenceChangeListener(appearancePreferenceListener)
         firebaseSessionCoordinator.start()
-        // A previously confirmed mandatory update must cover the startup screen
-        // before the library renders, rather than appearing several seconds later.
-        appUpdateChecker.showCachedRequiredUpdateIfPresent()
+        // Resolve a cached mandatory update first. Otherwise check the release API
+        // while the splash is visible, but defer its dialog until the splash ends.
+        startupUpdateRequired = appUpdateChecker.hasCachedRequiredUpdate()
+        if (startupUpdateRequired != true) {
+            appUpdateChecker.checkAutomatically(force = true, showDialog = false) { required ->
+                startupUpdateRequired = required
+                startupContinuation?.invoke()
+            }
+        }
         lifecycleCoordinator.onCreate()
     }
 
