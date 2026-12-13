@@ -52,9 +52,15 @@ class MainActivity : ComponentActivity() {
                 lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
                 userExperienceRuntimeFeature.isSetupCompleted()
             ) {
-                appUpdateChecker.checkAutomatically()
+                // Bypass the previous-run cooldown on foreground entry, then keep
+                // checking once per minute while the app remains in the foreground.
+                appUpdateChecker.checkAutomatically(force = true)
+                automaticUpdateCheckHandler.postDelayed(this, AUTOMATIC_UPDATE_CHECK_INTERVAL_MS)
             }
         }
+    }
+    private companion object UpdateCheckTiming {
+        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 60_000L
     }
 
     // While the library is being rebuilt, Back must remain free to finish the Activity.
@@ -705,8 +711,8 @@ class MainActivity : ComponentActivity() {
         if (userExperienceRuntimeFeature.isSetupCompleted()) {
             bloggerRuntimeFeature.syncIfStale()
         }
-        // Check for a new stable APK quietly after the main screen settles.
-        // The checker itself limits successful automatic checks to once every 15 minutes.
+        // Check immediately whenever the app enters the foreground. The runnable
+        // reschedules itself every minute until onPause removes it.
         automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
         automaticUpdateCheckHandler.post(automaticUpdateCheckRunnable)
         handleDownloadNotificationIntent()
