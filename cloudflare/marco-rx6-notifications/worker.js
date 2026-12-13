@@ -10,6 +10,7 @@ const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
 let tokenCache = { value: "", expiresAt: 0 };
+let deviceDocsCache = { value: null, expiresAt: 0, pending: null };
 
 function base64Url(bytes) {
   let binary = "";
@@ -201,9 +202,23 @@ async function saveBlogCursor(env, postId, publishedAt = "") {
   if (!response.ok) throw new Error("Unable to save Blogger cursor: " + response.status + " " + (await response.text()).slice(0, 300));
 }
 async function optedInUsers(env, notificationType) {
-  // App updates and Blogger alerts use separate opt-in preferences.
-  // Missing appUpdateNotificationsEnabled keeps legacy devices opted in by default.
-  const devices = await queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 500);
+  // Reuse the Android device snapshot across discovery stages to avoid repeated
+  // broad Firestore reads during the same short polling window.
+  if (!deviceDocsCache.value || Date.now() >= deviceDocsCache.expiresAt) {
+    if (!deviceDocsCache.pending) {
+      deviceDocsCache.pending = queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 500)
+        .then((devices) => {
+          deviceDocsCache = { value: devices, expiresAt: Date.now() + 60_000, pending: null };
+          return devices;
+        })
+        .catch((error) => {
+          deviceDocsCache.pending = null;
+          throw error;
+        });
+    }
+    await deviceDocsCache.pending;
+  }
+  const devices = deviceDocsCache.value;
   const users = new Set();
   let devicesWithToken = 0;
   let enabledDevices = 0;
@@ -827,8 +842,11 @@ async function claimPending(env, notification) {
 }
 async function deliverPending(env) {
   const pending = await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "pending" }, MAX_PENDING_PER_RUN);
-  // Recover messages left in "sending" by a crashed Worker after a 10-minute lease.
-  const sending = await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "sending" }, MAX_PENDING_PER_RUN);
+  // Only query the sending lease collection when there is room to recover
+  // abandoned messages; a full pending batch needs no second Firestore query.
+  const sending = pending.length >= MAX_PENDING_PER_RUN
+    ? []
+    : await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "sending" }, MAX_PENDING_PER_RUN);
   const staleBefore = Date.now() - 10 * 60 * 1000;
   const staleSending = sending.filter(item => {
     const attemptedAt = item.fields?.pushAttemptAt?.timestampValue;
@@ -857,47 +875,75 @@ async function handleRequest(request) {
     return Response.json({
       service: "marco-rx6-notifications",
       status: "ready",
-      build: "v8-58-30s-alarm-poller-2026-12-13",
+      build: "v8-58-firestore-quota-control-2026-12-13",
       intervalSeconds: 30
     });
   }
   return new Response("Use the scheduled trigger.", { status: 200 });
 }
 
-async function runPushCycle(env) {
-      const runStage = async (name, operation) => {
-        const startedAt = Date.now();
-        try {
-          const result = await operation();
-          console.log("MARCO push stage complete", JSON.stringify({
-            stage: name, durationMs: Date.now() - startedAt, result
-          }));
-          return { ok: true, durationMs: Date.now() - startedAt, result };
-        } catch (error) {
-          console.error("MARCO push stage failed", JSON.stringify({
-            stage: name,
-            durationMs: Date.now() - startedAt,
-            error: error?.message || String(error),
-            stack: error?.stack || ""
-          }));
-          return { ok: false, durationMs: Date.now() - startedAt, error: error?.message || String(error) };
-        }
-      };
-
-      // Discover new posts, link changes, and app releases concurrently so a
-      // slow feed cannot serialize the other discovery stages.
-      const [blogger, linkUpdates, appUpdate] = await Promise.all([
-        runStage("blogger_discovery", () => pollBlogger(env)),
-        runStage("link_update_discovery", () => pollLinkUpdates(env)),
-        runStage("app_update_discovery", () => pollAppUpdate(env))
-      ]);
-
-      // Deliver after discovery so fresh Blogger/link/update alerts can be sent
-      // in the same 30-second cycle without an additional Firestore scan.
-      const delivery = await runStage("fcm_delivery", () => deliverPending(env));
-      console.log("MARCO push cycle complete", JSON.stringify({
-        blogger, linkUpdates, appUpdate, delivery
+async function runPushCycle(env, storage) {
+  const now = Date.now();
+  const intervals = {
+    blogger_discovery: 60_000,
+    link_update_discovery: 120_000,
+    app_update_discovery: 300_000,
+    fcm_delivery: 30_000
+  };
+  const operations = {
+    blogger_discovery: () => pollBlogger(env),
+    link_update_discovery: () => pollLinkUpdates(env),
+    app_update_discovery: () => pollAppUpdate(env),
+    fcm_delivery: () => deliverPending(env)
+  };
+  const backoffUntil = storage ? Number(await storage.get("firestoreBackoffUntil") || 0) : 0;
+  if (backoffUntil > now) {
+    console.warn("MARCO Firestore quota backoff active", JSON.stringify({
+      retryAt: new Date(backoffUntil).toISOString(), remainingMs: backoffUntil - now
+    }));
+    return { skipped: "firestore_quota_backoff", retryAt: new Date(backoffUntil).toISOString() };
+  }
+  const results = {};
+  let quotaFailure = false;
+  for (const [name, operation] of Object.entries(operations)) {
+    const interval = intervals[name];
+    const lastSuccess = storage ? Number(await storage.get("stageSuccess:" + name) || 0) : 0;
+    if (lastSuccess && now - lastSuccess < interval) {
+      results[name] = { ok: true, skipped: true, nextInMs: interval - (now - lastSuccess) };
+      continue;
+    }
+    const startedAt = Date.now();
+    try {
+      const result = await operation();
+      results[name] = { ok: true, durationMs: Date.now() - startedAt, result };
+      console.log("MARCO push stage complete", JSON.stringify({ stage: name, durationMs: Date.now() - startedAt, result }));
+      if (storage) await storage.put("stageSuccess:" + name, Date.now());
+    } catch (error) {
+      const message = error?.message || String(error);
+      results[name] = { ok: false, durationMs: Date.now() - startedAt, error: message };
+      console.error("MARCO push stage failed", JSON.stringify({
+        stage: name, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || ""
       }));
+      if (/\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(message)) {
+        quotaFailure = true;
+        break;
+      }
+    }
+  }
+  if (storage && quotaFailure) {
+    const failures = Math.min(6, Number(await storage.get("firestoreQuotaFailures") || 0) + 1);
+    const delayMs = Math.min(15 * 60_000, 30_000 * (2 ** (failures - 1)));
+    await storage.put("firestoreQuotaFailures", failures);
+    await storage.put("firestoreBackoffUntil", Date.now() + delayMs);
+    console.warn("MARCO Firestore quota circuit opened", JSON.stringify({
+      failures, delayMs, retryAt: new Date(Date.now() + delayMs).toISOString()
+    }));
+  } else if (storage && Object.values(results).some(item => item.ok && !item.skipped)) {
+    await storage.put("firestoreQuotaFailures", 0);
+    await storage.delete("firestoreBackoffUntil");
+  }
+  console.log("MARCO push cycle complete", JSON.stringify(results));
+  return results;
 }
 
 async function startNotificationPoller(env) {
@@ -928,7 +974,7 @@ export class NotificationPoller {
   async alarm() {
     await this.ctx.storage.put("lastTick", Date.now());
     try {
-      await runPushCycle(this.env);
+      await runPushCycle(this.env, this.ctx.storage);
     } catch (error) {
       console.error("MARCO 30-second notification cycle failed:", error?.message || String(error));
     } finally {
