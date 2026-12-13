@@ -600,7 +600,7 @@ async function pollBlogger(env, storage) {
     for (const post of recoverable.reverse()) {
       for (const userId of users) await queueBlogPost(env, userId, post);
     }
-    await saveBlogCursor(env, newest.id, newest.publishedAt);
+    await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
     return {
       queued: recoverable.length * users.length,
       baseline: false,
@@ -626,7 +626,7 @@ async function pollBlogger(env, storage) {
   for (const post of fresh.reverse()) {
     for (const userId of users) await queueBlogPost(env, userId, post);
   }
-  await saveBlogCursor(env, newest.id, newest.publishedAt);
+  await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
   return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
 }
 async function listDevices(env, userId, notificationType) {
