@@ -148,8 +148,8 @@ When reporting a problem, include your app version, Android version, device mode
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
 | Latest stable app version | **8.61** ([GitHub stable release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.61)) |
-| Version configured in the current source | **8.62** (validation build) |
-| Version code | **79** |
+| Version configured in the current source | **8.63** (validation build) |
+| Version code | **80** |
 | Release channel | **Stable** |
 | Minimum Android | 8.0 (API 26) |
 | Compile / target SDK | 36 |
