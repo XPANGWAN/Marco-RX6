@@ -31,6 +31,9 @@ jobs:
       - name: Validate Worker syntax
         run: node --check cloudflare/marco-rx6-notifications/worker.js
 
+      - name: Run notification worker regression tests
+        run: node --test cloudflare/marco-rx6-notifications/test/*.test.js
+
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
@@ -50,7 +53,7 @@ jobs:
                 const value = JSON.parse(process.env.BUILD_RESPONSE || "{}");
                 if (value.service === "marco-rx6-notifications" &&
                     value.status === "ready" &&
-                    value.build === "v8-58-firestore-quota-control-2026-12-13") process.exit(0);
+                    value.build === "v8-59-notification-reliability-2026-12-13") process.exit(0);
               } catch (_) {}
               process.exit(1);
             '; then
