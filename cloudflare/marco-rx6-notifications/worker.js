@@ -9,7 +9,7 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
-const WORKER_BUILD_ID = "v8-63-stale-audience-fallback-and-quota-diagnostics-2026-12-13";
+const WORKER_BUILD_ID = "v8-64-firestore-quota-cooldown-2026-12-13";
 const MAX_PUSH_ATTEMPTS = 12;
 export function pushRetryDelayMs(attempt) {
   return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
@@ -40,6 +40,10 @@ function fields(data) {
 }
 export function isFirestoreQuotaError(error) {
   return /\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(error?.message || String(error));
+}
+export function firestoreQuotaBackoffMs(failures) {
+  const count = Math.max(1, Math.min(8, Number(failures) || 1));
+  return Math.min(60 * 60_000, 5 * 60_000 * (2 ** (count - 1)));
 }
 
 function readString(document, key, fallback = "") {
@@ -1055,19 +1059,16 @@ async function runPushCycle(env, storage) {
     app_update_discovery: () => pollAppUpdate(env, storage),
     fcm_delivery: () => deliverPending(env, storage)
   };
-  // Migrate away from the old global breaker. Reset stage quota backoff once
-  // after a code deployment so the optimized stages are tested immediately.
+  // Remove only the retired global breaker. Keep per-stage quota cooldowns
+  // across deployments: a code release cannot replenish Firestore quota, and
+  // clearing these timers would immediately repeat the same failing queries.
   if (storage) {
     await storage.delete("firestoreBackoffUntil");
     await storage.delete("firestoreBackoffNoticeAt");
     const previousBuild = await storage.get("notificationWorkerBuild");
     if (previousBuild !== WORKER_BUILD_ID) {
-      for (const stage of ["blogger_discovery", "link_update_discovery", "app_update_discovery", "fcm_delivery"]) {
-        await storage.delete("firestoreStageBackoffUntil:" + stage);
-        await storage.delete("firestoreStageQuotaFailures:" + stage);
-      }
       await storage.put("notificationWorkerBuild", WORKER_BUILD_ID);
-      console.info("MARCO notification worker build changed; cleared previous stage quota backoffs");
+      console.info("MARCO notification worker build changed; preserved active Firestore stage quota cooldowns");
     }
   }
   const results = {};
@@ -1103,8 +1104,8 @@ async function runPushCycle(env, storage) {
       }));
       if (isFirestoreQuotaError(message) && storage) {
         const key = "firestoreStageQuotaFailures:" + name;
-        const failures = Math.min(6, Number(await storage.get(key) || 0) + 1);
-        const delayMs = Math.min(15 * 60_000, 30_000 * (2 ** (failures - 1)));
+        const failures = Math.min(8, Number(await storage.get(key) || 0) + 1);
+        const delayMs = firestoreQuotaBackoffMs(failures);
         const retryAt = Date.now() + delayMs;
         await storage.put(key, failures);
         await storage.put("firestoreStageBackoffUntil:" + name, retryAt);
