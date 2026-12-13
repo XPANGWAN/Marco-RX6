@@ -148,8 +148,8 @@ When reporting a problem, include your app version, Android version, device mode
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
 | Latest stable app version | **8.61** ([GitHub stable release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.61)) |
-| Version configured in the current source | **8.61** |
-| Version code | **78** |
+| Version configured in the current source | **8.62** (validation build) |
+| Version code | **79** |
 | Release channel | **Stable** |
 | Minimum Android | 8.0 (API 26) |
 | Compile / target SDK | 36 |
@@ -306,7 +306,7 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
 | أحدث إصدار مستقر | **8.61** ([تحميل الإصدار](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.61)) |
-| إصدار المصدر الحالي | **8.61** |
+| إصدار المصدر الحالي | **8.62** (نسخة تحقق) |
 | رمز الإصدار | **78** |
 | قناة الإصدار | **Stable — مستقر** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
