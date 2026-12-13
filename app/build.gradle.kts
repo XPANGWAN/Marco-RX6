@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.54: Blogger cursor-gap recovery, bounded link-update writes and reliable mandatory update checks.
+    // MARCO 8.55: immediate foreground update checks with one-minute polling.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 71
-        versionName = "8.54"
+        versionCode = 72
+        versionName = "8.55"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
