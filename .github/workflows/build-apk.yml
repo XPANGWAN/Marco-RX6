@@ -15,6 +15,19 @@ on:
       - feature/marco-rx6-updates
       - feature/notifications-rebuild
       - binloader-on-port-9090
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradlew"
+      - "tools/fetch_offline_covers.py"
+      - "README.md"
+      - "docs/ARCHITECTURE.md"
+      - "docs/RELEASE_QUALITY_CHECKLIST.md"
+      - "docs/RELEASE_NOTES_V*.md"
+      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: write
