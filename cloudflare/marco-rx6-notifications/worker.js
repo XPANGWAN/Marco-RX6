@@ -641,7 +641,7 @@ async function pollBlogger(env, storage) {
   if (previousIndex === 0) return { queued: 0, baseline: false, pagesFetched };
 
   const fresh = scanned.slice(0, previousIndex);
-  const users = await optedInUsers(env, "blog_game");
+  const users = await optedInUsers(env, "blog_game", storage);
   console.log("MARCO Blogger delivery diagnostic", JSON.stringify({
     freshPosts: fresh.length,
     optedInUsers: users.length,
