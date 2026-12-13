@@ -1,6 +1,9 @@
 package com.marcorx6.library
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -16,11 +19,31 @@ class MarcoApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        createPushNotificationChannel()
         AppDiagnostics.install(this)
         AppDiagnostics.log("INFO", "Application", "Process started")
         registerDownloadNetworkCallback()
         // Do not initialize WebView/WorkManager filter components during process startup.
         // The browser initializes the filter lazily when the user actually opens it.
+    }
+
+    /**
+     * Create the FCM channel before any background delivery can arrive.
+     * Android notification messages are displayed by Google Play services while
+     * the app process is backgrounded, so this must not depend on MainActivity.
+     */
+    private fun createPushNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            "marco_social_updates",
+            "إشعارات MARCO",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "تحديثات التطبيق والألعاب وروابط التحميل"
+            enableVibration(true)
+        }
+        manager.createNotificationChannel(channel)
     }
 
     private fun registerDownloadNetworkCallback() {
