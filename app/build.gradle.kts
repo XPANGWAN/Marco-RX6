@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.62: rebuilt FCM delivery with native background notifications and reliable token registration.
+    // MARCO 8.63: fix FCM device registration to match Firestore security rules.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 79
-        versionName = "8.62"
+        versionCode = 80
+        versionName = "8.63"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
