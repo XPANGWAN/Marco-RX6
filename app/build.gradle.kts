@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.55: immediate foreground update checks with one-minute polling.
+    // MARCO 8.56: gate first library composition on mandatory update checks; atomic card swaps.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 72
-        versionName = "8.55"
+        versionCode = 73
+        versionName = "8.56"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
