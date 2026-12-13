@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 // Bypass the previous-run cooldown on foreground entry, then keep
                 // checking once per minute while the app remains in the foreground.
                 appUpdateChecker.checkAutomatically(force = true)
-                automaticUpdateCheckHandler.postDelayed(this, AUTOMATIC_UPDATE_CHECK_INTERVAL_MS)
+                automaticUpdateCheckHandler.postDelayed(automaticUpdateCheckRunnable, AUTOMATIC_UPDATE_CHECK_INTERVAL_MS)
             }
         }
     }
