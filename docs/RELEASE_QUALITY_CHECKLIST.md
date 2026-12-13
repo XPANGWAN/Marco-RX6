@@ -3,7 +3,7 @@
 Use this checklist for every device-test build. A green build is necessary, but it does not replace physical-device testing.
 
 ## Source and repository
-- [ ] Changes are on `feature/next-development`; do not merge to `main` without explicit approval.
+- [ ] Changes are made on the active `main` branch unless a separate feature branch is explicitly requested.
 - [ ] No service-account JSON, keystore, passwords, tokens, or private credentials are committed.
 - [ ] Package name, Firebase project, OAuth clients, signing identity, and Firestore paths are unchanged unless intentionally migrated.
 - [ ] No compatibility worker, manifest component, resource, or callback was removed without a reference audit.
@@ -36,6 +36,12 @@ Use this checklist for every device-test build. A green build is necessary, but 
 - [ ] Firestore rules reject unauthorized writes and anonymous ratings.
 - [ ] Account deletion and privacy-policy links remain reachable.
 - [ ] No private user data is written to logs.
+
+## Current stable release
+- Current stable version: **8.58** (versionCode **75**).
+- Stable release page: https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.58
+- Published APK variants: ARM64, ARM32, and Universal.
+- Release workflow run: https://github.com/XPANGWAN/Marco-RX6/actions/runs/49083855708
 
 ## Release decision
 - [ ] Automated checks are green.
