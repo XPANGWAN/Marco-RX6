@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         var startupExperienceShown = false
+        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 60_000L
     }
 
     private val appUpdateChecker by lazy { com.marcorx6.library.ui.AppUpdateChecker(this, ::tr) }
@@ -58,9 +59,6 @@ class MainActivity : ComponentActivity() {
                 automaticUpdateCheckHandler.postDelayed(this, AUTOMATIC_UPDATE_CHECK_INTERVAL_MS)
             }
         }
-    }
-    private companion object UpdateCheckTiming {
-        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 60_000L
     }
 
     // While the library is being rebuilt, Back must remain free to finish the Activity.
