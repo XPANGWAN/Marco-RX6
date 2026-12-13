@@ -59,7 +59,7 @@ internal class AppUpdateChecker(
         Thread({
             var connection: HttpURLConnection? = null
             try {
-                connection = (URL("$UPDATE_API?_=\u0024{System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                connection = (URL("$UPDATE_API?_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 12000
                     readTimeout = 12000
