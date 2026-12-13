@@ -50,7 +50,7 @@ jobs:
                 const value = JSON.parse(process.env.BUILD_RESPONSE || "{}");
                 if (value.service === "marco-rx6-notifications" &&
                     value.status === "ready" &&
-                    value.build === "v8-54-cursor-gap-subrequest-budget-2026-12-13") process.exit(0);
+                    value.build === "v8-58-30s-alarm-poller-2026-12-13") process.exit(0);
               } catch (_) {}
               process.exit(1);
             '; then
