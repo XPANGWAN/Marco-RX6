@@ -123,23 +123,10 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
 
-        // Show the game cover in the expanded notification when a safe HTTPS image is available.
-        // If image loading fails, keep the normal readable text notification.
-        val imageUrl = data["imageUrl"].orEmpty()
-        val cover = downloadNotificationImage(imageUrl)
-        if (cover != null) {
-            // Keep a compact thumbnail visible beside the text while collapsed;
-            // BigPictureStyle expands to the full cover when the user opens the shade.
-            builder.setLargeIcon(cover)
-            builder.setStyle(
-                NotificationCompat.BigPictureStyle()
-                    .bigPicture(cover)
-                    .bigLargeIcon(null as Bitmap?)
-                    .setSummaryText(localizedBody)
-            )
-        } else {
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(localizedBody))
-        }
+        // Post the text notification immediately. Image downloads are best-effort
+        // decoration and must never delay the visible push while Android is
+        // granting this background service only a short execution window.
+        builder.setStyle(NotificationCompat.BigTextStyle().bigText(localizedBody))
         val notification = builder.build()
         // Android 13+ can revoke notification permission at runtime.
         // Do not attempt to post when permission is unavailable.
@@ -153,7 +140,29 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         notifyOnce(notificationKey, notification)
-        android.util.Log.i("MarcoFCM", "Push notification posted: type=${data["type"].orEmpty()}")
+        android.util.Log.i("MarcoFCM", "Push notification posted immediately: type=${data["type"].orEmpty()}")
+
+        // Enhance the already-visible notification with the game cover only
+        // after the text has been posted. A slow image host can no longer prevent
+        // users from seeing the actual notification.
+        val imageUrl = data["imageUrl"].orEmpty()
+        val cover = downloadNotificationImage(imageUrl)
+        if (cover != null) {
+            builder.setLargeIcon(cover)
+            builder.setStyle(
+                NotificationCompat.BigPictureStyle()
+                    .bigPicture(cover)
+                    .bigLargeIcon(null as Bitmap?)
+                    .setSummaryText(localizedBody)
+            )
+            val stableId = (notificationKey.hashCode() and Int.MAX_VALUE).let { if (it == 0) 1 else it }
+            try {
+                NotificationManagerCompat.from(this).notify(stableId, builder.build())
+                android.util.Log.i("MarcoFCM", "Push cover attached after notification was posted")
+            } catch (_: SecurityException) {
+                android.util.Log.w("MarcoFCM", "Unable to update push with cover: notification permission changed")
+            }
+        }
     }
 
     /**
