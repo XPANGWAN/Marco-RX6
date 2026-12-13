@@ -1122,7 +1122,7 @@ async function runPushCycle(env, storage) {
     if (!value.ok && !value.skipped) {
       lastStageFailures[name] = {
         at: cycleSummary.at,
-        error: String(value.error || "unknown").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 300)
+        error: String(value.error || "unknown").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 300)
       };
     } else if (value.ok && !value.skipped) {
       delete lastStageFailures[name];
