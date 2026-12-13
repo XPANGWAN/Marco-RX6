@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         var startupExperienceShown = false
-        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 60_000L
+        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 30_000L
     }
 
     private val appUpdateChecker by lazy { com.marcorx6.library.ui.AppUpdateChecker(this, ::tr) }
