@@ -6,8 +6,8 @@
  */
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
-const MAX_FEED_PAGES_PER_RUN = 2;
-const MAX_PENDING_PER_RUN = 5;
+const MAX_FEED_PAGES_PER_RUN = 4;
+const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
 let tokenCache = { value: "", expiresAt: 0 };
 
@@ -180,18 +180,20 @@ async function getBlogCursor(env) {
   const result = await google(env, "notificationControl/blogger");
   return {
     id: result.body?.fields?.lastPostId?.stringValue || "",
+    publishedAt: result.body?.fields?.lastPostPublishedAt?.stringValue || "",
     updatedAt: result.body?.fields?.updatedAt?.timestampValue || ""
   };
 }
-async function saveBlogCursor(env, postId) {
+async function saveBlogCursor(env, postId, publishedAt = "") {
   const token = await accessToken(env);
   const response = await fetch(
-    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/notificationControl/blogger?updateMask.fieldPaths=lastPostId&updateMask.fieldPaths=updatedAt",
+    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/notificationControl/blogger?updateMask.fieldPaths=lastPostId&updateMask.fieldPaths=lastPostPublishedAt&updateMask.fieldPaths=updatedAt",
     {
       method: "PATCH",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
       body: JSON.stringify({ fields: {
         lastPostId: { stringValue: postId },
+        lastPostPublishedAt: { stringValue: publishedAt || "" },
         updatedAt: { timestampValue: new Date().toISOString() }
       } })
     }
@@ -377,6 +379,9 @@ async function queueLinkUpdate(env, userId, post, links, linkHash, updateId) {
 }
 async function pollLinkUpdates(env) {
   const url = new URL(FEED_URL);
+  // Link monitoring only needs the most recently edited posts. Keep this
+  // below Firestore IN-query limits to avoid one query per 30-post chunk.
+  url.searchParams.set("max-results", "30");
   url.searchParams.set("orderby", "updated");
   const response = await fetch(url.toString(), { headers: { accept: "application/json" } });
   if (!response.ok) throw new Error("Blogger updated feed returned HTTP " + response.status);
@@ -395,7 +400,7 @@ async function pollLinkUpdates(env) {
   // On a first-time baseline, cap writes per minute. Remaining posts are
   // picked up on the next cron without exhausting the invocation subrequest budget.
   let baselineWrites = 0;
-  const MAX_BASELINE_WRITES_PER_RUN = 3;
+  const MAX_BASELINE_WRITES_PER_RUN = 1;
   for (const post of posts) {
     const watchId = (await sha256(post.id)).slice(0, 40);
     const linkHash = await sha256(JSON.stringify(post.downloadLinks));
@@ -445,7 +450,7 @@ async function pollBlogger(env) {
     cursorUpdatedAtPresent: Boolean(cursor.updatedAt)
   }));
   if (!previous) {
-    await saveBlogCursor(env, newest.id);
+    await saveBlogCursor(env, newest.id, newest.publishedAt);
     return { queued: 0, baseline: true };
   }
 
@@ -467,7 +472,9 @@ async function pollBlogger(env) {
     // When the saved ID falls outside that window, recover only posts published
     // after the timestamp at which that cursor was saved. This avoids replaying
     // the visible historical feed while allowing genuinely new posts through.
-    const cursorTime = Date.parse(cursor.updatedAt || "");
+    // Prefer the actual publication time of the last acknowledged post. The
+    // older updatedAt field is retained as a migration fallback for existing installs.
+    const cursorTime = Date.parse(cursor.publishedAt || cursor.updatedAt || "");
     const recoverable = Number.isFinite(cursorTime)
       ? scanned.filter(post => {
           const publishedTime = Date.parse(post.publishedAt || "");
@@ -500,7 +507,7 @@ async function pollBlogger(env) {
     for (const post of recoverable.reverse()) {
       for (const userId of users) await queueBlogPost(env, userId, post);
     }
-    await saveBlogCursor(env, newest.id);
+    await saveBlogCursor(env, newest.id, newest.publishedAt);
     return {
       queued: recoverable.length * users.length,
       baseline: false,
@@ -526,7 +533,7 @@ async function pollBlogger(env) {
   for (const post of fresh.reverse()) {
     for (const userId of users) await queueBlogPost(env, userId, post);
   }
-  await saveBlogCursor(env, newest.id);
+  await saveBlogCursor(env, newest.id, newest.publishedAt);
   return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
 }
 async function listDevices(env, userId, notificationType) {
@@ -788,7 +795,7 @@ export default {
       return Response.json({
         service: "marco-rx6-notifications",
         status: "ready",
-        build: "v8-53-bounded-worker-cover-badges-2026-12-13"
+        build: "v8-54-cursor-gap-subrequest-budget-2026-12-13"
       });
     }
     return new Response("Use the scheduled trigger.", { status: 200 });
@@ -825,14 +832,10 @@ export default {
         runStage("app_update_discovery", () => pollAppUpdate(env))
       ]);
 
-      // Only perform the second Firestore delivery scan when discovery actually
-      // queued work. Avoid burning another pair of queries on empty cron cycles.
-      const hasNewNotifications = [blogger, linkUpdates, appUpdate].some(
-        stage => stage.ok && Number(stage.result?.queued || 0) > 0
-      );
-      const discoveryDelivery = hasNewNotifications
-        ? await runStage("fcm_delivery_after_discovery", () => deliverPending(env))
-        : { ok: true, skipped: true, reason: "no_new_notifications" };
+      // Newly discovered notifications are delivered at the start of the next
+      // minute. A second scan here used another pair of Firestore queries and
+      // could push the combined cron invocation over Cloudflare subrequest limits.
+      const discoveryDelivery = { ok: true, skipped: true, reason: "deferred_to_next_cron" };
       console.log("MARCO push cycle complete", JSON.stringify({
         initialDelivery, blogger, linkUpdates, appUpdate, discoveryDelivery
       }));
