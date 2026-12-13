@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isFirestoreQuotaError, makeLinkUpdateId, pushRetryDelayMs } from "../worker.js";
+import { firestoreQuotaBackoffMs, isFirestoreQuotaError, makeLinkUpdateId, pushRetryDelayMs } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -19,4 +19,13 @@ test("FCM retry schedule backs off and is capped at 30 minutes", () => {
   assert.equal(pushRetryDelayMs(2), 60_000);
   assert.equal(pushRetryDelayMs(3), 120_000);
   assert.equal(pushRetryDelayMs(20), 30 * 60_000);
+});
+
+test("Firestore quota cooldown grows conservatively and caps at one hour", () => {
+  assert.equal(firestoreQuotaBackoffMs(1), 5 * 60_000);
+  assert.equal(firestoreQuotaBackoffMs(2), 10 * 60_000);
+  assert.equal(firestoreQuotaBackoffMs(3), 20 * 60_000);
+  assert.equal(firestoreQuotaBackoffMs(4), 40 * 60_000);
+  assert.equal(firestoreQuotaBackoffMs(5), 60 * 60_000);
+  assert.equal(firestoreQuotaBackoffMs(8), 60 * 60_000);
 });
