@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         Runnable {
             if (!isFinishing && !isDestroyed &&
                 lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
-                startupReady && userExperienceRuntimeFeature.isSetupCompleted()
+                startupReady
             ) {
                 // Bypass the previous-run cooldown on foreground entry, then keep
                 // checking once per minute while the app remains in the foreground.
@@ -641,6 +641,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         createInterface()
                         startupReady = true
+                        automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
+                        automaticUpdateCheckHandler.post(automaticUpdateCheckRunnable)
                         // A notification can launch MainActivity before the splash finishes.
                         // Replay its still-unconsumed intent only after the main UI is ready.
                         handleDownloadNotificationIntent()
