@@ -24,6 +24,7 @@ internal class GameRepository(context: Context) {
                     .put("coverLocalPath", game.coverLocalPath)
                     .put("sourcePostUrl", game.sourcePostUrl)
                     .put("downloadLinks", game.downloadLinks)
+                    .put("linkUpdatedAt", game.linkUpdatedAt)
                     .put("blogImported", game.blogImported)
                     .put("platformManuallyCorrected", game.platformManuallyCorrected)
                     .put("isFavorite", game.isFavorite)
@@ -60,6 +61,7 @@ internal class GameRepository(context: Context) {
                         coverLocalPath = item.optString("coverLocalPath", ""),
                         sourcePostUrl = item.optString("sourcePostUrl", ""),
                         downloadLinks = item.optString("downloadLinks", ""),
+                        linkUpdatedAt = item.optLong("linkUpdatedAt", 0L),
                         blogImported = item.optBoolean("blogImported", false),
                         platformManuallyCorrected = item.optBoolean("platformManuallyCorrected", false),
                         isFavorite = item.optBoolean("isFavorite", false),

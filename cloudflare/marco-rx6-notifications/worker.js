@@ -260,7 +260,113 @@ async function fetchBloggerPage(startIndex) {
   const feed = await response.json();
   return (feed?.feed?.entry || []).map(parsePost).filter(Boolean);
 }
-async function pollBlogger(env) {
+function extractDownloadLinks(entry) {
+  const html = String(entry?.content?.$t || entry?.summary?.$t || "");
+  if (!html) return [];
+  const sections = [];
+  const sectionPattern = /<h[1-6]\\b[^>]*>\\s*(?:روابط\\s*(?:التحميل|التنزيل)|تحميل\\s*اللعبة|download\\s*links?)\\s*:?\\s*<\\/h[1-6]>([\\s\\S]*?)(?=<h[1-6]\\b|$)/gi;
+  for (const match of html.matchAll(sectionPattern)) sections.push(match[1]);
+  const knownHosts = ["mediafire.com","mega.nz","mega.co.nz","drive.google.com","pixeldrain.com","1fichier.com","gofile.io","terabox.com","send.cm","krakenfiles.com","filecrypt.cc"];
+  const terms = ["تحميل","تنزيل","download","direct link","رابط مباشر","رابط التحميل","game","update","pkg","iso","part"];
+  const links = [];
+  const anchorPattern = /<a\\b([^>]*)>([\\s\\S]*?)<\\/a\\s*>/gi;
+  for (const match of html.matchAll(anchorPattern)) {
+    const href = match[1].match(/\\bhref\\s*=\\s*(["'])(.*?)\\1/i)?.[2] || "";
+    if (!/^https:\\/\\//i.test(href)) continue;
+    let host = "";
+    try { host = new URL(decodeHtml(href)).hostname.toLowerCase(); } catch { continue; }
+    const label = decodeHtml(match[2].replace(/<[^>]*>/g, " ")).replace(/\\s+/g, " ").trim().toLowerCase();
+    const inSection = sections.some(section => section.includes(match[0]));
+    const knownHost = knownHosts.some(value => host === value || host.endsWith("." + value));
+    const directFile = /\\.(?:zip|7z|rar|iso|pkg|bin|cue|chd)(?:$|[?#])/i.test(href);
+    if (inSection || knownHost || directFile || terms.some(term => label.includes(term))) {
+      const safe = decodeHtml(href).trim();
+      if (!links.includes(safe)) links.push(safe);
+    }
+  }
+  return links.sort();
+}
+async function getLinkWatch(env, id) {
+  const result = await google(env, "linkWatch/" + encodeURIComponent(id));
+  return result.body?.fields || null;
+}
+async function saveLinkWatch(env, id, post, linkHash) {
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/linkWatch/" + encodeURIComponent(id), {
+    method: "PATCH",
+    headers: { authorization: "Bearer " + await accessToken(env), "content-type": "application/json" },
+    body: JSON.stringify({ fields: {
+      postId: { stringValue: post.id }, postUrl: { stringValue: post.link || "" },
+      gameName: { stringValue: post.title || "" }, platform: { stringValue: post.platform || "" },
+      linkHash: { stringValue: linkHash }, checkedAt: { timestampValue: new Date().toISOString() }
+    } })
+  });
+  if (!response.ok) throw new Error("Unable to save link watch state: " + response.status);
+}
+async function publishLinkUpdate(env, id, post, links, linkHash) {
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/linkUpdates/" + encodeURIComponent(id), {
+    method: "PATCH",
+    headers: { authorization: "Bearer " + await accessToken(env), "content-type": "application/json" },
+    body: JSON.stringify({ fields: {
+      postId: { stringValue: post.id }, postUrl: { stringValue: post.link || "" },
+      gameName: { stringValue: post.title || "" }, platform: { stringValue: post.platform || "" },
+      linkHash: { stringValue: linkHash }, newDownloadUrl: { stringValue: (links[0] || "").slice(0, 1800) },
+      updatedAt: { timestampValue: new Date().toISOString() }
+    } })
+  });
+  if (!response.ok) throw new Error("Unable to publish link update: " + response.status);
+}
+async function queueLinkUpdate(env, userId, post, links, linkHash, updateId) {
+  const id = (await sha256("link-update:" + userId + ":" + post.id + ":" + linkHash)).slice(0, 40);
+  const path = "users/" + encodeURIComponent(userId) + "/notifications?documentId=" + id;
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path, {
+    method: "POST",
+    headers: { authorization: "Bearer " + await accessToken(env), "content-type": "application/json" },
+    body: JSON.stringify({ fields: {
+      ...fields({
+        type: "link_update", actorUid: "system", title: "تم تحديث رابط تحميل لعبة",
+        body: post.title, gameName: post.title, platform: post.platform || "",
+        postUrl: post.link || "", newDownloadUrl: (links[0] || "").slice(0, 1800),
+        linkUpdateId: updateId, read: false, pushStatus: "pending"
+      }),
+      createdAt: { timestampValue: new Date().toISOString() }
+    } })
+  });
+  if (!response.ok && response.status !== 409) throw new Error("Unable to queue link update notification: " + response.status);
+}
+async function pollLinkUpdates(env) {
+  const url = new URL(FEED_URL);
+  url.searchParams.set("orderby", "updated");
+  const response = await fetch(url.toString(), { headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error("Blogger updated feed returned HTTP " + response.status);
+  const feed = await response.json();
+  const posts = (feed?.feed?.entry || []).map(entry => {
+    const post = parsePost(entry);
+    return post ? { ...post, downloadLinks: extractDownloadLinks(entry) } : null;
+  }).filter(post => post && post.downloadLinks.length);
+  const changed = [];
+  let baseline = 0;
+  for (const post of posts) {
+    const watchId = (await sha256(post.id)).slice(0, 40);
+    const linkHash = await sha256(JSON.stringify(post.downloadLinks));
+    const previous = await getLinkWatch(env, watchId);
+    const previousHash = previous?.linkHash?.stringValue || "";
+    if (!previousHash) {
+      await saveLinkWatch(env, watchId, post, linkHash);
+      baseline++;
+    } else if (previousHash !== linkHash) {
+      await saveLinkWatch(env, watchId, post, linkHash);
+      await publishLinkUpdate(env, watchId, post, post.downloadLinks, linkHash);
+      changed.push({ post, links: post.downloadLinks, linkHash, updateId: watchId });
+    }
+  }
+  if (!changed.length) return { scanned: posts.length, changed: 0, baseline, queued: 0 };
+  const users = await optedInUsers(env, "link_update");
+  for (const item of changed) for (const userId of users) {
+    await queueLinkUpdate(env, userId, item.post, item.links, item.linkHash, item.updateId);
+  }
+  return { scanned: posts.length, changed: changed.length, baseline, optedInUsers: users.length, queued: changed.length * users.length };
+}
+\nasync function pollBlogger(env) {
   const firstPage = await fetchBloggerPage(1);
   if (!firstPage.length) return { queued: 0, baseline: false };
   const newest = firstPage[0];
@@ -405,7 +511,7 @@ async function sendOne(env, notification) {
   const userId = userIndex >= 0 ? parts[userIndex + 1] : "";
   if (!userId) throw new Error("Notification path does not contain a user ID");
   const data = {};
-  for (const key of ["title", "body", "type", "postUrl", "gameName", "platform", "actorUid", "conversationId", "messageId", "releaseUrl", "version"]) {
+  for (const key of ["title", "body", "type", "postUrl", "gameName", "platform", "actorUid", "conversationId", "messageId", "releaseUrl", "version", "newDownloadUrl", "linkUpdateId"]) {
     const value = readString(notification, key);
     if (value) data[key] = value;
   }
@@ -618,7 +724,7 @@ export default {
       return Response.json({
         service: "marco-rx6-notifications",
         status: "ready",
-        build: "blogger-cursor-gap-recovery-2026-11-30"
+        build: "link-update-tracker-2026-12-13"
       });
     }
     return new Response("Use the scheduled trigger.", { status: 200 });
@@ -644,7 +750,7 @@ export default {
       const blogger = await runStage("blogger_discovery", () => pollBlogger(env));
       const appUpdate = await runStage("app_update_discovery", () => pollAppUpdate(env));
       const delivery = await runStage("fcm_delivery", () => deliverPending(env));
-      console.log("MARCO push cycle complete", JSON.stringify({ blogger, appUpdate, delivery }));
+      console.log("MARCO push cycle complete", JSON.stringify({ blogger, linkUpdates, appUpdate, delivery }));
     })());
   }
 };

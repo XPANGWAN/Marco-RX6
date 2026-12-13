@@ -22,5 +22,6 @@ data class Game(
     val language: String = "",
     val password: String = "",
     val rights: String = "",
-    val bloggerLabels: List<String> = emptyList()
+    val bloggerLabels: List<String> = emptyList(),
+    val linkUpdatedAt: Long = 0L
 )

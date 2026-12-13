@@ -67,7 +67,8 @@ internal object GameLibraryManager {
                     releaseYear = old.releaseYear.ifBlank { incoming.releaseYear },
                     bloggerPostId = incoming.bloggerPostId.ifBlank { old.bloggerPostId },
                     bloggerHtml = incoming.bloggerHtml,
-                    bloggerLabels = incoming.bloggerLabels.ifEmpty { old.bloggerLabels }
+                    bloggerLabels = incoming.bloggerLabels.ifEmpty { old.bloggerLabels },
+                    linkUpdatedAt = if (old.downloadLinks.trim() != incoming.downloadLinks.trim() && incoming.downloadLinks.isNotBlank()) System.currentTimeMillis() else old.linkUpdatedAt
                 )
                 val updatedGame = current[byPost]
                 if (updatedGame.bloggerPostId.isNotBlank()) {

@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.47: complete four-language coverage for update and BinLoader flows.
+    // MARCO 8.49: automatic Blogger download-link change tracking and alerts.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 65
-        versionName = "8.48"
+        versionCode = 66
+        versionName = "8.49"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
