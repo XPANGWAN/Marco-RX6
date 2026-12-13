@@ -120,11 +120,20 @@ internal class GameLibraryRenderer(
             layoutDirection = gameList.layoutDirection
         }
         fun publishRenderedContent() {
-            gameList.removeAllViews()
-            while (renderTarget.childCount > 0) {
-                val child = renderTarget.getChildAt(0)
-                renderTarget.removeViewAt(0)
-                gameList.addView(child)
+            // Swap the completed card tree in one layout transaction. Suppressing
+            // intermediate layouts prevents a blank-frame flash while old cards are
+            // detached and the freshly prepared cards are attached.
+            gameList.suppressLayout(true)
+            try {
+                gameList.removeAllViews()
+                while (renderTarget.childCount > 0) {
+                    val child = renderTarget.getChildAt(0)
+                    renderTarget.removeViewAt(0)
+                    gameList.addView(child)
+                }
+            } finally {
+                gameList.suppressLayout(false)
+                gameList.requestLayout()
             }
         }
         for (i in 0 until filters.childCount) {
