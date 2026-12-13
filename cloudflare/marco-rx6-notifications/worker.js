@@ -858,13 +858,12 @@ export default {
       return Response.json({
         service: "marco-rx6-notifications",
         status: "ready",
-        build: "v8-54-cursor-gap-subrequest-budget-2026-12-13"
+        build: "v8-58-30s-alarm-poller-2026-12-13", intervalSeconds: 30
       });
     }
     return new Response("Use the scheduled trigger.", { status: 200 });
   },
-  async scheduled(_event, env, ctx) {
-    ctx.waitUntil((async () => {
+async function runPushCycle(env) {
       const runStage = async (name, operation) => {
         const startedAt = Date.now();
         try {
@@ -884,9 +883,6 @@ export default {
         }
       };
 
-      // Flush notifications that were already queued before doing discovery.
-      const initialDelivery = await runStage("fcm_delivery_initial", () => deliverPending(env));
-
       // Discover new posts, link changes, and app releases concurrently so a
       // slow feed cannot serialize the other discovery stages.
       const [blogger, linkUpdates, appUpdate] = await Promise.all([
@@ -895,13 +891,54 @@ export default {
         runStage("app_update_discovery", () => pollAppUpdate(env))
       ]);
 
-      // Newly discovered notifications are delivered at the start of the next
-      // minute. A second scan here used another pair of Firestore queries and
-      // could push the combined cron invocation over Cloudflare subrequest limits.
-      const discoveryDelivery = { ok: true, skipped: true, reason: "deferred_to_next_cron" };
+      // Deliver after discovery so fresh Blogger/link/update alerts can be sent
+      // in the same 30-second cycle without an additional Firestore scan.
+      const delivery = await runStage("fcm_delivery", () => deliverPending(env));
       console.log("MARCO push cycle complete", JSON.stringify({
-        initialDelivery, blogger, linkUpdates, appUpdate, discoveryDelivery
+        blogger, linkUpdates, appUpdate, delivery
       }));
-    })());
+}
+
+async function startNotificationPoller(env) {
+  const id = env.POLLERS.idFromName("marco-rx6-global");
+  const stub = env.POLLERS.get(id);
+  const response = await stub.fetch("https://poller/start", { method: "POST" });
+  if (!response.ok) throw new Error("Unable to start notification poller: " + response.status);
+}
+
+export class NotificationPoller {
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.method !== "POST" || url.pathname !== "/start") {
+      return new Response("Not found", { status: 404 });
+    }
+    const started = await this.ctx.storage.get("started");
+    const lastTick = await this.ctx.storage.get("lastTick");
+    const alarm = await this.ctx.storage.getAlarm();
+    if (!started || (!alarm && (!lastTick || Date.now() - lastTick > 90_000))) {
+      await this.ctx.storage.put("started", true);
+      await this.ctx.storage.setAlarm(Date.now() + 1_000);
+    }
+    return Response.json({ ok: true, intervalSeconds: 30, alarmScheduled: true });
+  }
+
+  async alarm() {
+    await this.ctx.storage.put("lastTick", Date.now());
+    try {
+      await runPushCycle(this.env);
+    } catch (error) {
+      console.error("MARCO 30-second notification cycle failed:", error?.message || String(error));
+    } finally {
+      await this.ctx.storage.setAlarm(Date.now() + 30_000);
+    }
+  }
+}
+
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(startNotificationPoller(env).catch(error => {
+      console.error("Unable to start MARCO notification poller:", error?.message || String(error));
+    }));
   }
 };
