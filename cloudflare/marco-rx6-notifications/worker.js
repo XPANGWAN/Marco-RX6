@@ -9,13 +9,12 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
+const WORKER_BUILD_ID = "v8-60-fcm-retry-and-runtime-diagnostics-2026-12-13";
 const MAX_PUSH_ATTEMPTS = 12;
 export function pushRetryDelayMs(attempt) {
   return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
 }
 let tokenCache = { value: "", expiresAt: 0 };
-let deviceDocsCache = { value: null, expiresAt: 0, pending: null };
-const userDeviceCache = new Map();
 
 function base64Url(bytes) {
   let binary = "";
@@ -239,25 +238,37 @@ async function saveBlogCursor(env, storage, postId, publishedAt = "") {
   );
   if (!response.ok) throw new Error("Unable to save Blogger cursor: " + response.status + " " + (await response.text()).slice(0, 300));
 }
-async function androidDeviceDocuments(env) {
-  if (!deviceDocsCache.value || Date.now() >= deviceDocsCache.expiresAt) {
-    if (!deviceDocsCache.pending) {
-      deviceDocsCache.pending = queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 1000)
-        .then(devices => {
-          deviceDocsCache = { value: devices, expiresAt: Date.now() + 60_000, pending: null };
-          return devices;
-        })
-        .catch(error => {
-          deviceDocsCache.pending = null;
-          throw error;
-        });
-    }
-    await deviceDocsCache.pending;
+async function getDeviceDocumentsSnapshot(env, storage) {
+  const metaKey = "androidDeviceSnapshot:v1:meta";
+  const cached = storage ? await storage.get(metaKey) : null;
+  if (cached && cached.expiresAt > Date.now() && Number.isInteger(cached.chunkCount)) {
+    const chunks = await Promise.all(
+      Array.from({ length: cached.chunkCount }, (_, index) =>
+        storage.get("androidDeviceSnapshot:v1:chunk:" + index)
+      )
+    );
+    if (chunks.every(Array.isArray)) return chunks.flat();
   }
-  return deviceDocsCache.value || [];
+  const devices = await queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 1000);
+  if (storage) {
+    const chunkSize = 200;
+    const chunkCount = Math.ceil(devices.length / chunkSize);
+    for (let index = 0; index < chunkCount; index++) {
+      await storage.put(
+        "androidDeviceSnapshot:v1:chunk:" + index,
+        devices.slice(index * chunkSize, (index + 1) * chunkSize)
+      );
+    }
+    await storage.put(metaKey, {
+      expiresAt: Date.now() + 60_000,
+      chunkCount,
+      deviceCount: devices.length
+    });
+  }
+  return devices;
 }
-async function optedInUsers(env, notificationType) {
-  const devices = await androidDeviceDocuments(env);
+async function optedInUsers(env, notificationType, storage) {
+  const devices = await getDeviceDocumentsSnapshot(env, storage);
   const users = new Set();
   let devicesWithToken = 0;
   let enabledDevices = 0;
@@ -275,7 +286,7 @@ async function optedInUsers(env, notificationType) {
   }
   console.log("MARCO device registration diagnostic", JSON.stringify({
     notificationType, androidDeviceDocs: devices.length, devicesWithToken,
-    enabledDevices, optedInUsers: users.size
+    enabledDevices, optedInUsers: users.size, snapshotTtlSeconds: 60
   }));
   return [...users];
 }
@@ -507,7 +518,7 @@ async function pollLinkUpdates(env, storage) {
   }
   const changesToProcess = changed.slice(0, MAX_LINK_UPDATES_PER_RUN);
   const deferredChanges = changed.length - changesToProcess.length;
-  const users = await optedInUsers(env, "link_update");
+  const users = await optedInUsers(env, "link_update", storage);
   if (!users.length) {
     // Keep old hashes so changes remain discoverable when notifications are enabled later.
     return {
@@ -605,7 +616,7 @@ async function pollBlogger(env, storage) {
         recoverablePosts: 0
       };
     }
-    const users = await optedInUsers(env, "blog_game");
+    const users = await optedInUsers(env, "blog_game", storage);
     console.log("MARCO Blogger cursor-gap recovery diagnostic", JSON.stringify({
       recoverablePosts: recoverable.length,
       optedInUsers: users.length,
@@ -647,32 +658,23 @@ async function pollBlogger(env, storage) {
   await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
   return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
 }
-async function listDevices(env, userId, notificationType) {
-  const cacheKey = String(userId) + ":" + String(notificationType || "default");
-  const cached = userDeviceCache.get(cacheKey);
-  if (cached && Date.now() < cached.expiresAt) return cached.value;
-  // Reuse one bounded collection-group snapshot instead of a Firestore read per recipient.
-  const allDevices = await androidDeviceDocuments(env);
+async function listDevices(env, userId, notificationType, storage) {
+  const allDevices = await getDeviceDocumentsSnapshot(env, storage);
   const userPath = "/documents/users/" + userId + "/devices/";
   const eligible = allDevices.filter(device => {
     if (!String(device.name || "").includes(userPath)) return false;
-    const tokenValue = readString(device, "token");
     const enabled = notificationType === "app_update"
       ? device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
       : notificationType === "blog_game" || notificationType === "link_update"
         ? device.fields?.blogNotificationsEnabled?.booleanValue !== false
         : true;
-    return Boolean(tokenValue) && enabled;
+    return Boolean(readString(device, "token")) && enabled;
   });
   const uniqueTokens = new Map();
   for (const device of eligible) uniqueTokens.set(readString(device, "token"), device);
   const result = [...uniqueTokens.values()];
-  userDeviceCache.set(cacheKey, { value: result, expiresAt: Date.now() + 60_000 });
-  if (userDeviceCache.size > 500) {
-    for (const [key, entry] of userDeviceCache) if (Date.now() >= entry.expiresAt) userDeviceCache.delete(key);
-  }
   console.log("MARCO recipient device lookup", JSON.stringify({
-    notificationType, deviceCount: result.length, usedSharedSnapshot: true
+    notificationType, deviceCount: result.length, sharedSnapshot: true
   }));
   return result;
 }
@@ -733,7 +735,7 @@ async function schedulePushRetry(env, notification, error, reason = "send_failed
   return { attempts, terminal, retryInMs: terminal ? 0 : delayMs };
 }
 
-async function sendOne(env, notification) {
+async function sendOne(env, notification, storage) {
   const parts = notification.name.split("/documents/")[1].split("/");
   const userIndex = parts.indexOf("users");
   const userId = userIndex >= 0 ? parts[userIndex + 1] : "";
@@ -750,7 +752,7 @@ async function sendOne(env, notification) {
   const safeImageUrl = fullSizeBloggerImage(readString(notification, "imageUrl") || readString(notification, "coverUrl"));
   if (safeImageUrl) data.imageUrl = safeImageUrl;
   data.notificationId = parts[parts.length - 1];
-  const devices = await listDevices(env, userId, data.type);
+  const devices = await listDevices(env, userId, data.type, storage);
   let imageHost = "";
   if (data.imageUrl) {
     try {
@@ -903,7 +905,7 @@ async function pollAppUpdate(env, storage) {
     return { queued: 0, baseline: true, version: release.tag };
   }
   if (previous === release.tag) return { queued: 0, baseline: false, unchanged: true };
-  const users = await optedInUsers(env, "app_update");
+  const users = await optedInUsers(env, "app_update", storage);
   if (!users.length) return { queued: 0, baseline: false, awaitingOptedInUsers: true, version: release.tag };
   for (const userId of users) await queueAppUpdate(env, userId, release);
   await saveAppUpdateCursor(env, storage, release.tag);
@@ -940,7 +942,7 @@ async function claimPending(env, notification) {
   if (response.status === 409 || response.status === 412) return false;
   throw new Error("Unable to claim notification: " + response.status + " " + (await response.text()).slice(0, 300));
 }
-async function deliverPending(env) {
+async function deliverPending(env, storage) {
   const pending = await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "pending" }, MAX_PENDING_PER_RUN);
   const retryWaiting = pending.length >= MAX_PENDING_PER_RUN
     ? []
@@ -970,7 +972,7 @@ async function deliverPending(env) {
         continue;
       }
       claimed++;
-      const result = await sendOne(env, notification);
+      const result = await sendOne(env, notification, storage);
       if (result === "sent") {
         sent++;
       } else if (result === "no_devices") {
@@ -1015,7 +1017,7 @@ async function handleRequest(request, env) {
     return Response.json({
       service: "marco-rx6-notifications",
       status: "ready",
-      build: "v8-60-fcm-retry-and-runtime-diagnostics-2026-12-13",
+      build: WORKER_BUILD_ID,
       intervalSeconds: 30,
       runtime
     });
@@ -1035,13 +1037,22 @@ async function runPushCycle(env, storage) {
     blogger_discovery: () => pollBlogger(env, storage),
     link_update_discovery: () => pollLinkUpdates(env, storage),
     app_update_discovery: () => pollAppUpdate(env, storage),
-    fcm_delivery: () => deliverPending(env)
+    fcm_delivery: () => deliverPending(env, storage)
   };
-  // Migrate away from the old global breaker. A quota error in discovery
-  // must never suppress delivery of notifications that are already queued.
+  // Migrate away from the old global breaker. Reset stage quota backoff once
+  // after a code deployment so the optimized stages are tested immediately.
   if (storage) {
     await storage.delete("firestoreBackoffUntil");
     await storage.delete("firestoreBackoffNoticeAt");
+    const previousBuild = await storage.get("notificationWorkerBuild");
+    if (previousBuild !== WORKER_BUILD_ID) {
+      for (const stage of ["blogger_discovery", "link_update_discovery", "app_update_discovery", "fcm_delivery"]) {
+        await storage.delete("firestoreStageBackoffUntil:" + stage);
+        await storage.delete("firestoreStageQuotaFailures:" + stage);
+      }
+      await storage.put("notificationWorkerBuild", WORKER_BUILD_ID);
+      console.info("MARCO notification worker build changed; cleared previous stage quota backoffs");
+    }
   }
   const results = {};
   for (const [name, operation] of Object.entries(operations)) {
@@ -1133,6 +1144,7 @@ export class NotificationPoller {
         lastTick: await this.ctx.storage.get("lastTick") || 0,
         nextAlarm: alarm || 0,
         stageBackoff,
+        deviceSnapshot: await this.ctx.storage.get("androidDeviceSnapshot:v1:meta") || null,
         lastCycle: await this.ctx.storage.get("lastCycleSummary") || null,
         lastCycleError: await this.ctx.storage.get("lastCycleError") || null
       });
