@@ -366,7 +366,8 @@ async function pollLinkUpdates(env) {
   }
   return { scanned: posts.length, changed: changed.length, baseline, optedInUsers: users.length, queued: changed.length * users.length };
 }
-\nasync function pollBlogger(env) {
+
+async function pollBlogger(env) {
   const firstPage = await fetchBloggerPage(1);
   if (!firstPage.length) return { queued: 0, baseline: false };
   const newest = firstPage[0];
