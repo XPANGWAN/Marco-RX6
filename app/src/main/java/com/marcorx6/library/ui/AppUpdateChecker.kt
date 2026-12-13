@@ -27,6 +27,7 @@ internal class AppUpdateChecker(
     private val translate: (String) -> String
 ) {
     private var updateDialogAlreadyShown = false
+    @Volatile private var checkInProgress = false
 
     /** Reopen a previously confirmed mandatory update before the library UI is created. */
     fun showCachedRequiredUpdateIfPresent(): Boolean {
@@ -38,10 +39,11 @@ internal class AppUpdateChecker(
         return true
     }
 
-    fun checkAutomatically() {
+    fun checkAutomatically(force: Boolean = false) {
+        if (checkInProgress) return
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val lastCheck = preferences.getLong(LAST_CHECK_KEY, 0L)
-        if (System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) {
+        if (!force && System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) {
             val cachedVersion = preferences.getString(REQUIRED_UPDATE_VERSION, null)
             if (!cachedVersion.isNullOrBlank() &&
                 compareVersions(cachedVersion, BuildConfig.VERSION_NAME) > 0
@@ -56,6 +58,7 @@ internal class AppUpdateChecker(
             return
         }
 
+        checkInProgress = true
         Thread({
             var connection: HttpURLConnection? = null
             try {
@@ -105,6 +108,7 @@ internal class AppUpdateChecker(
                 // Keep automatic checks silent when offline or when the website is unavailable.
             } finally {
                 connection?.disconnect()
+                checkInProgress = false
             }
         }, "marco-update-check").start()
     }
@@ -362,7 +366,7 @@ internal class AppUpdateChecker(
         private const val PENDING_DOWNLOAD_ID = "pending_app_update_download_id"
         private const val PENDING_INSTALL_URI = "pending_app_update_install_uri"
         private const val INSTALL_PERMISSION_PROMPTED = "app_update_install_permission_prompted"
-        private const val CHECK_INTERVAL_MS = 5L * 60L * 1000L
+        private const val CHECK_INTERVAL_MS = 60L * 1000L
         private const val POLL_INTERVAL_MS = 500L
         private const val MAX_NOTES_LENGTH = 2400
         private const val APK_MIME = "application/vnd.android.package-archive"
