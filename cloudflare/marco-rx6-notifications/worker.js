@@ -35,6 +35,10 @@ function fields(data) {
   }
   return result;
 }
+export function isFirestoreQuotaError(error) {
+  return /\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(error?.message || String(error));
+}
+
 function readString(document, key, fallback = "") {
   return document?.fields?.[key]?.stringValue ?? fallback;
 }
@@ -117,6 +121,10 @@ async function sha256(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
+export async function makeLinkUpdateId(postId, linkHash) {
+  return (await sha256(String(postId) + ":" + String(linkHash))).slice(0, 40);
+}
+
 function decodeHtml(value) {
   return String(value || "")
     .replace(/&amp;/gi, "&").replace(/&#38;/g, "&")
@@ -488,7 +496,7 @@ async function pollLinkUpdates(env, storage) {
         hash: linkHash, postUrl: post.link || "", title: post.title || "", platform: post.platform || ""
       };
     } else if (previous.hash !== linkHash) {
-      changed.push({ post, links: post.downloadLinks, linkHash, updateId: (await sha256(post.id)).slice(0, 40) });
+      changed.push({ post, links: post.downloadLinks, linkHash, updateId: await makeLinkUpdateId(post.id, linkHash) });
     }
   }
   if (!changed.length) {
@@ -498,6 +506,14 @@ async function pollLinkUpdates(env, storage) {
   const changesToProcess = changed.slice(0, MAX_LINK_UPDATES_PER_RUN);
   const deferredChanges = changed.length - changesToProcess.length;
   const users = await optedInUsers(env, "link_update");
+  if (!users.length) {
+    // Keep old hashes so changes remain discoverable when notifications are enabled later.
+    return {
+      scanned: posts.length, changed: changesToProcess.length, deferredChanges,
+      optedInUsers: 0, queued: 0, awaitingOptedInUsers: true,
+      localCache: Boolean(storage)
+    };
+  }
   for (const item of changesToProcess) {
     await queueLinkUpdateBatch(env, users, item.post, item.links, item.linkHash, item.updateId);
     await firestoreBatchWrite(env, [{
@@ -906,7 +922,7 @@ async function deliverPending(env) {
       console.error("Notification delivery failed:", message);
       // A Firestore quota response must reach the stage scheduler so only
       // delivery is paused; otherwise a batch can silently swallow 429s.
-      if (/\\b429\\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(message)) throw error;
+      if (isFirestoreQuotaError(message)) throw error;
     }
   }
   return { sent, skipped, checked: candidates.length, claimed, duplicatesPrevented, staleRecovered: staleSending.length };
@@ -917,7 +933,7 @@ async function handleRequest(request) {
     return Response.json({
       service: "marco-rx6-notifications",
       status: "ready",
-      build: "v8-58-independent-notification-stage-backoff-2026-12-13",
+      build: "v8-59-notification-reliability-2026-12-13",
       intervalSeconds: 30
     });
   }
@@ -975,7 +991,7 @@ async function runPushCycle(env, storage) {
       console.error("MARCO push stage failed", JSON.stringify({
         stage: name, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || ""
       }));
-      if (/\\b429\\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(message) && storage) {
+      if (isFirestoreQuotaError(message) && storage) {
         const key = "firestoreStageQuotaFailures:" + name;
         const failures = Math.min(6, Number(await storage.get(key) || 0) + 1);
         const delayMs = Math.min(15 * 60_000, 30_000 * (2 ** (failures - 1)));
