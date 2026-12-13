@@ -21,6 +21,10 @@
         android:supportsRtl="true"
         android:theme="@style/MarcoAppTheme">
 
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="marco_social_updates" />
+
         <receiver
             android:name=".data.DownloadNotificationActionReceiver"
             android:exported="false" />
@@ -46,6 +50,11 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="com.marcorx6.library.OPEN_PUSH_NOTIFICATION" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
         </activity>
