@@ -21,6 +21,7 @@
 <p>
   <img src="https://img.shields.io/github/v/release/XPANGWAN/Marco-RX6?style=flat-square&label=Latest%20release&color=777777" alt="Latest release">
   <img src="https://img.shields.io/badge/Android-8.0%2B-777777?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later">
+  <img src="https://img.shields.io/badge/Stable-8.58-777777?style=flat-square" alt="Latest stable version 8.58">
   <img src="https://img.shields.io/badge/Languages-4-777777?style=flat-square" alt="Four languages">
 </p>
 
@@ -83,6 +84,8 @@ The app also provides supported light and dark appearance options. The exact set
 
 ### Get the latest version
 
+**Current stable release: 8.58** · Version code **75** · [Release notes](docs/RELEASE_NOTES_V8.58.md) · [GitHub release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.58)
+
 <a href="https://marcorx6app.dpdns.org/#download"><strong>Download from the official MARCO website</strong></a>
 
 <br>
@@ -144,9 +147,10 @@ When reporting a problem, include your app version, Android version, device mode
 |---|---|
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
-| Latest app version | [See the latest GitHub release](https://github.com/XPANGWAN/Marco-RX6/releases/latest) |
-| Version configured in the current source | 8.46 (version code 63) |
-| Version code | 63 |
+| Latest stable app version | **8.58** ([GitHub stable release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.58)) |
+| Version configured in the current source | **8.58** |
+| Version code | **75** |
+| Release channel | **Stable** |
 | Minimum Android | 8.0 (API 26) |
 | Compile / target SDK | 36 |
 | Main development language | Kotlin |
@@ -301,8 +305,10 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 |---|---|
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
-| إصدار المصدر الحالي | 8.43 |
-| رمز الإصدار | 60 |
+| أحدث إصدار مستقر | **8.58** ([تحميل الإصدار](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.58)) |
+| إصدار المصدر الحالي | **8.58** |
+| رمز الإصدار | **75** |
+| قناة الإصدار | **Stable — مستقر** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
 | Compile / Target SDK | 36 |
 | لغة التطوير الأساسية | Kotlin |
