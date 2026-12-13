@@ -851,18 +851,19 @@ async function deliverPending(env) {
   }
   return { sent, skipped, checked: candidates.length, claimed, duplicatesPrevented, staleRecovered: staleSending.length };
 }
-export default {
-  async fetch(request) {
-    const url = new URL(request.url);
-    if (url.pathname === "/health") {
-      return Response.json({
-        service: "marco-rx6-notifications",
-        status: "ready",
-        build: "v8-58-30s-alarm-poller-2026-12-13", intervalSeconds: 30
-      });
-    }
-    return new Response("Use the scheduled trigger.", { status: 200 });
-  },
+async function handleRequest(request) {
+  const url = new URL(request.url);
+  if (url.pathname === "/health") {
+    return Response.json({
+      service: "marco-rx6-notifications",
+      status: "ready",
+      build: "v8-58-30s-alarm-poller-2026-12-13",
+      intervalSeconds: 30
+    });
+  }
+  return new Response("Use the scheduled trigger.", { status: 200 });
+}
+
 async function runPushCycle(env) {
       const runStage = async (name, operation) => {
         const startedAt = Date.now();
@@ -936,6 +937,8 @@ export class NotificationPoller {
   }
 }
 
+export default {
+  async fetch(request) { return handleRequest(request); },
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(startNotificationPoller(env).catch(error => {
       console.error("Unable to start MARCO notification poller:", error?.message || String(error));
