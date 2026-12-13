@@ -425,9 +425,9 @@ internal class GameLibraryRenderer(
                     }
                     imageFrame.addView(
                         favoriteBadge,
-                        FrameLayout.LayoutParams(dp(28), dp(28), Gravity.TOP or Gravity.END).apply {
-                            rightMargin = dp(7)
-                            topMargin = dp(7)
+                        FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM or Gravity.START).apply {
+                            leftMargin = dp(7)
+                            bottomMargin = dp(7)
                         }
                     )
                 }
@@ -462,8 +462,8 @@ internal class GameLibraryRenderer(
                     setPadding(dp(3), dp(7), dp(3), dp(3))
                 })
 
-                // Keep the update indicator in its own row below the cover so it
-                // remains visible on every card size and never overlaps other badges.
+                // Place the link-update badge inside the cover, opposite the platform
+                // badge. The favorite icon is anchored bottom-start, leaving this corner clear.
                 if (hasRecentLinkUpdate) {
                     val linkUpdatedBadge = TextView(activity).apply {
                         text = tr("رابط محدّث")
@@ -472,18 +472,19 @@ internal class GameLibraryRenderer(
                         setTextColor(Color.WHITE)
                         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
                         gravity = Gravity.CENTER
-                        setPadding(dp(9), dp(4), dp(9), dp(4))
+                        setPadding(dp(8), dp(4), dp(8), dp(4))
                         background = GradientDrawable().apply {
                             setColor(Color.rgb(28, 132, 86))
                             cornerRadius = dp(9).toFloat()
                         }
                     }
-                    card.addView(linkUpdatedBadge, LinearLayout.LayoutParams(-2, -2).apply {
-                        gravity = Gravity.START
-                        marginStart = dp(3)
-                        topMargin = dp(2)
-                        bottomMargin = dp(3)
-                    })
+                    imageFrame.addView(
+                        linkUpdatedBadge,
+                        FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                            rightMargin = dp(7)
+                            topMargin = dp(7)
+                        }
+                    )
                 }
 
                 val meta = listOf(game.genre, game.releaseYear)
