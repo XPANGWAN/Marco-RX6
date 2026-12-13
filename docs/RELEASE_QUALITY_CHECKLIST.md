@@ -38,10 +38,10 @@ Use this checklist for every device-test build. A green build is necessary, but 
 - [ ] No private user data is written to logs.
 
 ## Current stable release
-- Current stable version: **8.59** (versionCode **76**).
-- Stable release page: https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.59
+- Current stable version: **8.60** (versionCode **77**).
+- Stable release page: https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.60
 - Published APK variants: ARM64, ARM32, and Universal.
-- Release workflow run: https://github.com/XPANGWAN/Marco-RX6/actions/runs/49083855708
+- Release workflow run: https://github.com/XPANGWAN/Marco-RX6/actions/runs/49170858806
 
 ## Release decision
 - [ ] Automated checks are green.
