@@ -631,8 +631,8 @@ class MainActivity : ComponentActivity() {
             createInterface = {
                 val continueStartup = {
                     startupContinuation = null
-                    val mandatoryUpdate = startupUpdateRequired == true ||
-                        appUpdateChecker.showCachedRequiredUpdateIfPresent()
+                    val cachedMandatoryUpdate = appUpdateChecker.showCachedRequiredUpdateIfPresent()
+                    val mandatoryUpdate = startupUpdateRequired == true || cachedMandatoryUpdate
                     if (mandatoryUpdate) {
                         startupUpdateRequired = true
                         com.marcorx6.library.AppDiagnostics.log(
