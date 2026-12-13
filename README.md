@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/github/v/release/XPANGWAN/Marco-RX6?style=flat-square&label=Latest%20release&color=777777" alt="Latest release">
   <img src="https://img.shields.io/badge/Android-8.0%2B-777777?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later">
-  <img src="https://img.shields.io/badge/Stable-8.58-777777?style=flat-square" alt="Latest stable version 8.58">
+  <img src="https://img.shields.io/badge/Stable-8.59-777777?style=flat-square" alt="Latest stable version 8.59">
   <img src="https://img.shields.io/badge/Languages-4-777777?style=flat-square" alt="Four languages">
 </p>
 
@@ -84,7 +84,7 @@ The app also provides supported light and dark appearance options. The exact set
 
 ### Get the latest version
 
-**Current stable release: 8.58** · Version code **75** · [Release notes](docs/RELEASE_NOTES_V8.58.md) · [GitHub release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.58)
+**Current stable release: 8.59** · Version code **76** · [Release notes](docs/RELEASE_NOTES_V8.59.md) · [GitHub release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.59)
 
 <a href="https://marcorx6app.dpdns.org/#download"><strong>Download from the official MARCO website</strong></a>
 
@@ -147,8 +147,8 @@ When reporting a problem, include your app version, Android version, device mode
 |---|---|
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
-| Latest stable app version | **8.58** ([GitHub stable release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.58)) |
-| Version configured in the current source | **8.58** |
+| Latest stable app version | **8.59** ([GitHub stable release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.59)) |
+| Version configured in the current source | **8.59** |
 | Version code | **75** |
 | Release channel | **Stable** |
 | Minimum Android | 8.0 (API 26) |
@@ -305,8 +305,8 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 |---|---|
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
-| أحدث إصدار مستقر | **8.58** ([تحميل الإصدار](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.58)) |
-| إصدار المصدر الحالي | **8.58** |
+| أحدث إصدار مستقر | **8.59** ([تحميل الإصدار](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.59)) |
+| إصدار المصدر الحالي | **8.59** |
 | رمز الإصدار | **75** |
 | قناة الإصدار | **Stable — مستقر** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
