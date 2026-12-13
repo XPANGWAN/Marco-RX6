@@ -5,6 +5,14 @@ compatibility_date = "2026-11-21"
 [triggers]
 crons = ["*/1 * * * *"]
 
+[[durable_objects.bindings]]
+name = "POLLERS"
+class_name = "NotificationPoller"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NotificationPoller"]
+
 [observability]
 enabled = true
 head_sampling_rate = 1.0
