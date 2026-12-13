@@ -394,6 +394,13 @@ service cloud.firestore {
       }
     }
 
+    // The trusted notification Worker publishes link-change metadata.
+    // Clients may read it to show badges across devices but cannot write it.
+    match /linkUpdates/{updateId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
     // Game IDs are SHA-256 hashes generated from stable game identity fields.
     function validGameMetricId(gameId) {
       return gameId.size() == 64 && gameId.matches('[0-9a-f]{64}');
