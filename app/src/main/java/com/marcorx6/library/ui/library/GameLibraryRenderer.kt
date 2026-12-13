@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.os.Build
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -123,7 +124,11 @@ internal class GameLibraryRenderer(
             // Swap the completed card tree in one layout transaction. Suppressing
             // intermediate layouts prevents a blank-frame flash while old cards are
             // detached and the freshly prepared cards are attached.
-            gameList.suppressLayout(true)
+            // ViewGroup.suppressLayout was added in API 29. Keep the atomic
+            // layout swap on Android 10+, and use the normal layout path on
+            // Android 8/9 (minSdk 26) rather than calling an unavailable API.
+            val canSuppressLayout = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            if (canSuppressLayout) gameList.suppressLayout(true)
             try {
                 gameList.removeAllViews()
                 while (renderTarget.childCount > 0) {
@@ -132,7 +137,7 @@ internal class GameLibraryRenderer(
                     gameList.addView(child)
                 }
             } finally {
-                gameList.suppressLayout(false)
+                if (canSuppressLayout) gameList.suppressLayout(false)
                 gameList.requestLayout()
             }
         }
