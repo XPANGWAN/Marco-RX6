@@ -84,11 +84,15 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
         // App-update notifications open the official download page directly.
         // Other notification types continue to open MARCO as before.
         val isAppUpdate = data["type"] == "app_update"
+        val isLinkUpdate = data["type"] == "link_update"
+        val postUrl = data["postUrl"].orEmpty()
         val notificationIntent = if (isAppUpdate) {
-            Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse(OFFICIAL_DOWNLOAD_URL)
-            ).apply {
+            Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_DOWNLOAD_URL)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+        } else if (isLinkUpdate && postUrl.startsWith("https://", ignoreCase = true)) {
+            Intent(Intent.ACTION_VIEW, Uri.parse(postUrl)).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }

@@ -354,15 +354,18 @@ async function pollLinkUpdates(env) {
       await saveLinkWatch(env, watchId, post, linkHash);
       baseline++;
     } else if (previousHash !== linkHash) {
-      await saveLinkWatch(env, watchId, post, linkHash);
-      await publishLinkUpdate(env, watchId, post, post.downloadLinks, linkHash);
       changed.push({ post, links: post.downloadLinks, linkHash, updateId: watchId });
     }
   }
   if (!changed.length) return { scanned: posts.length, changed: 0, baseline, queued: 0 };
   const users = await optedInUsers(env, "link_update");
-  for (const item of changed) for (const userId of users) {
-    await queueLinkUpdate(env, userId, item.post, item.links, item.linkHash, item.updateId);
+  for (const item of changed) {
+    for (const userId of users) {
+      await queueLinkUpdate(env, userId, item.post, item.links, item.linkHash, item.updateId);
+    }
+    // Advance the watch snapshot only after all notification writes succeeded.
+    await publishLinkUpdate(env, item.updateId, item.post, item.links, item.linkHash);
+    await saveLinkWatch(env, item.updateId, item.post, item.linkHash);
   }
   return { scanned: posts.length, changed: changed.length, baseline, optedInUsers: users.length, queued: changed.length * users.length };
 }

@@ -159,4 +159,26 @@ class GameLibraryManagerTest {
         assertTrue(current.isEmpty())
     }
 
+    @Test fun mergeMarksOnlyActualDownloadLinkChanges() {
+        val oldLinks = """[{"label":"Download","url":"https://files.example/old.pkg"}]"""
+        val newLinks = """[{"label":"Download","url":"https://files.example/new.pkg"}]"""
+        val old = game("Game A", "PS4").copy(downloadLinks = oldLinks)
+        val current = mutableListOf(old)
+
+        GameLibraryManager.merge(current, listOf(old.copy(downloadLinks = newLinks)))
+
+        assertTrue(current.single().linkUpdatedAt > 0L)
+    }
+
+    @Test fun mergeDoesNotMarkTitleOnlyEditsAsLinkUpdates() {
+        val old = game("Game A", "PS4").copy(
+            downloadLinks = """[{"label":"Download","url":"https://files.example/game.pkg"}]"""
+        )
+        val current = mutableListOf(old)
+
+        GameLibraryManager.merge(current, listOf(old.copy(name = "Game A Remastered")))
+
+        assertEquals(0L, current.single().linkUpdatedAt)
+    }
+
 }
