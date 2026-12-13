@@ -65,15 +65,27 @@ internal class GameLibraryStore(
     }
 
     fun remove(game: Game): Boolean {
-        val removed = games.remove(game)
-        if (removed) {
-            if (game.bloggerPostId.isNotBlank() || game.sourcePostUrl.isNotBlank()) {
-                // Keep a durable tombstone because the Blogger proxy may still serve
-                // a cached copy after the remote DELETE has already succeeded.
-                rememberDeletedBloggerPost(game)
-            }
-            persist()
+        val postId = normalizedPostKey(game.bloggerPostId)
+        val postUrl = normalizedPostKey(game.sourcePostUrl)
+        val hasStableIdentity = postId.isNotBlank() || postUrl.isNotBlank()
+
+        // The Blogger feed can refresh the in-memory list while the delete request
+        // is running. The selected Game may then be stale and data-class equality
+        // no longer finds the currently displayed copy. Match by Blogger identity.
+        if (hasStableIdentity) {
+            // Record the tombstone even if the selected instance has already been
+            // replaced or removed locally; a cached feed must never resurrect it.
+            rememberDeletedBloggerPost(game)
         }
+        val removed = games.removeAll { candidate ->
+            val samePostId = postId.isNotBlank() &&
+                normalizedPostKey(candidate.bloggerPostId) == postId
+            val samePostUrl = postUrl.isNotBlank() &&
+                normalizedPostKey(candidate.sourcePostUrl) == postUrl
+            if (hasStableIdentity) samePostId || samePostUrl else candidate == game
+        }
+
+        if (removed || hasStableIdentity) persist()
         return removed
     }
 
