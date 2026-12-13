@@ -9,7 +9,7 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
-const WORKER_BUILD_ID = "v8-64-firestore-quota-cooldown-2026-12-13";
+const WORKER_BUILD_ID = "v8-65-one-minute-push-cycle-2026-12-13";
 const MAX_PUSH_ATTEMPTS = 12;
 export function pushRetryDelayMs(attempt) {
   return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
@@ -1038,7 +1038,7 @@ async function handleRequest(request, env) {
       service: "marco-rx6-notifications",
       status: "ready",
       build: WORKER_BUILD_ID,
-      intervalSeconds: 30,
+      intervalSeconds: 60,
       runtime
     });
   }
@@ -1051,7 +1051,7 @@ async function runPushCycle(env, storage) {
     blogger_discovery: 60_000,
     link_update_discovery: 120_000,
     app_update_discovery: 300_000,
-    fcm_delivery: 30_000
+    fcm_delivery: 60_000
   };
   const operations = {
     blogger_discovery: () => pollBlogger(env, storage),
@@ -1186,11 +1186,11 @@ export class NotificationPoller {
     const started = await this.ctx.storage.get("started");
     const lastTick = await this.ctx.storage.get("lastTick");
     const alarm = await this.ctx.storage.getAlarm();
-    if (!started || (!alarm && (!lastTick || Date.now() - lastTick > 90_000))) {
+    if (!started || (!alarm && (!lastTick || Date.now() - lastTick > 180_000))) {
       await this.ctx.storage.put("started", true);
       await this.ctx.storage.setAlarm(Date.now() + 1_000);
     }
-    return Response.json({ ok: true, intervalSeconds: 30, alarmScheduled: true });
+    return Response.json({ ok: true, intervalSeconds: 60, alarmScheduled: true });
   }
 
   async alarm() {
@@ -1199,13 +1199,13 @@ export class NotificationPoller {
       await runPushCycle(this.env, this.ctx.storage);
     } catch (error) {
       const message = error?.message || String(error);
-      console.error("MARCO 30-second notification cycle failed:", message);
+      console.error("MARCO 60-second notification cycle failed:", message);
       await this.ctx.storage.put("lastCycleError", {
         at: new Date().toISOString(),
         error: message.split(":")[0].slice(0, 100)
       });
     } finally {
-      await this.ctx.storage.setAlarm(Date.now() + 30_000);
+      await this.ctx.storage.setAlarm(Date.now() + 60_000);
     }
   }
 }
