@@ -495,7 +495,7 @@ async function listDevices(env, userId, notificationType) {
     const tokenValue = doc.fields?.token?.stringValue;
     const enabled = notificationType === "app_update"
       ? doc.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
-      : notificationType === "blog_game"
+      : notificationType === "blog_game" || notificationType === "link_update"
         ? doc.fields?.blogNotificationsEnabled?.booleanValue !== false
         : true;
     return Boolean(tokenValue) && enabled;
