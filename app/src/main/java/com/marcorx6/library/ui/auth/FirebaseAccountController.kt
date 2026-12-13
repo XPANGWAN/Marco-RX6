@@ -1319,7 +1319,7 @@ internal class FirebaseAccountController(
             list.removeAllViews()
             val filtered = allItems.filter { item ->
                 when (selectedSection) {
-                    "game" -> item.getString("type") in setOf("game", "blog_game")
+                    "game" -> item.getString("type") in setOf("game", "blog_game", "link_update")
                     "follow" -> item.getString("type") == "follow"
                     "message" -> item.getString("type") == "message"
                     "system" -> item.getString("type") in setOf("system", "app_update")
@@ -1351,7 +1351,7 @@ internal class FirebaseAccountController(
                 // current library game so its local cover or latest URL can still render.
                 val gameName = item.getString("gameName").orEmpty()
                 val platform = item.getString("platform").orEmpty()
-                val linkedGame = if (type in setOf("game", "blog_game") && gameName.isNotBlank()) {
+                val linkedGame = if (type in setOf("game", "blog_game", "link_update") && gameName.isNotBlank()) {
                     games().firstOrNull {
                         it.name.equals(gameName, ignoreCase = true) &&
                             (platform.isBlank() || it.platform.equals(platform, ignoreCase = true))
@@ -1374,7 +1374,7 @@ internal class FirebaseAccountController(
                         })
                         setStroke(dp(1), if (dark) Color.rgb(75, 82, 94) else Color.rgb(199, 207, 218))
                     }
-                    if (type in setOf("game", "blog_game")) {
+                    if (type in setOf("game", "blog_game", "link_update")) {
                         val cover = ImageView(activity).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
                             clipToOutline = true
@@ -1465,7 +1465,7 @@ internal class FirebaseAccountController(
                         when (type) {
                             "follow" -> if (actorUid.isNotBlank()) showPublicProfile(actorUid)
                             "message" -> if (actorUid.isNotBlank()) openConversation(actorUid)
-                            "game", "blog_game" -> {
+                            "game", "blog_game", "link_update" -> {
                                 if (linkedGame != null) openGameDetails(linkedGame)
                                 else openGameNotification(gameName, platform, item.getString("postUrl").orEmpty())
                             }
