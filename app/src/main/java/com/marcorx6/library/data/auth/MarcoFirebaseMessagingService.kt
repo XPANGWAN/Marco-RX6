@@ -196,6 +196,10 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
                 setRequestProperty("User-Agent", "MARCO-Android-Notification/1.0")
             }
             connection.connect()
+            if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+                android.util.Log.w("MarcoFCM", "Big-picture download rejected: redirect left HTTPS")
+                return null
+            }
             val status = connection.responseCode
             val contentType = connection.contentType.orEmpty().substringBefore(";").trim().lowercase()
             if (status !in 200..299 || !contentType.startsWith("image/")) {
@@ -230,7 +234,7 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
                 return null
             }
             var sample = 1
-            while (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 2400) sample *= 2
+            while (bounds.outWidth / sample > 3072 || bounds.outHeight / sample > 3072) sample *= 2
             val bitmap = BitmapFactory.decodeByteArray(
                 bytes, 0, bytes.size,
                 BitmapFactory.Options().apply { inSampleSize = sample }
