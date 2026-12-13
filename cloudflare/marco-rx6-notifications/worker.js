@@ -7,7 +7,7 @@
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 2;
-const MAX_PENDING_PER_RUN = 8;
+const MAX_PENDING_PER_RUN = 5;
 const MAX_LINK_UPDATES_PER_RUN = 1;
 let tokenCache = { value: "", expiresAt: 0 };
 
