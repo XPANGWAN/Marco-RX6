@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.56: gate first library composition on mandatory update checks; atomic card swaps.
+    // MARCO 8.57: startup update gate, flicker-safe library swap, and resilient Blogger post deletion.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 73
-        versionName = "8.56"
+        versionCode = 74
+        versionName = "8.57"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
