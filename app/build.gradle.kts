@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.60: 30-second foreground update checks and faster server notification polling.
+    // MARCO 8.62: rebuilt FCM delivery with native background notifications and reliable token registration.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 78
-        versionName = "8.61"
+        versionCode = 79
+        versionName = "8.62"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
