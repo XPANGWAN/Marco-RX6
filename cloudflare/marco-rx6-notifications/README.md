@@ -7,7 +7,7 @@ A clean Cloudflare Worker for scheduled Blogger discovery and Firebase Cloud Mes
 - Worker name: `marco-rx6-notifications`
 - Build directory: `cloudflare/marco-rx6-notifications`
 - Deploy command: `npx wrangler deploy`
-- Cron: `*/1 * * * *` (keeps the poller initialized); Durable Object alarm: every 30 seconds
+- Cron: `*/1 * * * *` (keeps the poller initialized); Durable Object alarm: every 60 seconds
 - Required encrypted secret: `FCM_SERVICE_ACCOUNT_JSON`
 
 The JSON secret must be a Google service-account key from project
@@ -19,7 +19,7 @@ The JSON secret must be a Google service-account key from project
 1. Polls the MARCO Blogger proxy feed every minute.
 2. On the first successful run, stores the newest post as a baseline and sends no historical alerts.
 3. Queues deterministic per-user notifications only for users with a device whose `blogNotificationsEnabled` flag is true.
-4. Sends pending Firestore notification documents through FCM HTTP v1.
+4. Sends pending Firestore notification documents through FCM HTTP v1 on a 60-second delivery cycle.
 5. Blog notifications go only to opted-in devices; other app notifications go to all registered devices for that user.
 6. Updates delivery state to `sent` or `skipped_no_devices`; temporary failures remain pending for retry.
 
