@@ -844,7 +844,7 @@ async function pollAppUpdate(env, storage) {
   const users = await optedInUsers(env, "app_update");
   if (!users.length) return { queued: 0, baseline: false, awaitingOptedInUsers: true, version: release.tag };
   for (const userId of users) await queueAppUpdate(env, userId, release);
-  await saveAppUpdateCursor(env, release.tag);
+  await saveAppUpdateCursor(env, storage, release.tag);
   return { queued: users.length, baseline: false, version: release.tag };
 }
 async function claimPending(env, notification) {
@@ -936,10 +936,21 @@ async function runPushCycle(env, storage) {
   };
   const backoffUntil = storage ? Number(await storage.get("firestoreBackoffUntil") || 0) : 0;
   if (backoffUntil > now) {
-    console.warn("MARCO Firestore quota backoff active", JSON.stringify({
-      retryAt: new Date(backoffUntil).toISOString(), remainingMs: backoffUntil - now
-    }));
+    const lastNoticeAt = Number(await storage.get("firestoreBackoffNoticeAt") || 0);
+    // A Durable Object alarm runs every 30 seconds. Do not emit the same
+    // cooldown warning on every tick; report it at most once per 5 minutes.
+    if (!lastNoticeAt || now - lastNoticeAt >= 5 * 60_000) {
+      console.warn("MARCO Firestore quota backoff active", JSON.stringify({
+        retryAt: new Date(backoffUntil).toISOString(),
+        remainingMs: backoffUntil - now,
+        noticeIntervalMs: 5 * 60_000
+      }));
+      await storage.put("firestoreBackoffNoticeAt", now);
+    }
     return { skipped: "firestore_quota_backoff", retryAt: new Date(backoffUntil).toISOString() };
+  }
+  if (storage && backoffUntil) {
+    await storage.delete("firestoreBackoffNoticeAt");
   }
   const results = {};
   let quotaFailure = false;
@@ -971,10 +982,12 @@ async function runPushCycle(env, storage) {
   if (storage && quotaFailure) {
     const failures = Math.min(6, Number(await storage.get("firestoreQuotaFailures") || 0) + 1);
     const delayMs = Math.min(15 * 60_000, 30_000 * (2 ** (failures - 1)));
+    const retryAt = Date.now() + delayMs;
     await storage.put("firestoreQuotaFailures", failures);
-    await storage.put("firestoreBackoffUntil", Date.now() + delayMs);
+    await storage.put("firestoreBackoffUntil", retryAt);
+    await storage.put("firestoreBackoffNoticeAt", Date.now());
     console.warn("MARCO Firestore quota circuit opened", JSON.stringify({
-      failures, delayMs, retryAt: new Date(Date.now() + delayMs).toISOString()
+      failures, delayMs, retryAt: new Date(retryAt).toISOString()
     }));
   } else if (storage && Object.values(results).some(item => item.ok && !item.skipped)) {
     await storage.put("firestoreQuotaFailures", 0);
