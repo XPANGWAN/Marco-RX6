@@ -543,11 +543,13 @@ async function pollBlogger(env) {
         })
       : [];
     if (!recoverable.length) {
-      console.warn("MARCO Blogger cursor gap has no safely identifiable new posts; preserving cursor", JSON.stringify({
+      console.info("MARCO Blogger cursor gap checked; no posts newer than the acknowledged publication time; preserving cursor safely", JSON.stringify({
         visiblePosts: scanned.length,
         pagesFetched,
-        cursorUpdatedAtPresent: Boolean(cursor.updatedAt),
-        cursorPreserved: true
+        cursorPublishedAtPresent: Boolean(cursor.publishedAt),
+        legacyCursorUpdatedAtPresent: Boolean(cursor.updatedAt),
+        cursorPreserved: true,
+        replayedOldPosts: 0
       }));
       return {
         queued: 0, baseline: false, cursorGap: true,
