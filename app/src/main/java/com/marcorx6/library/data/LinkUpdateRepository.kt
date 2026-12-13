@@ -3,6 +3,7 @@ package com.marcorx6.library.data
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
@@ -20,8 +21,9 @@ internal class LinkUpdateRepository {
         val updates = cachedUpdates ?: loadUpdates().also { cachedUpdates = it }
         if (updates.isEmpty()) return games
         return games.map { game ->
-            val key = normalizePostUrl(game.sourcePostUrl.ifBlank { game.url })
-            val updatedAt = updates[key] ?: return@map game
+            val urlKey = "url:" + normalizePostUrl(game.sourcePostUrl.ifBlank { game.url })
+            val idKey = normalizePostId(game.bloggerPostId).takeIf { it.isNotBlank() }?.let { "id:$it" }
+            val updatedAt = updates[urlKey] ?: idKey?.let(updates::get) ?: return@map game
             game.copy(linkUpdatedAt = maxOf(game.linkUpdatedAt, updatedAt))
         }
     }
@@ -31,18 +33,31 @@ internal class LinkUpdateRepository {
             FirebaseFirestore.getInstance()
                 .collection("linkUpdates")
                 .orderBy("updatedAt", Query.Direction.DESCENDING)
-                .limit(300)
+                .limit(500)
                 .get(),
-            12,
+            15,
             TimeUnit.SECONDS
         )
-        snapshot.documents.mapNotNull { document ->
-            val postUrl = normalizePostUrl(document.getString("postUrl").orEmpty())
-            val updatedAt = document.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
-            if (postUrl.isBlank() || updatedAt <= 0L) null else postUrl to updatedAt
-        }.toMap()
+        buildMap {
+            snapshot.documents.forEach { document ->
+                val updatedAt = document.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                if (updatedAt <= 0L) return@forEach
+                val postUrl = normalizePostUrl(document.getString("postUrl").orEmpty())
+                if (postUrl.isNotBlank()) put("url:$postUrl", updatedAt)
+                val postId = normalizePostId(document.getString("postId").orEmpty())
+                if (postId.isNotBlank()) put("id:$postId", updatedAt)
+            }
+        }
+    }.onFailure {
+        android.util.Log.w("LinkUpdateRepository", "Unable to load shared link-update metadata", it)
     }.getOrDefault(emptyMap())
 
     private fun normalizePostUrl(value: String): String =
-        value.trim().trimEnd('/').lowercase(java.util.Locale.ROOT)
+        value.trim().trimEnd('/').lowercase(Locale.ROOT)
+
+    private fun normalizePostId(value: String): String {
+        val raw = value.trim()
+        if (raw.isBlank()) return ""
+        return Regex("(?:post-)?(\\d+)$").find(raw)?.groupValues?.getOrNull(1) ?: raw
+    }
 }
