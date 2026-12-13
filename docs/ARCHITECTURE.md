@@ -6,10 +6,10 @@
 
 - Android application ID / namespace: `com.marcorx6.library`
 - Language: Kotlin
-- Android SDK: min 24, target/compile 36
+- Android SDK: min 26, target/compile 36
 - Java / Kotlin bytecode target: 17
 - Gradle wrapper/runtime used by CI: 9.8.2
-- Current app version: 8.18 (versionCode 35)
+- Current stable app version: 8.58 (versionCode 75)
 
 ## Source layout
 
@@ -54,7 +54,9 @@ All application sources live under `app/src/main/java/com/marcorx6/library`.
 
 ## Current verified baseline
 
-The GitHub Actions run for commit `969a0e0e947ec27769714111658e7c3ac36dbdb2` completed successfully: unit tests, Android Lint, signed Release APK, Debug APK, signing-certificate comparison, and Release artifact upload all passed.
+- Current stable release: **MARCO RX6 8.58** (versionCode **75**).
+- Stable GitHub Release: https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.58
+- The 8.58 GitHub Actions run `49083855708` completed successfully, including unit tests, Android Lint, signed Release APK, Debug APK, signing-certificate comparison, and upload of ARM64, ARM32, and Universal APKs.
 
 The successful build still reports deprecation warnings. These are technical-debt items, not build failures:
 - Legacy Google Sign-In API usage.
