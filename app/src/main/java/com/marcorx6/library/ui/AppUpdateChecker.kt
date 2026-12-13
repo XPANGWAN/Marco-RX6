@@ -29,31 +29,45 @@ internal class AppUpdateChecker(
     private var updateDialogAlreadyShown = false
     @Volatile private var checkInProgress = false
 
-    /** Reopen a previously confirmed mandatory update before the library UI is created. */
-    fun showCachedRequiredUpdateIfPresent(): Boolean {
+    /** Check cached mandatory state without showing it; startup controls when it appears. */
+    fun hasCachedRequiredUpdate(): Boolean {
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val version = preferences.getString(REQUIRED_UPDATE_VERSION, null)?.trim().orEmpty()
-        if (version.isBlank() || compareVersions(version, BuildConfig.VERSION_NAME) <= 0) return false
+        return version.isNotBlank() && compareVersions(version, BuildConfig.VERSION_NAME) > 0
+    }
+
+    /** Reopen a previously confirmed mandatory update before the library UI is created. */
+    fun showCachedRequiredUpdateIfPresent(): Boolean {
+        if (!hasCachedRequiredUpdate()) return false
+        val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
+        val version = preferences.getString(REQUIRED_UPDATE_VERSION, null)?.trim().orEmpty()
         val notes = preferences.getString(REQUIRED_UPDATE_NOTES, "").orEmpty()
         showFullScreenUpdate(version, preferredVariant(), notes)
         return true
     }
 
-    fun checkAutomatically(force: Boolean = false) {
+    fun checkAutomatically(
+        force: Boolean = false,
+        showDialog: Boolean = true,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
         if (checkInProgress) return
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val lastCheck = preferences.getLong(LAST_CHECK_KEY, 0L)
         if (!force && System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) {
             val cachedVersion = preferences.getString(REQUIRED_UPDATE_VERSION, null)
-            if (!cachedVersion.isNullOrBlank() &&
+            val hasUpdate = !cachedVersion.isNullOrBlank() &&
                 compareVersions(cachedVersion, BuildConfig.VERSION_NAME) > 0
-            ) {
+            if (hasUpdate && showDialog) {
                 val cachedNotes = preferences.getString(REQUIRED_UPDATE_NOTES, "").orEmpty()
                 activity.runOnUiThread {
                     if (!activity.isFinishing && !activity.isDestroyed) {
-                        showFullScreenUpdate(cachedVersion, preferredVariant(), cachedNotes)
+                        showFullScreenUpdate(cachedVersion!!, preferredVariant(), cachedNotes)
                     }
                 }
+            }
+            onComplete?.let { callback ->
+                activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) callback(hasUpdate) }
             }
             return
         }
@@ -61,6 +75,7 @@ internal class AppUpdateChecker(
         checkInProgress = true
         Thread({
             var connection: HttpURLConnection? = null
+            var mandatoryUpdateFound = false
             try {
                 connection = (URL("$UPDATE_API?_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -98,17 +113,25 @@ internal class AppUpdateChecker(
                     .putString(REQUIRED_UPDATE_VERSION, latestVersion)
                     .putString(REQUIRED_UPDATE_NOTES, notes)
                     .apply()
+                mandatoryUpdateFound = true
 
-                activity.runOnUiThread {
-                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                    val variant = preferredVariant()
-                    showFullScreenUpdate(latestVersion, variant, notes)
+                if (showDialog) {
+                    activity.runOnUiThread {
+                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                        val variant = preferredVariant()
+                        showFullScreenUpdate(latestVersion, variant, notes)
+                    }
                 }
             } catch (_: Exception) {
                 // Keep automatic checks silent when offline or when the website is unavailable.
             } finally {
                 connection?.disconnect()
                 checkInProgress = false
+                onComplete?.let { callback ->
+                    activity.runOnUiThread {
+                        if (!activity.isFinishing && !activity.isDestroyed) callback(mandatoryUpdateFound)
+                    }
+                }
             }
         }, "marco-update-check").start()
     }
