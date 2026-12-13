@@ -350,8 +350,12 @@ async function firestoreBatchWrite(env, writes, label) {
     throw new Error("Firestore " + label + " batch write " + response.status + ": " + JSON.stringify(body).slice(0, 400));
   }
   const statuses = Array.isArray(body.status) ? body.status : [];
+  // Create-only notification writes can report FAILED_PRECONDITION (9) when
+  // the deterministic notification document already exists. That is the
+  // expected deduplication result; state-document writes must still fail on 9.
+  const toleratedCodes = label === "link notification" ? new Set([6, 9]) : new Set([6]);
   const failures = statuses.map((status, index) => ({ status, index }))
-    .filter(item => item.status?.code && item.status.code !== 6);
+    .filter(item => item.status?.code && !toleratedCodes.has(item.status.code));
   if (failures.length) {
     throw new Error("Firestore " + label + " batch write failed: " + JSON.stringify(failures).slice(0, 500));
   }
