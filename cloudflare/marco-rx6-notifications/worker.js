@@ -750,26 +750,41 @@ export default {
   async scheduled(_event, env, ctx) {
     ctx.waitUntil((async () => {
       const runStage = async (name, operation) => {
+        const startedAt = Date.now();
         try {
           const result = await operation();
-          console.log("MARCO push stage complete", JSON.stringify({ stage: name, result }));
-          return { ok: true, result };
+          console.log("MARCO push stage complete", JSON.stringify({
+            stage: name, durationMs: Date.now() - startedAt, result
+          }));
+          return { ok: true, durationMs: Date.now() - startedAt, result };
         } catch (error) {
           console.error("MARCO push stage failed", JSON.stringify({
             stage: name,
+            durationMs: Date.now() - startedAt,
             error: error?.message || String(error),
             stack: error?.stack || ""
           }));
-          return { ok: false, error: error?.message || String(error) };
+          return { ok: false, durationMs: Date.now() - startedAt, error: error?.message || String(error) };
         }
       };
-      // Deliver queued notifications FIRST. Discovery is secondary work and must
-      // never delay existing pushes, especially the new Blogger link scan.
-      const delivery = await runStage("fcm_delivery", () => deliverPending(env));
-      const blogger = await runStage("blogger_discovery", () => pollBlogger(env));
-      const linkUpdates = await runStage("link_update_discovery", () => pollLinkUpdates(env));
-      const appUpdate = await runStage("app_update_discovery", () => pollAppUpdate(env));
-      console.log("MARCO push cycle complete", JSON.stringify({ delivery, blogger, linkUpdates, appUpdate }));
+
+      // Flush notifications that were already queued before doing discovery.
+      const initialDelivery = await runStage("fcm_delivery_initial", () => deliverPending(env));
+
+      // Discover new posts, link changes, and app releases concurrently so a
+      // slow feed cannot serialize the other discovery stages.
+      const [blogger, linkUpdates, appUpdate] = await Promise.all([
+        runStage("blogger_discovery", () => pollBlogger(env)),
+        runStage("link_update_discovery", () => pollLinkUpdates(env)),
+        runStage("app_update_discovery", () => pollAppUpdate(env))
+      ]);
+
+      // Immediately deliver notifications created during this same cron run;
+      // don't make freshly discovered games wait for the next scheduled minute.
+      const discoveryDelivery = await runStage("fcm_delivery_after_discovery", () => deliverPending(env));
+      console.log("MARCO push cycle complete", JSON.stringify({
+        initialDelivery, blogger, linkUpdates, appUpdate, discoveryDelivery
+      }));
     })());
   }
 };
