@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.53: bounded Worker polling and corrected cover badge placement.
+    // MARCO 8.54: Blogger cursor-gap recovery, bounded link-update writes and reliable mandatory update checks.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 70
-        versionName = "8.53"
+        versionCode = 71
+        versionName = "8.54"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
