@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.50: reliable first-link detection and stable cross-device update badges.
+    // MARCO 8.51: resilient link-update identity matching and visible card indicators.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 67
-        versionName = "8.50"
+        versionCode = 68
+        versionName = "8.51"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 

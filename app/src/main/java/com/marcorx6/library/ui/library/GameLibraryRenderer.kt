@@ -409,28 +409,8 @@ internal class GameLibraryRenderer(
                     )
                 }
                 val linkUpdateAge = System.currentTimeMillis() - game.linkUpdatedAt
-                if (game.linkUpdatedAt > 0L && linkUpdateAge in 0..(30L * 24L * 60L * 60L * 1000L)) {
-                    val linkUpdatedBadge = TextView(activity).apply {
-                        text = tr("رابط محدّث")
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                        textSize = 9f
-                        setTextColor(Color.WHITE)
-                        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-                        gravity = Gravity.CENTER
-                        setPadding(dp(8), dp(4), dp(8), dp(4))
-                        background = GradientDrawable().apply {
-                            setColor(Color.rgb(28, 132, 86))
-                            cornerRadius = dp(9).toFloat()
-                        }
-                    }
-                    imageFrame.addView(
-                        linkUpdatedBadge,
-                        FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
-                            leftMargin = dp(7)
-                            bottomMargin = dp(7)
-                        }
-                    )
-                }
+                val hasRecentLinkUpdate = game.linkUpdatedAt > 0L &&
+                    linkUpdateAge in 0..(30L * 24L * 60L * 60L * 1000L)
                 if (game.isFavorite) {
                     val favoriteBadge = ImageView(activity).apply {
                         setImageResource(com.marcorx6.library.R.drawable.ic_nav_favorites)
@@ -481,6 +461,30 @@ internal class GameLibraryRenderer(
                     textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                     setPadding(dp(3), dp(7), dp(3), dp(3))
                 })
+
+                // Keep the update indicator in its own row below the cover so it
+                // remains visible on every card size and never overlaps other badges.
+                if (hasRecentLinkUpdate) {
+                    val linkUpdatedBadge = TextView(activity).apply {
+                        text = tr("رابط محدّث")
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        textSize = 9f
+                        setTextColor(Color.WHITE)
+                        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                        gravity = Gravity.CENTER
+                        setPadding(dp(9), dp(4), dp(9), dp(4))
+                        background = GradientDrawable().apply {
+                            setColor(Color.rgb(28, 132, 86))
+                            cornerRadius = dp(9).toFloat()
+                        }
+                    }
+                    card.addView(linkUpdatedBadge, LinearLayout.LayoutParams(-2, -2).apply {
+                        gravity = Gravity.START
+                        marginStart = dp(3)
+                        topMargin = dp(2)
+                        bottomMargin = dp(3)
+                    })
+                }
 
                 val meta = listOf(game.genre, game.releaseYear)
                     .map { it.trim() }.filter { it.isNotBlank() }.joinToString(" • ")
