@@ -751,7 +751,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleDownloadNotificationIntent() {
-        val pushType = intent.getStringExtra("push_type")
+        // Firebase's native background notification tray path adds the original
+        // data keys, while foreground service notifications use the push_ prefix.
+        // Accept both contracts so taps behave identically in either app state.
+        fun pushValue(key: String): String? =
+            intent.getStringExtra("push_$key") ?: intent.getStringExtra(key)
+
+        val pushType = pushValue("type")
         if (pushType == "blog_game" || pushType == "game") {
             if (!startupReady) {
                 com.marcorx6.library.AppDiagnostics.log(
@@ -759,22 +765,25 @@ class MainActivity : ComponentActivity() {
                 )
                 return
             }
-            val gameName = intent.getStringExtra("push_gameName").orEmpty()
-            val platform = intent.getStringExtra("push_platform").orEmpty()
-            val postUrl = intent.getStringExtra("push_postUrl").orEmpty()
-            // Consume the payload before navigation so returning to MARCO cannot reopen it.
-            listOf("push_type", "push_gameName", "push_platform", "push_postUrl").forEach { key -> intent.removeExtra(key) }
+            val gameName = pushValue("gameName").orEmpty()
+            val platform = pushValue("platform").orEmpty()
+            val postUrl = pushValue("postUrl").orEmpty()
+            listOf("type", "gameName", "platform", "postUrl").forEach { key ->
+                intent.removeExtra("push_$key")
+                intent.removeExtra(key)
+            }
             window.decorView.post {
                 if (!isFinishing && !isDestroyed) openGameNotification(gameName, platform, postUrl)
             }
             return
         }
         if (pushType == "app_update") {
-            val releaseUrl = intent.getStringExtra("push_releaseUrl")
+            val releaseUrl = pushValue("releaseUrl")
                 ?: "https://marcorx6app.dpdns.org/#download"
-            // Consume the extras first to prevent reopening the browser on return.
             intent.removeExtra("push_type")
+            intent.removeExtra("type")
             intent.removeExtra("push_releaseUrl")
+            intent.removeExtra("releaseUrl")
             val uri = android.net.Uri.parse(releaseUrl)
             if (uri.scheme == "https" && uri.host == "marcorx6app.dpdns.org") {
                 window.decorView.post {
@@ -785,6 +794,26 @@ class MainActivity : ComponentActivity() {
                             ))
                         } catch (error: android.content.ActivityNotFoundException) {
                             android.util.Log.e("MarcoPush", "No browser can open the official update page", error)
+                        }
+                    }
+                }
+            }
+            return
+        }
+        if (pushType == "link_update") {
+            val postUrl = pushValue("postUrl").orEmpty()
+            listOf("type", "postUrl", "newDownloadUrl", "linkUpdateId").forEach { key ->
+                intent.removeExtra("push_$key")
+                intent.removeExtra(key)
+            }
+            val uri = android.net.Uri.parse(postUrl)
+            if (uri.scheme == "https") {
+                window.decorView.post {
+                    if (!isFinishing && !isDestroyed) {
+                        runCatching {
+                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                        }.onFailure {
+                            android.util.Log.e("MarcoPush", "Unable to open updated game links", it)
                         }
                     }
                 }
