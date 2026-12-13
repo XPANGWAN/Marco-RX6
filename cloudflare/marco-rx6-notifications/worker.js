@@ -6,8 +6,9 @@
  */
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
-const MAX_FEED_PAGES_PER_RUN = 20;
-const MAX_PENDING_PER_RUN = 25;
+const MAX_FEED_PAGES_PER_RUN = 2;
+const MAX_PENDING_PER_RUN = 8;
+const MAX_LINK_UPDATES_PER_RUN = 1;
 let tokenCache = { value: "", expiresAt: 0 };
 
 function base64Url(bytes) {
@@ -394,7 +395,7 @@ async function pollLinkUpdates(env) {
   // On a first-time baseline, cap writes per minute. Remaining posts are
   // picked up on the next cron without exhausting the invocation subrequest budget.
   let baselineWrites = 0;
-  const MAX_BASELINE_WRITES_PER_RUN = 10;
+  const MAX_BASELINE_WRITES_PER_RUN = 3;
   for (const post of posts) {
     const watchId = (await sha256(post.id)).slice(0, 40);
     const linkHash = await sha256(JSON.stringify(post.downloadLinks));
@@ -413,8 +414,12 @@ async function pollLinkUpdates(env) {
     }
   }
   if (!changed.length) return { scanned: posts.length, changed: 0, baseline, baselineDeferred, queued: 0 };
+  // Process one changed game per minute. Unprocessed snapshots remain untouched,
+  // so they are safely picked up on the next cron without exceeding the Worker budget.
+  const changesToProcess = changed.slice(0, MAX_LINK_UPDATES_PER_RUN);
+  const deferredChanges = changed.length - changesToProcess.length;
   const users = await optedInUsers(env, "link_update");
-  for (const item of changed) {
+  for (const item of changesToProcess) {
     for (const userId of users) {
       await queueLinkUpdate(env, userId, item.post, item.links, item.linkHash, item.updateId);
     }
@@ -422,7 +427,7 @@ async function pollLinkUpdates(env) {
     await publishLinkUpdate(env, item.updateId, item.post, item.links, item.linkHash);
     await saveLinkWatch(env, item.updateId, item.post, item.linkHash);
   }
-  return { scanned: posts.length, changed: changed.length, baseline, baselineDeferred, optedInUsers: users.length, queued: changed.length * users.length };
+  return { scanned: posts.length, changed: changesToProcess.length, deferredChanges, baseline, baselineDeferred, optedInUsers: users.length, queued: changesToProcess.length * users.length };
 }
 
 async function pollBlogger(env) {
@@ -783,7 +788,7 @@ export default {
       return Response.json({
         service: "marco-rx6-notifications",
         status: "ready",
-        build: "v8-52-subrequest-image-quality-2026-12-13"
+        build: "v8-53-bounded-worker-cover-badges-2026-12-13"
       });
     }
     return new Response("Use the scheduled trigger.", { status: 200 });
