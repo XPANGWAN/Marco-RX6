@@ -126,10 +126,10 @@ function fullSizeBloggerImage(value) {
   try {
     const url = new URL(decoded);
     if (!/(^|\.)googleusercontent\.com$/i.test(url.hostname)) return decoded;
-    // Blogger feed thumbnails commonly use /s72-c/; request a full-size cover.
-    url.pathname = url.pathname.replace(/\/s\d+(?:-[a-z0-9-]+)?\//i, "/s2048/");
-    url.pathname = url.pathname.replace(/\/w\d+-h\d+(?:-[a-z0-9-]+)?\//i, "/s2048/");
-    url.pathname = url.pathname.replace(/\/s\d+(?:-[a-z0-9-]+)?$/i, "/s2048");
+    // Blogger's s0 variant requests the original uploaded image. Rewriting
+    // s72-c thumbnails to s2048 still left some expanded notification covers soft.
+    url.pathname = url.pathname.replace(/\/(?:s\d+(?:-[a-z0-9-]+)?|w\d+-h\d+(?:-[a-z0-9-]+)?)\//i, "/s0/");
+    url.pathname = url.pathname.replace(/\/s\d+(?:-[a-z0-9-]+)?$/i, "/s0");
     url.search = url.search.replace(/([?&])(?:w|h|s)=\d+/gi, "$1");
     url.hash = "";
     return url.toString();
@@ -297,9 +297,39 @@ function extractDownloadLinks(entry) {
   }
   return links.sort();
 }
-async function getLinkWatch(env, id) {
-  const result = await google(env, "linkWatch/" + encodeURIComponent(id));
-  return result.body?.fields || null;
+async function getLinkWatches(env, postIds) {
+  // Read link-watch snapshots in two bounded Firestore IN queries instead of
+  // issuing one document GET per Blogger post (which exhausted Worker subrequests).
+  const token = await accessToken(env);
+  const snapshots = new Map();
+  for (let offset = 0; offset < postIds.length; offset += 30) {
+    const batch = postIds.slice(offset, offset + 30);
+    if (!batch.length) continue;
+    const response = await fetch(
+      "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents:runQuery",
+      {
+        method: "POST",
+        headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+        body: JSON.stringify({ structuredQuery: {
+          from: [{ collectionId: "linkWatch" }],
+          where: { fieldFilter: {
+            field: { fieldPath: "postId" },
+            op: "IN",
+            value: { arrayValue: { values: batch.map(postId => ({ stringValue: postId })) } }
+          } },
+          limit: batch.length
+        } })
+      }
+    );
+    const body = await response.json();
+    if (!response.ok) throw new Error("Firestore link-watch batch query " + response.status + ": " + JSON.stringify(body).slice(0, 400));
+    for (const item of body) {
+      const document = item.document;
+      const postId = document?.fields?.postId?.stringValue;
+      if (postId) snapshots.set(postId, document.fields);
+    }
+  }
+  return snapshots;
 }
 async function saveLinkWatch(env, id, post, linkHash) {
   const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/linkWatch/" + encodeURIComponent(id), {
@@ -359,19 +389,30 @@ async function pollLinkUpdates(env) {
   }).filter(Boolean);
   const changed = [];
   let baseline = 0;
+  let baselineDeferred = 0;
+  const snapshots = await getLinkWatches(env, posts.map(post => post.id));
+  // On a first-time baseline, cap writes per minute. Remaining posts are
+  // picked up on the next cron without exhausting the invocation subrequest budget.
+  let baselineWrites = 0;
+  const MAX_BASELINE_WRITES_PER_RUN = 10;
   for (const post of posts) {
     const watchId = (await sha256(post.id)).slice(0, 40);
     const linkHash = await sha256(JSON.stringify(post.downloadLinks));
-    const previous = await getLinkWatch(env, watchId);
+    const previous = snapshots.get(post.id);
     const previousHash = previous?.linkHash?.stringValue || "";
     if (!previousHash) {
-      await saveLinkWatch(env, watchId, post, linkHash);
-      baseline++;
+      if (baselineWrites < MAX_BASELINE_WRITES_PER_RUN) {
+        await saveLinkWatch(env, watchId, post, linkHash);
+        baselineWrites++;
+        baseline++;
+      } else {
+        baselineDeferred++;
+      }
     } else if (previousHash !== linkHash) {
       changed.push({ post, links: post.downloadLinks, linkHash, updateId: watchId });
     }
   }
-  if (!changed.length) return { scanned: posts.length, changed: 0, baseline, queued: 0 };
+  if (!changed.length) return { scanned: posts.length, changed: 0, baseline, baselineDeferred, queued: 0 };
   const users = await optedInUsers(env, "link_update");
   for (const item of changed) {
     for (const userId of users) {
@@ -381,7 +422,7 @@ async function pollLinkUpdates(env) {
     await publishLinkUpdate(env, item.updateId, item.post, item.links, item.linkHash);
     await saveLinkWatch(env, item.updateId, item.post, item.linkHash);
   }
-  return { scanned: posts.length, changed: changed.length, baseline, optedInUsers: users.length, queued: changed.length * users.length };
+  return { scanned: posts.length, changed: changed.length, baseline, baselineDeferred, optedInUsers: users.length, queued: changed.length * users.length };
 }
 
 async function pollBlogger(env) {
@@ -742,7 +783,7 @@ export default {
       return Response.json({
         service: "marco-rx6-notifications",
         status: "ready",
-        build: "link-update-tracker-2026-12-13"
+        build: "v8-52-subrequest-image-quality-2026-12-13"
       });
     }
     return new Response("Use the scheduled trigger.", { status: 200 });
@@ -779,9 +820,14 @@ export default {
         runStage("app_update_discovery", () => pollAppUpdate(env))
       ]);
 
-      // Immediately deliver notifications created during this same cron run;
-      // don't make freshly discovered games wait for the next scheduled minute.
-      const discoveryDelivery = await runStage("fcm_delivery_after_discovery", () => deliverPending(env));
+      // Only perform the second Firestore delivery scan when discovery actually
+      // queued work. Avoid burning another pair of queries on empty cron cycles.
+      const hasNewNotifications = [blogger, linkUpdates, appUpdate].some(
+        stage => stage.ok && Number(stage.result?.queued || 0) > 0
+      );
+      const discoveryDelivery = hasNewNotifications
+        ? await runStage("fcm_delivery_after_discovery", () => deliverPending(env))
+        : { ok: true, skipped: true, reason: "no_new_notifications" };
       console.log("MARCO push cycle complete", JSON.stringify({
         initialDelivery, blogger, linkUpdates, appUpdate, discoveryDelivery
       }));
