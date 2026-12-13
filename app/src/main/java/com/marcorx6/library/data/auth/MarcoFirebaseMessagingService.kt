@@ -48,6 +48,10 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
                 val version = data["version"]?.takeIf { it.isNotBlank() }
                 if (version != null) "app_update:$version" else rawNotificationKey
             }
+            "link_update" -> {
+                val updateId = data["linkUpdateId"]?.takeIf { it.isNotBlank() }
+                if (updateId != null) "link_update:$updateId" else rawNotificationKey
+            }
             "blog_game", "game" -> {
                 // One physical phone can temporarily be registered under more than
                 // one Firebase user. Those user-scoped documents can describe the
