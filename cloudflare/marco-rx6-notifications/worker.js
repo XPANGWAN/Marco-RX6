@@ -342,7 +342,10 @@ async function pollLinkUpdates(env) {
   const posts = (feed?.feed?.entry || []).map(entry => {
     const post = parsePost(entry);
     return post ? { ...post, downloadLinks: extractDownloadLinks(entry) } : null;
-  }).filter(post => post && post.downloadLinks.length);
+  // Keep posts with an empty detected-link set in the baseline too. Otherwise,
+  // the first time a link is added to a previously linkless/unsupported post
+  // it is incorrectly treated as a first-seen baseline and no alert is sent.
+  }).filter(Boolean);
   const changed = [];
   let baseline = 0;
   for (const post of posts) {
