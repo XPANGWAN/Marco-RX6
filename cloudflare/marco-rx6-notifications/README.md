@@ -7,7 +7,7 @@ A clean Cloudflare Worker for scheduled Blogger discovery and Firebase Cloud Mes
 - Worker name: `marco-rx6-notifications`
 - Build directory: `cloudflare/marco-rx6-notifications`
 - Deploy command: `npx wrangler deploy`
-- Cron: `*/1 * * * *`
+- Cron: `*/1 * * * *` (keeps the poller initialized); Durable Object alarm: every 30 seconds
 - Required encrypted secret: `FCM_SERVICE_ACCOUNT_JSON`
 
 The JSON secret must be a Google service-account key from project
