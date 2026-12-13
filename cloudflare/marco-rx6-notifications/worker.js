@@ -11,6 +11,7 @@ const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
 let tokenCache = { value: "", expiresAt: 0 };
 let deviceDocsCache = { value: null, expiresAt: 0, pending: null };
+const userDeviceCache = new Map();
 
 function base64Url(bytes) {
   let binary = "";
@@ -177,7 +178,30 @@ function parsePost(entry) {
   const publishedAt = entry?.published?.$t || "";
   return id && title ? { id, title: title.slice(0, 120), link, imageUrl, platform, publishedAt } : null;
 }
-async function getBlogCursor(env) {
+async function getBlogCursor(env, storage, fallbackPost) {
+  if (storage) {
+    const cached = await storage.get("bloggerCursor:v1");
+    if (cached && cached.id) return cached;
+    try {
+      const legacy = await google(env, "notificationControl/blogger");
+      const cursor = {
+        id: legacy.body?.fields?.lastPostId?.stringValue || "",
+        publishedAt: legacy.body?.fields?.lastPostPublishedAt?.stringValue || "",
+        updatedAt: legacy.body?.fields?.updatedAt?.timestampValue || ""
+      };
+      if (cursor.id) {
+        await storage.put("bloggerCursor:v1", cursor);
+        console.log("MARCO Blogger cursor migrated to Durable Object storage");
+        return cursor;
+      }
+    } catch (error) {
+      if (!(/\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(error?.message || String(error)))) throw error;
+      console.warn("MARCO Blogger cursor migration blocked by Firestore quota; using feed baseline", error?.message || String(error));
+    }
+    const baseline = { id: fallbackPost?.id || "", publishedAt: fallbackPost?.publishedAt || "", updatedAt: "" };
+    if (baseline.id) await storage.put("bloggerCursor:v1", baseline);
+    return baseline;
+  }
   const result = await google(env, "notificationControl/blogger");
   return {
     id: result.body?.fields?.lastPostId?.stringValue || "",
@@ -185,7 +209,9 @@ async function getBlogCursor(env) {
     updatedAt: result.body?.fields?.updatedAt?.timestampValue || ""
   };
 }
-async function saveBlogCursor(env, postId, publishedAt = "") {
+async function saveBlogCursor(env, storage, postId, publishedAt = "") {
+  const cursor = { id: postId, publishedAt: publishedAt || "", updatedAt: new Date().toISOString() };
+  if (storage) { await storage.put("bloggerCursor:v1", cursor); return; }
   const token = await accessToken(env);
   const response = await fetch(
     "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/notificationControl/blogger?updateMask.fieldPaths=lastPostId&updateMask.fieldPaths=lastPostPublishedAt&updateMask.fieldPaths=updatedAt",
@@ -195,7 +221,7 @@ async function saveBlogCursor(env, postId, publishedAt = "") {
       body: JSON.stringify({ fields: {
         lastPostId: { stringValue: postId },
         lastPostPublishedAt: { stringValue: publishedAt || "" },
-        updatedAt: { timestampValue: new Date().toISOString() }
+        updatedAt: { timestampValue: cursor.updatedAt }
       } })
     }
   );
@@ -511,11 +537,11 @@ async function pollLinkUpdates(env) {
   return { scanned: posts.length, changed: changesToProcess.length, deferredChanges, baseline, baselineDeferred, optedInUsers: users.length, queued: changesToProcess.length * users.length };
 }
 
-async function pollBlogger(env) {
+async function pollBlogger(env, storage) {
   const firstPage = await fetchBloggerPage(1);
   if (!firstPage.length) return { queued: 0, baseline: false };
   const newest = firstPage[0];
-  const cursor = await getBlogCursor(env);
+  const cursor = await getBlogCursor(env, storage, newest);
   const previous = cursor.id;
   console.log("MARCO Blogger feed diagnostic", JSON.stringify({
     entries: firstPage.length,
@@ -526,7 +552,7 @@ async function pollBlogger(env) {
     cursorUpdatedAtPresent: Boolean(cursor.updatedAt)
   }));
   if (!previous) {
-    await saveBlogCursor(env, newest.id, newest.publishedAt);
+    await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
     return { queued: 0, baseline: true };
   }
 
@@ -615,6 +641,9 @@ async function pollBlogger(env) {
   return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
 }
 async function listDevices(env, userId, notificationType) {
+  const cacheKey = String(userId) + ":" + String(notificationType || "default");
+  const cached = userDeviceCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) return cached.value;
   const token = await accessToken(env);
   const response = await fetch(
     "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/users/" + encodeURIComponent(userId) + "/devices",
@@ -635,7 +664,12 @@ async function listDevices(env, userId, notificationType) {
   // Send only once per distinct FCM token.
   const uniqueTokens = new Map();
   for (const device of eligible) uniqueTokens.set(readString(device, "token"), device);
-  return [...uniqueTokens.values()];
+  const result = [...uniqueTokens.values()];
+  userDeviceCache.set(cacheKey, { value: result, expiresAt: Date.now() + 60_000 });
+  if (userDeviceCache.size > 500) {
+    for (const [key, entry] of userDeviceCache) if (Date.now() >= entry.expiresAt) userDeviceCache.delete(key);
+  }
+  return result;
 }
 async function setPushStatus(env, documentName, status) {
   const name = documentName.replace(/^projects\/marco-rx6-v2\/databases\/\(default\)\/documents\//, "");
@@ -751,11 +785,26 @@ async function getLatestRelease() {
   }
   return { tag: decodeURIComponent(tag), name: (title || decodeURIComponent(tag)).slice(0, 100), url: "https://marcorx6app.dpdns.org/#download" };
 }
-async function getAppUpdateCursor(env) {
+async function getAppUpdateCursor(env, storage, fallbackTag = "") {
+  if (storage) {
+    const cached = await storage.get("appUpdateCursor:v1");
+    if (cached) return cached;
+    try {
+      const result = await google(env, "notificationControl/appUpdates");
+      const legacy = result.body?.fields?.lastReleaseTag?.stringValue || "";
+      if (legacy) { await storage.put("appUpdateCursor:v1", legacy); return legacy; }
+    } catch (error) {
+      if (!(/\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(error?.message || String(error)))) throw error;
+      console.warn("MARCO app-update cursor migration blocked by Firestore quota; using current release baseline", error?.message || String(error));
+    }
+    if (fallbackTag) await storage.put("appUpdateCursor:v1", fallbackTag);
+    return fallbackTag;
+  }
   const result = await google(env, "notificationControl/appUpdates");
   return result.body?.fields?.lastReleaseTag?.stringValue || "";
 }
-async function saveAppUpdateCursor(env, tag) {
+async function saveAppUpdateCursor(env, storage, tag) {
+  if (storage) { await storage.put("appUpdateCursor:v1", tag); return; }
   const token = await accessToken(env);
   const response = await fetch(
     "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/notificationControl/appUpdates?updateMask.fieldPaths=lastReleaseTag&updateMask.fieldPaths=updatedAt",
@@ -795,11 +844,11 @@ async function queueAppUpdate(env, userId, release) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
 }
-async function pollAppUpdate(env) {
+async function pollAppUpdate(env, storage) {
   const release = await getLatestRelease();
-  const previous = await getAppUpdateCursor(env);
+  const previous = await getAppUpdateCursor(env, storage, release.tag);
   if (!previous) {
-    await saveAppUpdateCursor(env, release.tag);
+    await saveAppUpdateCursor(env, storage, release.tag);
     return { queued: 0, baseline: true, version: release.tag };
   }
   if (previous === release.tag) return { queued: 0, baseline: false, unchanged: true };
@@ -891,9 +940,9 @@ async function runPushCycle(env, storage) {
     fcm_delivery: 30_000
   };
   const operations = {
-    blogger_discovery: () => pollBlogger(env),
+    blogger_discovery: () => pollBlogger(env, storage),
     link_update_discovery: () => pollLinkUpdates(env),
-    app_update_discovery: () => pollAppUpdate(env),
+    app_update_discovery: () => pollAppUpdate(env, storage),
     fcm_delivery: () => deliverPending(env)
   };
   const backoffUntil = storage ? Number(await storage.get("firestoreBackoffUntil") || 0) : 0;
