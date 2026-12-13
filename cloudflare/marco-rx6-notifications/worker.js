@@ -752,13 +752,13 @@ export default {
           return { ok: false, error: error?.message || String(error) };
         }
       };
-      // A Blogger outage must never prevent already-queued FCM messages from
-      // being delivered. Each pipeline stage is isolated and reports its result.
+      // Deliver queued notifications FIRST. Discovery is secondary work and must
+      // never delay existing pushes, especially the new Blogger link scan.
+      const delivery = await runStage("fcm_delivery", () => deliverPending(env));
       const blogger = await runStage("blogger_discovery", () => pollBlogger(env));
       const linkUpdates = await runStage("link_update_discovery", () => pollLinkUpdates(env));
       const appUpdate = await runStage("app_update_discovery", () => pollAppUpdate(env));
-      const delivery = await runStage("fcm_delivery", () => deliverPending(env));
-      console.log("MARCO push cycle complete", JSON.stringify({ blogger, linkUpdates, appUpdate, delivery }));
+      console.log("MARCO push cycle complete", JSON.stringify({ delivery, blogger, linkUpdates, appUpdate }));
     })());
   }
 };
