@@ -9,8 +9,31 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
-const WORKER_BUILD_ID = "v8-65-one-minute-push-cycle-2026-12-13";
+const WORKER_BUILD_ID = "v8-66-native-background-push-2026-12-13";
 const MAX_PUSH_ATTEMPTS = 12;
+export function buildFcmMessage(token, data) {
+  const title = String(data?.title || "MARCO RX6").slice(0, 80);
+  const body = String(data?.body || data?.gameName || "لديك إشعار جديد").slice(0, 180);
+  const notification = { title, body };
+  const imageUrl = String(data?.imageUrl || "");
+  if (/^https:\/\//i.test(imageUrl)) notification.image = imageUrl;
+  return {
+    message: {
+      token,
+      data,
+      notification,
+      android: {
+        priority: "HIGH",
+        ttl: "86400s",
+        notification: {
+          channel_id: "marco_social_updates",
+          click_action: "com.marcorx6.library.OPEN_PUSH_NOTIFICATION",
+          sound: "default"
+        }
+      }
+    }
+  };
+}
 export function pushRetryDelayMs(attempt) {
   return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
 }
@@ -803,7 +826,7 @@ async function sendOne(env, notification, storage) {
     const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
       method: "POST",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-      body: JSON.stringify({ message: { token: fcmToken, data, android: { priority: "high", ttl: "86400s" } } })
+      body: JSON.stringify(buildFcmMessage(fcmToken, data))
     });
     const responseText = await response.text();
     if (response.ok) {
