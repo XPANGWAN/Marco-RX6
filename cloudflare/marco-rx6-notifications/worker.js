@@ -264,10 +264,21 @@ function extractDownloadLinks(entry) {
   const html = String(entry?.content?.$t || entry?.summary?.$t || "");
   if (!html) return [];
   const sections = [];
-  const sectionPattern = /<h[1-6]\b[^>]*>\s*(?:روابط\s*(?:التحميل|التنزيل)|تحميل\s*اللعبة|download\s*links?)\s*:?\s*<\/h[1-6]>([\s\S]*?)(?=<h[1-6]\b|$)/gi;
+  const sectionPattern = /<h[1-6]\b[^>]*>\s*(?:روابط\s*(?:التحميل|التنزيل)(?:\s*المباشرة)?|تحميل\s*اللعبة|download\s*links?)\s*:?\s*<\/h[1-6]>([\s\S]*?)(?=<h[1-6]\b|$)/gi;
   for (const match of html.matchAll(sectionPattern)) sections.push(match[1]);
-  const knownHosts = ["mediafire.com","mega.nz","mega.co.nz","drive.google.com","pixeldrain.com","1fichier.com","gofile.io","terabox.com","send.cm","krakenfiles.com","filecrypt.cc"];
-  const terms = ["تحميل","تنزيل","download","direct link","رابط مباشر","رابط التحميل","game","update","pkg","iso","part"];
+  const knownHosts = [
+    "mediafire.com","mega.nz","mega.co.nz","drive.google.com","docs.google.com",
+    "pixeldrain.com","1fichier.com","uptobox.com","rapidgator.net","4shared.com",
+    "gofile.io","terabox.com","1024tera.com","send.cm","katfile.com","userscloud.com",
+    "qiwi.gg","krakenfiles.com","filecrypt.cc"
+  ];
+  const terms = [
+    "تحميل","تنزيل","download","direct link","رابط مباشر","رابط التحميل",
+    "التحديث","الباتش","باتش","ملف اللعبة","رابط اللعبة","game","update","dlc",
+    "mediafire","mega","google drive","drive.google","pixeldrain","1fichier",
+    "uptobox","rapidgator","uploaded","filecrypt","4shared","gofile","terabox",
+    "send.cm","katfile","userscloud"
+  ];
   const links = [];
   const anchorPattern = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
   for (const match of html.matchAll(anchorPattern)) {
@@ -278,7 +289,7 @@ function extractDownloadLinks(entry) {
     const label = decodeHtml(match[2].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().toLowerCase();
     const inSection = sections.some(section => section.includes(match[0]));
     const knownHost = knownHosts.some(value => host === value || host.endsWith("." + value));
-    const directFile = /\.(?:zip|7z|rar|iso|pkg|bin|cue|chd)(?:$|[?#])/i.test(href);
+    const directFile = /\.(?:zip|7z|rar|iso|pkg|bin|cue|chd|nsp|xci|torrent|apk|xapk|apks)(?:$|[?#])/i.test(href);
     if (inSection || knownHost || directFile || terms.some(term => label.includes(term))) {
       const safe = decodeHtml(href).trim();
       if (!links.includes(safe)) links.push(safe);
