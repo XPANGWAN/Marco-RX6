@@ -264,21 +264,21 @@ function extractDownloadLinks(entry) {
   const html = String(entry?.content?.$t || entry?.summary?.$t || "");
   if (!html) return [];
   const sections = [];
-  const sectionPattern = /<h[1-6]\\b[^>]*>\\s*(?:روابط\\s*(?:التحميل|التنزيل)|تحميل\\s*اللعبة|download\\s*links?)\\s*:?\\s*<\\/h[1-6]>([\\s\\S]*?)(?=<h[1-6]\\b|$)/gi;
+  const sectionPattern = /<h[1-6]\b[^>]*>\s*(?:روابط\s*(?:التحميل|التنزيل)|تحميل\s*اللعبة|download\s*links?)\s*:?\s*<\/h[1-6]>([\s\S]*?)(?=<h[1-6]\b|$)/gi;
   for (const match of html.matchAll(sectionPattern)) sections.push(match[1]);
   const knownHosts = ["mediafire.com","mega.nz","mega.co.nz","drive.google.com","pixeldrain.com","1fichier.com","gofile.io","terabox.com","send.cm","krakenfiles.com","filecrypt.cc"];
   const terms = ["تحميل","تنزيل","download","direct link","رابط مباشر","رابط التحميل","game","update","pkg","iso","part"];
   const links = [];
-  const anchorPattern = /<a\\b([^>]*)>([\\s\\S]*?)<\\/a\\s*>/gi;
+  const anchorPattern = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
   for (const match of html.matchAll(anchorPattern)) {
-    const href = match[1].match(/\\bhref\\s*=\\s*(["'])(.*?)\\1/i)?.[2] || "";
-    if (!/^https:\\/\\//i.test(href)) continue;
+    const href = match[1].match(/\bhref\s*=\s*(["'])(.*?)\1/i)?.[2] || "";
+    if (!/^https:\/\//i.test(href)) continue;
     let host = "";
     try { host = new URL(decodeHtml(href)).hostname.toLowerCase(); } catch { continue; }
-    const label = decodeHtml(match[2].replace(/<[^>]*>/g, " ")).replace(/\\s+/g, " ").trim().toLowerCase();
+    const label = decodeHtml(match[2].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().toLowerCase();
     const inSection = sections.some(section => section.includes(match[0]));
     const knownHost = knownHosts.some(value => host === value || host.endsWith("." + value));
-    const directFile = /\\.(?:zip|7z|rar|iso|pkg|bin|cue|chd)(?:$|[?#])/i.test(href);
+    const directFile = /\.(?:zip|7z|rar|iso|pkg|bin|cue|chd)(?:$|[?#])/i.test(href);
     if (inSection || knownHost || directFile || terms.some(term => label.includes(term))) {
       const safe = decodeHtml(href).trim();
       if (!links.includes(safe)) links.push(safe);
