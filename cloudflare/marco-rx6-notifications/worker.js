@@ -9,6 +9,10 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 3;
 const MAX_LINK_UPDATES_PER_RUN = 1;
+const MAX_PUSH_ATTEMPTS = 12;
+export function pushRetryDelayMs(attempt) {
+  return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
+}
 let tokenCache = { value: "", expiresAt: 0 };
 let deviceDocsCache = { value: null, expiresAt: 0, pending: null };
 const userDeviceCache = new Map();
@@ -681,7 +685,7 @@ async function setPushStatus(env, documentName, status) {
   const token = await accessToken(env);
   const response = await fetch(
     "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + name +
-    "?updateMask.fieldPaths=pushStatus&updateMask.fieldPaths=pushAttemptAt",
+    "?updateMask.fieldPaths=pushStatus&updateMask.fieldPaths=pushAttemptAt&updateMask.fieldPaths=pushNextAttemptAt&updateMask.fieldPaths=pushLastError",
     {
       method: "PATCH",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
@@ -693,6 +697,46 @@ async function setPushStatus(env, documentName, status) {
   );
   if (!response.ok) throw new Error("Unable to update notification status: " + response.status);
 }
+async function schedulePushRetry(env, notification, error, reason = "send_failed") {
+  const previousAttempts = Number(
+    notification.fields?.pushAttemptCount?.integerValue ||
+    notification.fields?.pushAttemptCount?.stringValue || 0
+  );
+  const attempts = previousAttempts + 1;
+  const documentPath = notification.name.split("/documents/")[1];
+  const token = await accessToken(env);
+  const terminal = attempts >= MAX_PUSH_ATTEMPTS;
+  const delayMs = pushRetryDelayMs(attempts);
+  const now = Date.now();
+  const message = String(error?.message || error || reason).replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 240);
+  const fieldsToWrite = {
+    pushStatus: { stringValue: terminal ? "failed" : "retry_wait" },
+    pushAttemptAt: { timestampValue: new Date(now).toISOString() },
+    pushAttemptCount: { integerValue: String(attempts) },
+    pushLastError: { stringValue: message },
+    pushLastErrorAt: { timestampValue: new Date(now).toISOString() },
+    pushFailureReason: { stringValue: reason }
+  };
+  if (!terminal) fieldsToWrite.pushNextAttemptAt = { timestampValue: new Date(now + delayMs).toISOString() };
+  const params = new URLSearchParams();
+  for (const key of Object.keys(fieldsToWrite)) params.append("updateMask.fieldPaths", key);
+  if (terminal) params.append("updateMask.fieldPaths", "pushNextAttemptAt");
+  const response = await fetch(
+    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + documentPath + "?" + params.toString(),
+    {
+      method: "PATCH",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify({ fields: fieldsToWrite })
+    }
+  );
+  if (!response.ok) throw new Error("Unable to schedule FCM retry: " + response.status + " " + (await response.text()).slice(0, 300));
+  console.warn("MARCO FCM retry scheduled", JSON.stringify({
+    notificationId: notification.name.split("/").pop(),
+    attempts, terminal, retryInMs: terminal ? 0 : delayMs, reason
+  }));
+  return { attempts, terminal, retryInMs: terminal ? 0 : delayMs };
+}
+
 async function sendOne(env, notification) {
   const parts = notification.name.split("/documents/")[1].split("/");
   const userIndex = parts.indexOf("users");
@@ -728,8 +772,11 @@ async function sendOne(env, notification) {
     deviceCount: devices.length
   }));
   if (!devices.length) {
-    await setPushStatus(env, notification.name, "skipped_no_devices");
-    return "skipped";
+    console.warn("MARCO FCM delivery deferred: no eligible registered devices", JSON.stringify({
+      notificationId: data.notificationId,
+      type: data.type || "unknown"
+    }));
+    return "no_devices";
   }
   const token = await accessToken(env);
   let delivered = 0;
@@ -770,8 +817,11 @@ async function sendOne(env, notification) {
       }
     }
   }
-  await setPushStatus(env, notification.name, delivered ? "sent" : "skipped_no_devices");
-  return delivered ? "sent" : "skipped";
+  if (delivered) {
+    await setPushStatus(env, notification.name, "sent");
+    return "sent";
+  }
+  return "no_devices";
 }
 async function getLatestRelease() {
   // GitHub's public Atom feed avoids unauthenticated REST API rate limits
@@ -896,18 +946,27 @@ async function claimPending(env, notification) {
 }
 async function deliverPending(env) {
   const pending = await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "pending" }, MAX_PENDING_PER_RUN);
-  // Only query the sending lease collection when there is room to recover
-  // abandoned messages; a full pending batch needs no second Firestore query.
-  const sending = pending.length >= MAX_PENDING_PER_RUN
+  const retryWaiting = pending.length >= MAX_PENDING_PER_RUN
     ? []
-    : await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "sending" }, MAX_PENDING_PER_RUN);
-  const staleBefore = Date.now() - 10 * 60 * 1000;
+    : await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "retry_wait" }, 100);
+  const now = Date.now();
+  const dueRetries = retryWaiting.filter(item => {
+    const retryAt = item.fields?.pushNextAttemptAt?.timestampValue;
+    return !retryAt || Date.parse(retryAt) <= now;
+  });
+  const remaining = Math.max(0, MAX_PENDING_PER_RUN - pending.length - dueRetries.length);
+  const sending = remaining > 0
+    ? await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "sending" }, 100)
+    : [];
+  const staleBefore = now - 10 * 60 * 1000;
   const staleSending = sending.filter(item => {
     const attemptedAt = item.fields?.pushAttemptAt?.timestampValue;
     return attemptedAt && Date.parse(attemptedAt) < staleBefore;
   });
-  const candidates = [...pending, ...staleSending].slice(0, MAX_PENDING_PER_RUN);
-  let sent = 0, skipped = 0, claimed = 0, duplicatesPrevented = 0;
+  const unique = new Map();
+  for (const item of [...pending, ...dueRetries, ...staleSending]) unique.set(item.name, item);
+  const candidates = [...unique.values()].slice(0, MAX_PENDING_PER_RUN);
+  let sent = 0, skipped = 0, claimed = 0, duplicatesPrevented = 0, retried = 0;
   for (const notification of candidates) {
     try {
       if (!(await claimPending(env, notification))) {
@@ -916,25 +975,53 @@ async function deliverPending(env) {
       }
       claimed++;
       const result = await sendOne(env, notification);
-      if (result === "sent") sent++; else skipped++;
+      if (result === "sent") {
+        sent++;
+      } else if (result === "no_devices") {
+        await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
+        retried++;
+      } else {
+        skipped++;
+      }
     } catch (error) {
       const message = error?.message || String(error);
       console.error("Notification delivery failed:", message);
-      // A Firestore quota response must reach the stage scheduler so only
-      // delivery is paused; otherwise a batch can silently swallow 429s.
       if (isFirestoreQuotaError(message)) throw error;
+      try {
+        await schedulePushRetry(env, notification, error, "fcm_or_delivery_error");
+        retried++;
+      } catch (retryError) {
+        const retryMessage = retryError?.message || String(retryError);
+        console.error("Unable to persist FCM retry state:", retryMessage);
+        if (isFirestoreQuotaError(retryMessage)) throw retryError;
+      }
     }
   }
-  return { sent, skipped, checked: candidates.length, claimed, duplicatesPrevented, staleRecovered: staleSending.length };
+  const summary = {
+    sent, skipped, retried, checked: candidates.length, claimed,
+    duplicatesPrevented, staleRecovered: staleSending.length,
+    pending: pending.length, retryWaiting: retryWaiting.length, dueRetries: dueRetries.length
+  };
+  console.log("MARCO FCM delivery summary", JSON.stringify(summary));
+  return summary;
 }
-async function handleRequest(request) {
+async function handleRequest(request, env) {
   const url = new URL(request.url);
   if (url.pathname === "/health") {
+    let runtime = { poller: "unavailable" };
+    try {
+      const id = env.POLLERS.idFromName("marco-rx6-global");
+      const response = await env.POLLERS.get(id).fetch("https://poller/status");
+      if (response.ok) runtime = await response.json();
+    } catch (error) {
+      runtime = { poller: "unavailable", diagnosticError: error?.name || "Error" };
+    }
     return Response.json({
       service: "marco-rx6-notifications",
       status: "ready",
-      build: "v8-59-notification-reliability-2026-12-13",
-      intervalSeconds: 30
+      build: "v8-60-fcm-retry-and-runtime-diagnostics-2026-12-13",
+      intervalSeconds: 30,
+      runtime
     });
   }
   return new Response("Use the scheduled trigger.", { status: 200 });
@@ -1006,6 +1093,18 @@ async function runPushCycle(env, storage) {
       // must not block fcm_delivery in the same alarm cycle.
     }
   }
+  const cycleSummary = { at: new Date().toISOString(), stages: {} };
+  for (const [name, value] of Object.entries(results)) {
+    const errorText = value.error || "";
+    const statusMatch = errorText.match(/(?:HTTP|Firestore|FCM rejected a message:)\s*(\d{3})/i);
+    cycleSummary.stages[name] = {
+      ok: value.ok,
+      skipped: value.skipped || "",
+      error: errorText ? (statusMatch ? "HTTP_" + statusMatch[1] : errorText.split(":")[0].slice(0, 80)) : "",
+      result: value.result || null
+    };
+  }
+  if (storage) await storage.put("lastCycleSummary", cycleSummary);
   console.log("MARCO push cycle complete", JSON.stringify(results));
   return results;
 }
@@ -1022,6 +1121,16 @@ export class NotificationPoller {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/status") {
+      const alarm = await this.ctx.storage.getAlarm();
+      return Response.json({
+        started: Boolean(await this.ctx.storage.get("started")),
+        lastTick: await this.ctx.storage.get("lastTick") || 0,
+        nextAlarm: alarm || 0,
+        lastCycle: await this.ctx.storage.get("lastCycleSummary") || null,
+        lastCycleError: await this.ctx.storage.get("lastCycleError") || null
+      });
+    }
     if (request.method !== "POST" || url.pathname !== "/start") {
       return new Response("Not found", { status: 404 });
     }
@@ -1040,7 +1149,12 @@ export class NotificationPoller {
     try {
       await runPushCycle(this.env, this.ctx.storage);
     } catch (error) {
-      console.error("MARCO 30-second notification cycle failed:", error?.message || String(error));
+      const message = error?.message || String(error);
+      console.error("MARCO 30-second notification cycle failed:", message);
+      await this.ctx.storage.put("lastCycleError", {
+        at: new Date().toISOString(),
+        error: message.split(":")[0].slice(0, 100)
+      });
     } finally {
       await this.ctx.storage.setAlarm(Date.now() + 30_000);
     }
@@ -1048,7 +1162,7 @@ export class NotificationPoller {
 }
 
 export default {
-  async fetch(request) { return handleRequest(request); },
+  async fetch(request, env) { return handleRequest(request, env); },
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(startNotificationPoller(env).catch(error => {
       console.error("Unable to start MARCO notification poller:", error?.message || String(error));
