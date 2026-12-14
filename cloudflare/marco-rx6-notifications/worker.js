@@ -393,11 +393,11 @@ async function fetchBloggerPage(startIndex) {
   const feed = await response.json();
   return (feed?.feed?.entry || []).map(parsePost).filter(Boolean);
 }
-function extractDownloadLinks(entry) {
+export function extractDownloadLinks(entry) {
   const html = String(entry?.content?.$t || entry?.summary?.$t || "");
   if (!html) return [];
   const sections = [];
-  const sectionPattern = /<h[1-6]\b[^>]*>\s*(?:روابط\s*(?:التحميل|التنزيل)(?:\s*المباشرة)?|تحميل\s*اللعبة|download\s*links?)\s*:?\s*<\/h[1-6]>([\s\S]*?)(?=<h[1-6]\b|$)/gi;
+  const sectionPattern = /<h[1-6]\\b[^>]*>\\s*(?:روابط\\s*(?:التحميل|التنزيل)(?:\\s*المباشرة)?|تحميل\\s*اللعبة|download\\s*links?)\\s*:?\\s*<\\/h[1-6]>([\\s\\S]*?)(?=<h[1-6]\\b|$)/gi;
   for (const match of html.matchAll(sectionPattern)) sections.push(match[1]);
   const knownHosts = [
     "mediafire.com","mega.nz","mega.co.nz","drive.google.com","docs.google.com",
@@ -412,19 +412,28 @@ function extractDownloadLinks(entry) {
     "uptobox","rapidgator","uploaded","filecrypt","4shared","gofile","terabox",
     "send.cm","katfile","userscloud"
   ];
+  const downloadContext = /روابط\\s*(?:التحميل|التنزيل)|تحميل\\s*اللعبة|رابط\\s*(?:التحميل|التنزيل|مباشر)|download\\s*links?|direct\\s*download/i;
   const links = [];
-  const anchorPattern = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
+  const anchorPattern = /<a\\b([^>]*)>([\\s\\S]*?)<\\/a\\s*>/gi;
   for (const match of html.matchAll(anchorPattern)) {
-    const href = match[1].match(/\bhref\s*=\s*(["'])(.*?)\1/i)?.[2] || "";
-    if (!/^https:\/\//i.test(href)) continue;
+    const href = match[1].match(/\\bhref\\s*=\\s*(["'])(.*?)\\1/i)?.[2] || "";
+    if (!/^https:\\/\\//i.test(decodeHtml(href))) continue;
+    const safe = decodeHtml(href).trim();
     let host = "";
-    try { host = new URL(decodeHtml(href)).hostname.toLowerCase(); } catch { continue; }
-    const label = decodeHtml(match[2].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().toLowerCase();
+    try { host = new URL(safe).hostname.toLowerCase(); } catch { continue; }
+    const label = decodeHtml(match[2].replace(/<[^>]*>/g, " ")).replace(/\\s+/g, " ").trim().toLowerCase();
     const inSection = sections.some(section => section.includes(match[0]));
+    // Some Blogger templates use <div>/<p>/<b> instead of heading tags.
+    // Inspect only nearby preceding text so generic labels such as "Part 1"
+    // still count when they are placed directly under a download-links heading.
+    const precedingText = decodeHtml(
+      html.slice(Math.max(0, (match.index || 0) - 900), match.index || 0)
+        .replace(/<[^>]*>/g, " ")
+    ).replace(/\\s+/g, " ").slice(-520);
+    const inDownloadContext = downloadContext.test(precedingText);
     const knownHost = knownHosts.some(value => host === value || host.endsWith("." + value));
-    const directFile = /\.(?:zip|7z|rar|iso|pkg|bin|cue|chd|nsp|xci|torrent|apk|xapk|apks)(?:$|[?#])/i.test(href);
-    if (inSection || knownHost || directFile || terms.some(term => label.includes(term))) {
-      const safe = decodeHtml(href).trim();
+    const directFile = /\\.(?:zip|7z|rar|iso|pkg|bin|cue|chd|nsp|xci|torrent|apk|xapk|apks)(?:$|[?#])/i.test(safe);
+    if (inSection || inDownloadContext || knownHost || directFile || terms.some(term => label.includes(term))) {
       if (!links.includes(safe)) links.push(safe);
     }
   }
@@ -571,20 +580,40 @@ async function pollLinkUpdates(env, storage) {
     return { scanned: posts.length, changed: 0, baseline: posts.length, queued: 0, localCache: true };
   }
   const changed = [];
+  let postsWithLinks = 0;
+  let totalLinks = 0;
+  let skippedEmptyExtractions = 0;
   for (const post of posts) {
     const linkHash = await sha256(JSON.stringify(post.downloadLinks));
     const previous = storage ? snapshots[post.id] : null;
+    if (post.downloadLinks.length > 0) {
+      postsWithLinks++;
+      totalLinks += post.downloadLinks.length;
+    }
     if (!previous) {
       if (storage) snapshots[post.id] = {
-        hash: linkHash, postUrl: post.link || "", title: post.title || "", platform: post.platform || ""
+        hash: linkHash, linkCount: post.downloadLinks.length,
+        postUrl: post.link || "", title: post.title || "", platform: post.platform || ""
       };
+    } else if (post.downloadLinks.length === 0) {
+      // An empty/partial Blogger payload must not erase a previously known
+      // download set or create a false "link updated" event with a blank URL.
+      if (Number(previous.linkCount || 0) > 0) skippedEmptyExtractions++;
     } else if (previous.hash !== linkHash) {
       changed.push({ post, links: post.downloadLinks, linkHash, updateId: await makeLinkUpdateId(post.id, linkHash) });
     }
   }
+  const linkDiagnostics = {
+    postsWithLinks, totalLinks, emptyLinkPosts: posts.length - postsWithLinks,
+    skippedEmptyExtractions, cacheEntries: storage ? Object.keys(snapshots).length : 0
+  };
+  console.info("MARCO link discovery diagnostic", JSON.stringify(linkDiagnostics));
   if (!changed.length) {
     if (storage) await storage.put(cacheKey, snapshots);
-    return { scanned: posts.length, changed: 0, baseline: 0, queued: 0, localCache: Boolean(storage) };
+    return {
+      scanned: posts.length, changed: 0, baseline: 0, queued: 0,
+      localCache: Boolean(storage), ...linkDiagnostics
+    };
   }
   const changesToProcess = changed.slice(0, MAX_LINK_UPDATES_PER_RUN);
   const deferredChanges = changed.length - changesToProcess.length;
@@ -594,7 +623,7 @@ async function pollLinkUpdates(env, storage) {
     return {
       scanned: posts.length, changed: changesToProcess.length, deferredChanges,
       optedInUsers: 0, queued: 0, awaitingOptedInUsers: true,
-      localCache: Boolean(storage)
+      localCache: Boolean(storage), ...linkDiagnostics
     };
   }
   for (const item of changesToProcess) {
@@ -614,14 +643,15 @@ async function pollLinkUpdates(env, storage) {
       }
     }], "link update");
     if (storage) snapshots[item.post.id] = {
-      hash: item.linkHash, postUrl: item.post.link || "", title: item.post.title || "", platform: item.post.platform || ""
+      hash: item.linkHash, linkCount: item.links.length,
+      postUrl: item.post.link || "", title: item.post.title || "", platform: item.post.platform || ""
     };
   }
   if (storage) await storage.put(cacheKey, snapshots);
   return {
     scanned: posts.length, changed: changesToProcess.length, deferredChanges,
     optedInUsers: users.length, queued: changesToProcess.length * users.length,
-    localCache: Boolean(storage)
+    localCache: Boolean(storage), ...linkDiagnostics
   };
 }
 
