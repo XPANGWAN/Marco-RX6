@@ -305,7 +305,7 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 |---|---|
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
-| أحدث إصدار مستقر | **8.61** ([تحميل الإصدار](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.70)) |
+| أحدث إصدار مستقر | **8.70** ([تحميل الإصدار](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.70)) |
 | إصدار المصدر الحالي | **8.70** (الإصدار الحالي) |
 | رمز الإصدار | **78** |
 | قناة الإصدار | **Stable — مستقر** |
