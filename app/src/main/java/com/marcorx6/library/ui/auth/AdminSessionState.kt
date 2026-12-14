@@ -1,15 +1,32 @@
 package com.marcorx6.library.ui
 
 /**
- * Single in-memory authority for the currently verified Blogger administrator session.
+ * Single authority for the currently verified Blogger administrator session.
  *
- * The grant is bound to the Google account and active Blogger blog. Changing the blog
- * or account invalidates access without depending on any UI component.
+ * The verified grant can be restored across process restarts, but remains bound to
+ * both the Google account and the active Blogger blog. The caller persists these
+ * identifiers only after a successful Blogger write-access check.
  */
-internal class AdminSessionState {
-    private var activeBlogId: String = ""
+internal class AdminSessionState(
+    initialBlogId: String = "",
+    initialAuthorizedAccountId: String? = null,
+    initialAuthorizedBlogId: String? = null
+) {
+    private var activeBlogId: String = initialBlogId
     private var authorizedAccountId: String? = null
     private var authorizedBlogId: String? = null
+
+    init {
+        if (
+            !initialAuthorizedAccountId.isNullOrBlank() &&
+            !initialAuthorizedBlogId.isNullOrBlank() &&
+            initialAuthorizedBlogId == initialBlogId &&
+            initialBlogId.isNotBlank()
+        ) {
+            authorizedAccountId = initialAuthorizedAccountId
+            authorizedBlogId = initialAuthorizedBlogId
+        }
+    }
 
     @Synchronized
     fun blogId(): String = activeBlogId
@@ -38,6 +55,12 @@ internal class AdminSessionState {
             authorizedAccountId == accountId &&
             authorizedBlogId == activeBlogId &&
             activeBlogId.isNotBlank()
+
+    @Synchronized
+    fun authorizedAccountId(): String? = authorizedAccountId
+
+    @Synchronized
+    fun authorizedBlogId(): String? = authorizedBlogId
 
     @Synchronized
     fun clear() {
