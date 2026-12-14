@@ -1274,12 +1274,23 @@ export class NotificationPoller {
         }
       }
       const audience = await this.ctx.storage.get("deviceAudience:v1") || null;
+      const failures = await this.ctx.storage.get("lastStageFailures") || {};
+      const cycle = await this.ctx.storage.get("lastCycleSummary") || null;
+      const cycleError = await this.ctx.storage.get("lastCycleError") || null;
+      const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => [
+        stage,
+        { at: value?.at || "", error: /429|RESOURCE_EXHAUSTED/i.test(value?.error || "") ? "firestore_quota" : "stage_failure" }
+      ]));
+      const safeStages = cycle?.stages ? Object.fromEntries(Object.entries(cycle.stages).map(([stage, value]) => [
+        stage,
+        { ok: Boolean(value?.ok), skipped: Boolean(value?.skipped), error: value?.error ? "stage_failure" : "" }
+      ])) : null;
       return Response.json({
         started: Boolean(await this.ctx.storage.get("started")),
         lastTick: await this.ctx.storage.get("lastTick") || 0,
         nextAlarm: alarm || 0,
         stageBackoff,
-        // Never expose FCM tokens or Firebase user IDs through the public health endpoint.
+        // Never expose FCM tokens, Firebase user IDs, or raw backend errors through public health.
         deviceAudience: audience ? {
           deviceDocs: audience.deviceDocs || 0,
           devicesWithToken: audience.devicesWithToken || 0,
@@ -1288,9 +1299,9 @@ export class NotificationPoller {
           stale: Boolean(audience.stale),
           expiresAt: audience.expiresAt || 0
         } : null,
-        lastStageFailures: await this.ctx.storage.get("lastStageFailures") || {},
-        lastCycle: await this.ctx.storage.get("lastCycleSummary") || null,
-        lastCycleError: await this.ctx.storage.get("lastCycleError") || null
+        lastStageFailures: safeFailures,
+        lastCycle: cycle ? { at: cycle.at || "", stages: safeStages } : null,
+        lastCycleError: cycleError ? { at: cycleError.at || "", error: "cycle_failure" } : null
       });
     }
     if (request.method !== "POST" || url.pathname !== "/start") {
