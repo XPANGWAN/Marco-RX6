@@ -1,15 +1,15 @@
 /**
- * MARCO RX6 Push Service — clean Cloudflare Worker.
- * Cron: every minute. Secret: FCM_SERVICE_ACCOUNT_JSON.
- * This worker polls the public Blogger feed, queues opted-in blog alerts,
- * and delivers pending Firestore notifications through FCM HTTP v1.
+ * MARCO RX6 Push Service.
+ * A 10-second Durable Object alarm discovers game, link and release events.
+ * Newly created event notifications are sent directly through high-priority
+ * data-only FCM; the slower Firestore queue scan is a recovery path.
  */
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 20;
 const MAX_LINK_UPDATES_PER_RUN = 5;
-const WORKER_BUILD_ID = "v8-66-fast-data-only-push-2026-12-14";
+const WORKER_BUILD_ID = "v8-66-direct-event-push-2026-12-14";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
