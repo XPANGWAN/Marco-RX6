@@ -807,7 +807,8 @@ class MainActivity : ComponentActivity() {
                 intent.removeExtra(key)
             }
             val uri = android.net.Uri.parse(postUrl)
-            if (uri.scheme == "https") {
+            val allowedHosts = setOf("marcorx6.blogspot.com", "www.marcorx6.blogspot.com")
+            if (uri.scheme == "https" && uri.host in allowedHosts) {
                 window.decorView.post {
                     if (!isFinishing && !isDestroyed) {
                         runCatching {
