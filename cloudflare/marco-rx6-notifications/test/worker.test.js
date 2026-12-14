@@ -1,11 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, extractDownloadLinks, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
+import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
   assert.equal(isFirestoreQuotaError("HTTP 429 Too Many Requests"), true);
   assert.equal(isFirestoreQuotaError("FCM rejected a message: 401"), false);
+});
+
+test("link update notification carries the Blogger game cover image", () => {
+  const notification = buildLinkUpdateNotificationData({
+    title: "Tom Clancy's Ghost Recon: Wildlands",
+    link: "https://marcorx6.blogspot.com/p/wildlands.html",
+    imageUrl: "https://blogger.googleusercontent.com/img/cover.jpg",
+    platform: "PlayStation 4"
+  }, ["https://mediafire.com/game.pkg"], "update-123");
+  assert.equal(notification.type, "link_update");
+  assert.equal(notification.imageUrl, "https://blogger.googleusercontent.com/img/cover.jpg");
+  assert.equal(notification.gameName, "Tom Clancy's Ghost Recon: Wildlands");
+  assert.equal(notification.linkUpdateId, "update-123");
+  assert.equal(notification.newDownloadUrl, "https://mediafire.com/game.pkg");
 });
 
 test("link update notifications start in sending state to avoid immediate/queue delivery races", () => {
