@@ -70,7 +70,7 @@ internal class BloggerRuntimeFeature(
         "blogger_sync_state",
         android.content.Context.MODE_PRIVATE
     )
-    private val autoSyncIntervalMillis = 15L * 60L * 1000L
+    private val autoSyncIntervalMillis = 60L * 1000L
 
     val isSyncing: Boolean get() = syncing
 
