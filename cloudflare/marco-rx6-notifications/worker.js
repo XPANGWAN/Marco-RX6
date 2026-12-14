@@ -775,7 +775,7 @@ async function listDevices(env, userId, notificationType, storage) {
   }
 }
 async function setPushStatus(env, notification, status) {
-  const name = notification.name.replace(/^projects\\/marco-rx6-v2\\/databases\\/\\(default\\)\\/documents\\//, "");
+  const name = notification.name.split("/documents/")[1] || "";
   const sentAt = new Date().toISOString();
   const previousAttempts = Number(
     notification.fields?.pushAttemptCount?.integerValue ||
