@@ -1,5 +1,9 @@
 # MARCO RX6 8.70
 
+- Version name: **8.70**
+- Version code: **87**
+- Release channel: **Stable**
+
 ## Blogger administrator session
 - Keep the verified Blogger administrator session after closing and reopening the app.
 - Bind the saved authorization to the same Google account and Blogger blog.
