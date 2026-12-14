@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 80
-        versionName = "8.63"
+        versionCode = 81
+        versionName = "8.64"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
