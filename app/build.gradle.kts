@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.65: improve direct in-app APK update downloads and retry handling.
+    // MARCO 8.66: fast high-priority data-only background push delivery.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 82
-        versionName = "8.65"
+        versionCode = 83
+        versionName = "8.66"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
