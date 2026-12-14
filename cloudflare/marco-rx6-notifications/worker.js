@@ -197,9 +197,9 @@ function fullSizeBloggerImage(value) {
 }
 export function largestSrcsetImage(srcset) {
   const candidates = String(srcset || "").split(",").map((part, index) => {
-    const pieces = part.trim().split(/\\s+/);
+    const pieces = part.trim().split(/\s+/);
     const descriptor = pieces[1] || "";
-    const match = descriptor.match(/^(\\d+(?:\\.\\d+)?)(w|x)$/i);
+    const match = descriptor.match(/^(\d+(?:\.\d+)?)(w|x)$/i);
     const score = match ? Number(match[1]) * (match[2].toLowerCase() === "x" ? 100_000 : 1) : index;
     return { url: pieces[0] || "", score };
   }).filter(item => /^https:\/\//i.test(item.url));
@@ -216,7 +216,7 @@ function extractPostImage(entry, html) {
     }
     const srcset = tag.match(/\bsrcset\s*=\s*["']([^"']+)["']/i)?.[1];
     if (srcset) {
-      const largest = srcset.split(",").map(part => part.trim().split(/\s+/)[0]).filter(Boolean).pop();
+      const largest = largestSrcsetImage(srcset);
       if (largest) candidates.push(largest);
     }
   }
