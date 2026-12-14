@@ -16,7 +16,7 @@ export const PUSH_TIMING = Object.freeze({
   bloggerDiscoveryMs: 10_000,
   linkUpdateDiscoveryMs: 10_000,
   appUpdateDiscoveryMs: 10_000,
-  fcmDeliveryMs: 10_000,
+  fcmDeliveryMs: 60_000,
   maxPendingPerRun: 20
 });
 
@@ -274,19 +274,22 @@ async function getDeviceAudience(env, storage) {
   const cacheKey = "deviceAudience:v1";
   const cached = storage ? await storage.get(cacheKey) : null;
   if (cached && cached.expiresAt > Date.now() &&
-      Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers)) {
+      Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers) &&
+      cached.devicesByUser && typeof cached.devicesByUser === "object") {
     return cached;
   }
   try {
     const devices = await queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 1000);
     const appUpdateUsers = new Set();
     const blogUsers = new Set();
+    const devicesByUser = {};
     let devicesWithToken = 0;
     for (const device of devices) {
       if (!readString(device, "token")) continue;
       devicesWithToken++;
       const match = device.name?.match(/documents\/users\/([^/]+)\/devices\//);
       if (!match) continue;
+      (devicesByUser[match[1]] ||= []).push(device);
       if (device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false) appUpdateUsers.add(match[1]);
       if (device.fields?.blogNotificationsEnabled?.booleanValue !== false) blogUsers.add(match[1]);
     }
@@ -298,6 +301,7 @@ async function getDeviceAudience(env, storage) {
       devicesWithToken,
       appUpdateUsers: [...appUpdateUsers],
       blogUsers: [...blogUsers],
+      devicesByUser,
       stale: false
     };
     if (storage) await storage.put(cacheKey, audience);
@@ -325,7 +329,7 @@ async function optedInUsers(env, notificationType, storage) {
   }));
   return users;
 }
-async function queueBlogPost(env, userId, post) {
+async function queueBlogPost(env, userId, post, storage) {
   const id = (await sha256(userId + ":" + post.id)).slice(0, 40);
   const token = await accessToken(env);
   const path = "users/" + encodeURIComponent(userId) + "/notifications?documentId=" + id;
@@ -350,6 +354,12 @@ async function queueBlogPost(env, userId, post) {
   });
   if (!response.ok && response.status !== 409) {
     throw new Error("Unable to queue Blogger post (" + response.status + "): " + (await response.text()).slice(0, 300));
+  }
+  // A newly created notification is pushed immediately; the collection-group
+  // scan is only a recovery path for older/social notifications.
+  if (response.ok) {
+    const created = await response.json().catch(() => null);
+    if (created?.name) await deliverCreatedNotification(env, created, storage);
   }
 }
 async function fetchBloggerPage(startIndex) {
@@ -483,29 +493,31 @@ async function publishLinkUpdate(env, id, post, links, linkHash) {
   });
   if (!response.ok) throw new Error("Unable to publish link update: " + response.status);
 }
-async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId) {
+async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId, storage) {
   const createdAt = new Date().toISOString();
-  const writes = await Promise.all(users.map(async userId => {
+  const entries = await Promise.all(users.map(async userId => {
     const id = (await sha256("link-update:" + userId + ":" + post.id + ":" + linkHash)).slice(0, 40);
+    const name = "projects/marco-rx6-v2/databases/(default)/documents/users/" +
+      encodeURIComponent(userId) + "/notifications/" + id;
+    const notificationFields = {
+      ...fields({
+        type: "link_update", actorUid: "system", title: "تم تحديث رابط تحميل لعبة",
+        body: post.title, gameName: post.title, platform: post.platform || "",
+        postUrl: post.link || "", newDownloadUrl: (links[0] || "").slice(0, 1800),
+        linkUpdateId: updateId, read: false, pushStatus: "pending"
+      }),
+      createdAt: { timestampValue: createdAt }
+    };
     return {
-      update: {
-        name: "projects/marco-rx6-v2/databases/(default)/documents/users/" +
-          encodeURIComponent(userId) + "/notifications/" + id,
-        fields: {
-          ...fields({
-            type: "link_update", actorUid: "system", title: "تم تحديث رابط تحميل لعبة",
-            body: post.title, gameName: post.title, platform: post.platform || "",
-            postUrl: post.link || "", newDownloadUrl: (links[0] || "").slice(0, 1800),
-            linkUpdateId: updateId, read: false, pushStatus: "pending"
-          }),
-          createdAt: { timestampValue: createdAt }
-        }
-      },
-      currentDocument: { exists: false }
+      notification: { name, fields: notificationFields },
+      write: { update: { name, fields: notificationFields }, currentDocument: { exists: false } }
     };
   }));
   // Existing deterministic notification IDs are expected duplicates, not errors.
-  await firestoreBatchWrite(env, writes, "link notification");
+  const statuses = await firestoreBatchWrite(env, entries.map(entry => entry.write), "link notification");
+  const created = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0)
+    .map(entry => entry.notification);
+  await deliverCreatedNotifications(env, created, storage);
 }
 
 async function pollLinkUpdates(env, storage) {
@@ -563,7 +575,7 @@ async function pollLinkUpdates(env, storage) {
     };
   }
   for (const item of changesToProcess) {
-    await queueLinkUpdateBatch(env, users, item.post, item.links, item.linkHash, item.updateId);
+    await queueLinkUpdateBatch(env, users, item.post, item.links, item.linkHash, item.updateId, storage);
     await firestoreBatchWrite(env, [{
       update: {
         name: "projects/marco-rx6-v2/databases/(default)/documents/linkUpdates/" + item.updateId,
@@ -662,7 +674,7 @@ async function pollBlogger(env, storage) {
       recoverablePosts: recoverable.length, pagesFetched
     };
     for (const post of recoverable.reverse()) {
-      for (const userId of users) await queueBlogPost(env, userId, post);
+      for (const userId of users) await queueBlogPost(env, userId, post, storage);
     }
     await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
     return {
@@ -688,7 +700,7 @@ async function pollBlogger(env, storage) {
     freshPosts: fresh.length, pagesFetched
   };
   for (const post of fresh.reverse()) {
-    for (const userId of users) await queueBlogPost(env, userId, post);
+    for (const userId of users) await queueBlogPost(env, userId, post, storage);
   }
   await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
   return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
@@ -697,6 +709,28 @@ async function listDevices(env, userId, notificationType, storage) {
   const cacheKey = "userDevices:v1:" + encodeURIComponent(userId) + ":" + String(notificationType || "default");
   const cached = storage ? await storage.get(cacheKey) : null;
   if (cached && cached.expiresAt > Date.now() && Array.isArray(cached.devices)) return cached.devices;
+
+  // Reuse the already-fetched global device audience. This avoids one extra
+  // Firestore read per recipient during immediate event-driven push delivery.
+  if (storage) {
+    const audience = await getDeviceAudience(env, storage);
+    const userDevices = audience.devicesByUser?.[userId];
+    if (Array.isArray(userDevices)) {
+      const eligible = userDevices.filter(doc => {
+        const enabled = notificationType === "app_update"
+          ? doc.fields?.appUpdateNotificationsEnabled?.booleanValue !== false
+          : notificationType === "blog_game" || notificationType === "link_update"
+            ? doc.fields?.blogNotificationsEnabled?.booleanValue !== false
+            : true;
+        return Boolean(readString(doc, "token")) && enabled;
+      });
+      const uniqueTokens = new Map();
+      for (const device of eligible) uniqueTokens.set(readString(device, "token"), device);
+      const devices = [...uniqueTokens.values()];
+      await storage.put(cacheKey, { expiresAt: Date.now() + 60_000, devices });
+      return devices;
+    }
+  }
   try {
     const token = await accessToken(env);
     const response = await fetch(
@@ -871,6 +905,42 @@ async function sendOne(env, notification, storage) {
   }
   return "no_devices";
 }
+async function deliverCreatedNotification(env, notification, storage) {
+  try {
+    const result = await sendOne(env, notification, storage);
+    if (result === "no_devices") {
+      await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
+    }
+    console.log("MARCO immediate event push complete", JSON.stringify({
+      notificationId: notification.name.split("/").pop(),
+      type: readString(notification, "type"),
+      result
+    }));
+    return result;
+  } catch (error) {
+    const message = error?.message || String(error);
+    console.error("MARCO immediate event push failed", JSON.stringify({
+      notificationId: notification.name?.split("/").pop() || "",
+      type: readString(notification, "type"),
+      error: message
+    }));
+    try {
+      await schedulePushRetry(env, notification, error, "immediate_delivery_failed");
+    } catch (retryError) {
+      console.error("MARCO immediate push retry state could not be saved", retryError?.message || String(retryError));
+    }
+    return "retry_scheduled";
+  }
+}
+
+async function deliverCreatedNotifications(env, notifications, storage) {
+  for (let offset = 0; offset < notifications.length; offset += 10) {
+    await Promise.all(notifications.slice(offset, offset + 10).map(notification =>
+      deliverCreatedNotification(env, notification, storage)
+    ));
+  }
+}
+
 async function getLatestRelease() {
   // GitHub's public Atom feed avoids unauthenticated REST API rate limits
   // while this Worker checks once per minute.
@@ -922,7 +992,7 @@ async function saveAppUpdateCursor(env, storage, tag) {
   );
   if (!response.ok) throw new Error("Unable to save app update cursor: " + response.status);
 }
-async function queueAppUpdate(env, userId, release) {
+async function queueAppUpdate(env, userId, release, storage) {
   const id = (await sha256("app-update:" + userId + ":" + release.tag)).slice(0, 40);
   const token = await accessToken(env);
   const path = "users/" + encodeURIComponent(userId) + "/notifications?documentId=" + id;
@@ -946,6 +1016,10 @@ async function queueAppUpdate(env, userId, release) {
   if (!response.ok && response.status !== 409) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
+  if (response.ok) {
+    const created = await response.json().catch(() => null);
+    if (created?.name) await deliverCreatedNotification(env, created, storage);
+  }
 }
 async function pollAppUpdate(env, storage) {
   const release = await getLatestRelease();
@@ -957,7 +1031,7 @@ async function pollAppUpdate(env, storage) {
   if (previous === release.tag) return { queued: 0, baseline: false, unchanged: true };
   const users = await optedInUsers(env, "app_update", storage);
   if (!users.length) return { queued: 0, baseline: false, awaitingOptedInUsers: true, version: release.tag };
-  for (const userId of users) await queueAppUpdate(env, userId, release);
+  for (const userId of users) await queueAppUpdate(env, userId, release, storage);
   await saveAppUpdateCursor(env, storage, release.tag);
   return { queued: users.length, baseline: false, version: release.tag };
 }
