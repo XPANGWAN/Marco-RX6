@@ -1273,12 +1273,21 @@ export class NotificationPoller {
           stageBackoff[stage] = { failures, retryAt: until > 0 ? new Date(until).toISOString() : "" };
         }
       }
+      const audience = await this.ctx.storage.get("deviceAudience:v1") || null;
       return Response.json({
         started: Boolean(await this.ctx.storage.get("started")),
         lastTick: await this.ctx.storage.get("lastTick") || 0,
         nextAlarm: alarm || 0,
         stageBackoff,
-        deviceAudience: await this.ctx.storage.get("deviceAudience:v1") || null,
+        // Never expose FCM tokens or Firebase user IDs through the public health endpoint.
+        deviceAudience: audience ? {
+          deviceDocs: audience.deviceDocs || 0,
+          devicesWithToken: audience.devicesWithToken || 0,
+          appUpdateUsers: Array.isArray(audience.appUpdateUsers) ? audience.appUpdateUsers.length : 0,
+          blogUsers: Array.isArray(audience.blogUsers) ? audience.blogUsers.length : 0,
+          stale: Boolean(audience.stale),
+          expiresAt: audience.expiresAt || 0
+        } : null,
         lastStageFailures: await this.ctx.storage.get("lastStageFailures") || {},
         lastCycle: await this.ctx.storage.get("lastCycleSummary") || null,
         lastCycleError: await this.ctx.storage.get("lastCycleError") || null
