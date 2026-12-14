@@ -9,6 +9,9 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 20;
 const MAX_LINK_UPDATES_PER_RUN = 5;
+// Link notifications are delivered immediately after creation. Starting in
+// sending prevents the periodic pending scan from racing that direct send.
+export const LINK_UPDATE_INITIAL_PUSH_STATUS = "sending";
 const WORKER_BUILD_ID = "v8-67-notification-reliability-2026-12-14";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
@@ -538,7 +541,7 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
         type: "link_update", actorUid: "system", title: "تم تحديث رابط تحميل لعبة",
         body: post.title, gameName: post.title, platform: post.platform || "",
         postUrl: post.link || "", newDownloadUrl: (links[0] || "").slice(0, 1800),
-        linkUpdateId: updateId, read: false, pushStatus: "pending"
+        linkUpdateId: updateId, read: false, pushStatus: LINK_UPDATE_INITIAL_PUSH_STATUS
       }),
       createdAt: { timestampValue: createdAt }
     };
@@ -633,7 +636,8 @@ async function pollLinkUpdates(env, storage) {
     };
   }
   for (const item of changesToProcess) {
-    await queueLinkUpdateBatch(env, users, item.post, item.links, item.linkHash, item.updateId, storage);
+    // Publish the badge metadata before sending the push. If Firestore rejects
+    // this write, no alert is emitted without a corresponding in-app badge.
     await firestoreBatchWrite(env, [{
       update: {
         name: "projects/marco-rx6-v2/databases/(default)/documents/linkUpdates/" + item.updateId,
@@ -648,6 +652,7 @@ async function pollLinkUpdates(env, storage) {
         }
       }
     }], "link update");
+    await queueLinkUpdateBatch(env, users, item.post, item.links, item.linkHash, item.updateId, storage);
     if (storage) snapshots[item.post.id] = {
       hash: item.linkHash, linkCount: item.links.length,
       postUrl: item.post.link || "", title: item.post.title || "", platform: item.post.platform || ""
