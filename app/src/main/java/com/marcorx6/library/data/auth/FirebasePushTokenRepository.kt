@@ -29,13 +29,14 @@ internal class FirebasePushTokenRepository(
     fun syncCurrentToken() {
         messaging.token
             .addOnSuccessListener { token ->
+                val previousToken = preferences.getString(KEY_TOKEN, null).orEmpty()
                 cacheToken(token)
                 val user = auth.currentUser
                 if (user == null) {
                     android.util.Log.i(TAG, "FCM token cached; waiting for Firebase session")
                     return@addOnSuccessListener
                 }
-                registerToken(token, user.uid)
+                registerToken(token, user.uid, previousToken)
             }
             .addOnFailureListener { error ->
                 android.util.Log.w(TAG, "Unable to retrieve FCM token", error)
@@ -47,13 +48,14 @@ internal class FirebasePushTokenRepository(
 
     fun saveToken(token: String) {
         if (token.isBlank()) return
+        val previousToken = preferences.getString(KEY_TOKEN, null).orEmpty()
         cacheToken(token)
         val uid = auth.currentUser?.uid
         if (uid.isNullOrBlank()) {
             android.util.Log.i(TAG, "New FCM token cached until Firebase session is ready")
             return
         }
-        registerToken(token, uid)
+        registerToken(token, uid, previousToken)
     }
 
     private fun cacheToken(token: String) {
@@ -64,7 +66,7 @@ internal class FirebasePushTokenRepository(
             .apply()
     }
 
-    private fun registerToken(token: String, uid: String) {
+    private fun registerToken(token: String, uid: String, previousToken: String = "") {
         if (token.isBlank() || uid.isBlank()) return
         val documentId = MessageDigest.getInstance("SHA-256")
             .digest(token.toByteArray(Charsets.UTF_8))
@@ -84,6 +86,18 @@ internal class FirebasePushTokenRepository(
             .collection("devices").document(documentId)
             .set(device, SetOptions.merge())
             .addOnSuccessListener {
+                if (previousToken.isNotBlank() && previousToken != token) {
+                    val previousId = MessageDigest.getInstance("SHA-256")
+                        .digest(previousToken.toByteArray(Charsets.UTF_8))
+                        .joinToString("") { "%02x".format(it) }
+                    firestore.collection("users").document(uid)
+                        .collection("devices").document(previousId)
+                        .delete()
+                        .addOnSuccessListener { android.util.Log.i(TAG, "Previous rotated FCM token removed") }
+                        .addOnFailureListener { error ->
+                            android.util.Log.w(TAG, "Unable to remove previous rotated FCM token", error)
+                        }
+                }
                 android.util.Log.i(
                     TAG,
                     "FCM registration active for account; blog=" + settings.getBoolean("enabled", true) +
