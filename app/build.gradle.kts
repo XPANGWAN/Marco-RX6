@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.69: reliable link-update detection and faster badge refresh.
+    // MARCO 8.70: persistent Blogger admin session, smoother navigation and localization fixes.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 86
-        versionName = "8.69"
+        versionCode = 87
+        versionName = "8.70"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
