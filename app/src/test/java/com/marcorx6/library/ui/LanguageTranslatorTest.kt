@@ -790,4 +790,20 @@ class LanguageTranslatorTest {
         assertEquals(source, LanguageTranslator.translate(source, "ar"))
     }
 
+    @Test
+    fun translatesRecentlyUncoveredBadgesErrorsAndCopyrightIntoAllFourLanguages() {
+        val cases = listOf(
+            "رابط محدّث" to listOf("Link updated", "Lien mis à jour", "Enlace actualizado"),
+            "تعذر العثور على اللعبة في المكتبة." to listOf("Could not find the game in the library.", "Impossible de trouver le jeu dans la bibliothèque.", "No se pudo encontrar el juego en la biblioteca."),
+            "تعذر تحميل معلومات اللعبة من Blogger. تحقق من الاتصال." to listOf("Could not load game details from Blogger. Check your connection.", "Impossible de charger les informations du jeu depuis Blogger. Vérifiez votre connexion.", "No se pudo cargar la información del juego desde Blogger. Comprueba tu conexión."),
+            "حقوق الملكية الفكرية" to listOf("Intellectual property", "Propriété intellectuelle", "Propiedad intelectual")
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
 }
