@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
+import { buildFcmMessage, extractDownloadLinks, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -80,4 +80,36 @@ test("Blogger notification image selection chooses the highest-resolution srcset
     largestSrcsetImage("https://img.example/cover-1x.jpg 1x, https://img.example/cover-2x.jpg 2x"),
     "https://img.example/cover-2x.jpg"
   );
+});
+
+test("extracts download links under Blogger heading and non-heading templates", () => {
+  const entry = { content: { $t: `
+    <div><b>روابط التحميل</b></div>
+    <p><a href="https://example-download.invalid/game-part-1">الجزء الأول</a></p>
+    <p><a href="https://mediafire.com/file/abc/game.pkg">تحميل MediaFire</a></p>
+    <h3>صور اللعبة</h3>
+    <p><a href="https://example.invalid/gallery">Gallery</a></p>
+  ` } };
+  assert.deepEqual(extractDownloadLinks(entry), [
+    "https://example-download.invalid/game-part-1",
+    "https://mediafire.com/file/abc/game.pkg"
+  ]);
+});
+
+test("does not treat unrelated generic Blogger links as download links", () => {
+  const entry = { content: { $t: `
+    <p>تابع آخر الأخبار</p>
+    <a href="https://example.invalid/news">اضغط هنا</a>
+  ` } };
+  assert.deepEqual(extractDownloadLinks(entry), []);
+});
+
+test("extracts encoded HTTPS links and preserves query strings", () => {
+  const entry = { content: { $t: `
+    <h2>Download Links</h2>
+    <a href="https://example-download.invalid/file?id=123&amp;token=abc">Part 1</a>
+  ` } };
+  assert.deepEqual(extractDownloadLinks(entry), [
+    "https://example-download.invalid/file?id=123&token=abc"
+  ]);
 });
