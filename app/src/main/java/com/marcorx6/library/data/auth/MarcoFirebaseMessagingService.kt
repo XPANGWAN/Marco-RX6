@@ -32,10 +32,14 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+        val receivedAt = System.currentTimeMillis()
         val data = message.data
+        val fcmTransportLagMs = message.sentTime.takeIf { it > 0L }
+            ?.let { (receivedAt - it).coerceAtLeast(0L) }
         android.util.Log.i(
             "MarcoFCM",
-            "Push received: messageId=${message.messageId.orEmpty()} type=${data["type"].orEmpty()} keys=${data.keys.sorted()}"
+            "Push received: messageId=${message.messageId.orEmpty()} type=${data["type"].orEmpty()} " +
+                "fcmTransportLagMs=${fcmTransportLagMs ?: -1L} keys=${data.keys.sorted()}"
         )
         val rawNotificationKey = data["notificationId"]?.takeIf { it.isNotBlank() }
             ?: message.messageId?.takeIf { it.isNotBlank() }
@@ -140,7 +144,11 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         notifyOnce(notificationKey, notification)
-        android.util.Log.i("MarcoFCM", "Push notification posted immediately: type=${data["type"].orEmpty()}")
+        android.util.Log.i(
+            "MarcoFCM",
+            "Push notification posted immediately: type=${data["type"].orEmpty()} " +
+                "displayLatencyMs=${System.currentTimeMillis() - receivedAt}"
+        )
 
         // Enhance the already-visible notification with the game cover only
         // after the text has been posted. A slow image host can no longer prevent
