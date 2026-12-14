@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, makeLinkUpdateId, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
+import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -69,4 +69,15 @@ test("successful push telemetry reports non-negative delivery latency and attemp
 
 test("FCM requests have a bounded timeout without changing high-priority data delivery", () => {
   assert.equal(PUSH_TIMING.fcmRequestTimeoutMs, 12_000);
+});
+
+test("Blogger notification image selection chooses the highest-resolution srcset candidate", () => {
+  assert.equal(
+    largestSrcsetImage("https://img.example/cover-320.jpg 320w, https://img.example/cover-1280.jpg 1280w, https://img.example/cover-640.jpg 640w"),
+    "https://img.example/cover-1280.jpg"
+  );
+  assert.equal(
+    largestSrcsetImage("https://img.example/cover-1x.jpg 1x, https://img.example/cover-2x.jpg 2x"),
+    "https://img.example/cover-2x.jpg"
+  );
 });
