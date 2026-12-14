@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.66: fast high-priority data-only background push delivery.
+    // MARCO 8.67: notification latency diagnostics and bounded FCM request handling.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 83
-        versionName = "8.66"
+        versionCode = 84
+        versionName = "8.67"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
