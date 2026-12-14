@@ -1134,7 +1134,17 @@ async function handleRequest(request, env) {
     try {
       const id = env.POLLERS.idFromName("marco-rx6-global");
       const response = await env.POLLERS.get(id).fetch("https://poller/status");
-      if (response.ok) runtime = await response.json();
+      if (response.ok) {
+        const status = await response.json();
+        // Keep public health intentionally minimal even while an older Durable
+        // Object instance is being upgraded to the current status handler.
+        runtime = {
+          started: Boolean(status.started),
+          lastTick: Number(status.lastTick || 0),
+          nextAlarm: Number(status.nextAlarm || 0),
+          stageBackoff: status.stageBackoff || {}
+        };
+      }
     } catch (error) {
       runtime = { poller: "unavailable", diagnosticError: error?.name || "Error" };
     }
