@@ -27,7 +27,13 @@ import com.google.firebase.messaging.RemoteMessage
 class MarcoFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
+        android.util.Log.i("MarcoFCM", "FCM token rotated; synchronizing installation registration")
         FirebasePushTokenRepository(this).saveToken(token)
+    }
+
+    override fun onDeletedMessages() {
+        super.onDeletedMessages()
+        android.util.Log.w("MarcoFCM", "FCM reported deleted pending messages; inbox recovery may be required")
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
