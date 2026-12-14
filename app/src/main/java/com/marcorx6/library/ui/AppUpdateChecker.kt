@@ -288,6 +288,7 @@ internal class AppUpdateChecker(
             show()
         }
         val handler = Handler(Looper.getMainLooper())
+        val startedAt = System.currentTimeMillis()
         lateinit var poll: Runnable
         poll = Runnable {
             if (activity.isFinishing || activity.isDestroyed) {
@@ -308,12 +309,34 @@ internal class AppUpdateChecker(
             val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
             cursor.close()
 
+            val elapsed = System.currentTimeMillis() - startedAt
+            if (elapsed > DOWNLOAD_TIMEOUT_MS) {
+                manager.remove(id)
+                progress.dismiss()
+                activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
+                    .edit().remove(PENDING_DOWNLOAD_ID).apply()
+                Toast.makeText(activity, translate("انتهت مهلة التنزيل. افتح صفحة الموقع وحاول مجدداً."), Toast.LENGTH_LONG).show()
+                runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_DOWNLOAD_PAGE))) }
+                return@Runnable
+            }
+
             if (total > 0L) {
                 val percent = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
                 progress.progress = percent
                 progress.setMessage("$percent%  •  ${formatBytes(downloaded)} / ${formatBytes(total)}")
             } else {
-                progress.setMessage("${translate("جارٍ التنزيل")}  •  ${formatBytes(downloaded)}")
+                progress.setMessage("${translate("جارٍ الاتصال بخادم التنزيل")}  •  ${formatBytes(downloaded)}")
+            }
+
+            if (status == DownloadManager.STATUS_PAUSED) {
+                val pauseText = when (reason) {
+                    DownloadManager.PAUSED_WAITING_FOR_NETWORK -> translate("بانتظار اتصال الإنترنت")
+                    DownloadManager.PAUSED_WAITING_TO_RETRY -> translate("إعادة محاولة الاتصال بالخادم")
+                    DownloadManager.PAUSED_QUEUED_FOR_WIFI -> translate("التنزيل ينتظر شبكة Wi-Fi")
+                    DownloadManager.PAUSED_UNKNOWN -> translate("التنزيل متوقف مؤقتاً")
+                    else -> "${translate("التنزيل متوقف مؤقتاً")} ($reason)"
+                }
+                progress.setMessage(pauseText)
             }
 
             when (status) {
@@ -336,7 +359,20 @@ internal class AppUpdateChecker(
                     progress.dismiss()
                     activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
                         .edit().remove(PENDING_DOWNLOAD_ID).apply()
-                    Toast.makeText(activity, "${translate("فشل تنزيل التحديث")} ($reason)", Toast.LENGTH_LONG).show()
+                    val failure = when (reason) {
+                        DownloadManager.ERROR_CANNOT_RESUME -> translate("تعذر استئناف التنزيل")
+                        DownloadManager.ERROR_DEVICE_NOT_FOUND -> translate("مساحة التخزين غير متاحة")
+                        DownloadManager.ERROR_FILE_ALREADY_EXISTS -> translate("ملف التحديث موجود مسبقاً")
+                        DownloadManager.ERROR_FILE_ERROR -> translate("خطأ في حفظ ملف التحديث")
+                        DownloadManager.ERROR_HTTP_DATA_ERROR -> translate("حدث خطأ أثناء نقل ملف APK")
+                        DownloadManager.ERROR_INSUFFICIENT_SPACE -> translate("مساحة التخزين غير كافية")
+                        DownloadManager.ERROR_TOO_MANY_REDIRECTS -> translate("تعذر إكمال التحويل إلى خادم APK")
+                        DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> translate("خادم التنزيل أعاد استجابة غير مدعومة")
+                        DownloadManager.ERROR_UNKNOWN -> translate("خطأ غير معروف في التنزيل")
+                        else -> "${translate("فشل تنزيل التحديث")} ($reason)"
+                    }
+                    Toast.makeText(activity, failure, Toast.LENGTH_LONG).show()
+                    runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_DOWNLOAD_PAGE))) }
                 }
                 else -> handler.postDelayed(poll, POLL_INTERVAL_MS)
             }
@@ -390,7 +426,8 @@ internal class AppUpdateChecker(
         private const val PENDING_INSTALL_URI = "pending_app_update_install_uri"
         private const val INSTALL_PERMISSION_PROMPTED = "app_update_install_permission_prompted"
         private const val CHECK_INTERVAL_MS = 60L * 1000L
-        private const val POLL_INTERVAL_MS = 500L
+        private const val POLL_INTERVAL_MS = 1000L
+        private const val DOWNLOAD_TIMEOUT_MS = 5L * 60L * 1000L
         private const val MAX_NOTES_LENGTH = 2400
         private const val APK_MIME = "application/vnd.android.package-archive"
 
