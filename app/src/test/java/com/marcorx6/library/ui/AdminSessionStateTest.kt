@@ -45,4 +45,43 @@ class AdminSessionStateTest {
 
         assertEquals(false, state.isAuthorized("account-1"))
     }
+    @Test
+    fun restoresVerifiedGrantForSameAccountAndBlogAfterProcessRestart() {
+        val firstProcess = AdminSessionState()
+        firstProcess.setBlogId("blog-1")
+        firstProcess.grant("account-1", "blog-1")
+
+        val restored = AdminSessionState(
+            initialBlogId = firstProcess.blogId(),
+            initialAuthorizedAccountId = firstProcess.authorizedAccountId(),
+            initialAuthorizedBlogId = firstProcess.authorizedBlogId()
+        )
+
+        assertEquals(true, restored.isAuthorized("account-1"))
+    }
+
+    @Test
+    fun restoredGrantDoesNotTransferToAnotherAccountOrBlog() {
+        val restored = AdminSessionState(
+            initialBlogId = "blog-1",
+            initialAuthorizedAccountId = "account-1",
+            initialAuthorizedBlogId = "blog-1"
+        )
+
+        assertEquals(false, restored.isAuthorized("account-2"))
+        restored.setBlogId("blog-2")
+        assertEquals(false, restored.isAuthorized("account-1"))
+    }
+
+    @Test
+    fun refusesPersistedGrantWhenStoredBlogDoesNotMatchActiveBlog() {
+        val restored = AdminSessionState(
+            initialBlogId = "blog-1",
+            initialAuthorizedAccountId = "account-1",
+            initialAuthorizedBlogId = "blog-old"
+        )
+
+        assertEquals(false, restored.isAuthorized("account-1"))
+    }
+
 }
