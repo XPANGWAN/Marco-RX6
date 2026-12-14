@@ -195,9 +195,20 @@ function fullSizeBloggerImage(value) {
     return "";
   }
 }
+export function largestSrcsetImage(srcset) {
+  const candidates = String(srcset || "").split(",").map((part, index) => {
+    const pieces = part.trim().split(/\\s+/);
+    const descriptor = pieces[1] || "";
+    const match = descriptor.match(/^(\\d+(?:\\.\\d+)?)(w|x)$/i);
+    const score = match ? Number(match[1]) * (match[2].toLowerCase() === "x" ? 100_000 : 1) : index;
+    return { url: pieces[0] || "", score };
+  }).filter(item => /^https:\\/\\//i.test(item.url));
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.url || "";
+}
 function extractPostImage(entry, html) {
   const mediaContent = Array.isArray(entry?.["media$content"]) ? entry["media$content"] : [];
-  const candidates = [...mediaContent.map(item => item?.url), entry?.["media$thumbnail"]?.url];
+  const candidates = [...mediaContent.map(item => item?.url)];
   for (const tag of String(html || "").match(/<img\b[^>]*>/gi) || []) {
     for (const attr of ["src", "data-src", "data-original", "data-lazy-src"]) {
       const match = tag.match(new RegExp("\\b" + attr + "\\s*=\\s*[\"']([^\"']+)[\"']", "i"));
