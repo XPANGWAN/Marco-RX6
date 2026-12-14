@@ -96,6 +96,22 @@ internal class AppUpdateChecker(
                 val downloadPage = update.optString("downloadPageUrl").ifBlank { OFFICIAL_DOWNLOAD_PAGE }
                 if (!downloadPage.startsWith(OFFICIAL_DOWNLOAD_PREFIX)) return@Thread
 
+                // Cache the exact APK URLs published for each ABI. This avoids relying
+                // on an intermediate Pages redirect during DownloadManager transfers.
+                val downloadMap = update.optJSONObject("downloads")
+                if (downloadMap != null) {
+                    val editor = preferences.edit()
+                    listOf("arm64", "arm32", "universal").forEach { abi ->
+                        val candidate = downloadMap.optString(abi).trim()
+                        if (candidate.startsWith(GITHUB_RELEASE_ASSET_PREFIX)) {
+                            editor.putString(DOWNLOAD_URL_PREFIX + abi, candidate)
+                        } else {
+                            editor.remove(DOWNLOAD_URL_PREFIX + abi)
+                        }
+                    }
+                    editor.apply()
+                }
+
                 // Only a valid API response counts as a completed check. Network, JSON,
                 // or malformed-response failures remain immediately retryable.
                 preferences.edit().putLong(LAST_CHECK_KEY, System.currentTimeMillis()).apply()
@@ -258,8 +274,14 @@ internal class AppUpdateChecker(
     private fun startApkDownload(variant: String, version: String) {
         runCatching {
             val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val fileName = "MARCO-RX6-${version.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk"
-            val request = DownloadManager.Request(Uri.parse("$OFFICIAL_DOWNLOAD_PREFIX" + "download/$variant"))
+            val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
+            val directUrl = preferences.getString(DOWNLOAD_URL_PREFIX + variant, null)
+                ?.takeIf { it.startsWith(GITHUB_RELEASE_ASSET_PREFIX) }
+            val downloadUrl = directUrl ?: "$OFFICIAL_DOWNLOAD_PREFIX" + "download/$variant"
+            // Unique names let users retry after a partial or previously completed download.
+            val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val fileName = "MARCO-RX6-$safeVersion-${System.currentTimeMillis()}.apk"
+            val request = DownloadManager.Request(Uri.parse(downloadUrl))
                 .setTitle("MARCO RX6 $version")
                 .setDescription(translate("جارٍ تنزيل تحديث التطبيق"))
                 .setMimeType(APK_MIME)
@@ -423,11 +445,13 @@ internal class AppUpdateChecker(
         private const val REQUIRED_UPDATE_VERSION = "mandatory_update_version"
         private const val REQUIRED_UPDATE_NOTES = "mandatory_update_notes"
         private const val PENDING_DOWNLOAD_ID = "pending_app_update_download_id"
+        private const val DOWNLOAD_URL_PREFIX = "app_update_download_url_"
+        private const val GITHUB_RELEASE_ASSET_PREFIX = "https://github.com/XPANGWAN/Marco-RX6/releases/download/"
         private const val PENDING_INSTALL_URI = "pending_app_update_install_uri"
         private const val INSTALL_PERMISSION_PROMPTED = "app_update_install_permission_prompted"
         private const val CHECK_INTERVAL_MS = 60L * 1000L
         private const val POLL_INTERVAL_MS = 1000L
-        private const val DOWNLOAD_TIMEOUT_MS = 5L * 60L * 1000L
+        private const val DOWNLOAD_TIMEOUT_MS = 30L * 60L * 1000L
         private const val MAX_NOTES_LENGTH = 2400
         private const val APK_MIME = "application/vnd.android.package-archive"
 
