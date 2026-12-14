@@ -56,6 +56,9 @@ class MainActivity : ComponentActivity() {
                 // Bypass the previous-run cooldown on foreground entry, then keep
                 // checking once per minute while the app remains in the foreground.
                 appUpdateChecker.checkAutomatically(force = true)
+                if (userExperienceRuntimeFeature.isSetupCompleted()) {
+                    bloggerRuntimeFeature.syncIfStale()
+                }
                 automaticUpdateCheckHandler.postDelayed(automaticUpdateCheckRunnable, AUTOMATIC_UPDATE_CHECK_INTERVAL_MS)
             }
         }
@@ -730,8 +733,8 @@ class MainActivity : ComponentActivity() {
         FirebasePushTokenRepository(this).syncCurrentToken()
         firebaseSessionCoordinator.ensureGuestSession()
         lifecycleCoordinator.onResume()
-        // Refresh edited Blogger posts when the user returns after the sync cooldown.
-        // The existing Blogger proxy endpoint and its cache configuration are untouched.
+        // Refresh Blogger metadata on foreground entry; the stale guard keeps
+        // the feed request to at most once per minute while the app is active.
         if (userExperienceRuntimeFeature.isSetupCompleted()) {
             bloggerRuntimeFeature.syncIfStale()
         }
