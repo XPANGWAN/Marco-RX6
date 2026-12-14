@@ -425,10 +425,13 @@ export function extractDownloadLinks(entry) {
     const inSection = sections.some(section => section.includes(match[0]));
     // Some Blogger templates use <div>/<p>/<b> instead of heading tags.
     // Inspect nearby text so generic labels such as "Part 1" still count.
-    const precedingText = decodeHtml(
-      html.slice(Math.max(0, (match.index || 0) - 900), match.index || 0)
-        .replace(/<[^>]*>/g, " ")
-    ).replace(/\s+/g, " ").slice(-520);
+    const precedingHtml = html.slice(Math.max(0, (match.index || 0) - 900), match.index || 0);
+    // A later section heading (for example "Screenshots") ends the previous
+    // download section, even when the template uses a non-heading wrapper.
+    const lastHeadingAt = precedingHtml.toLowerCase().lastIndexOf("<h");
+    const activeSectionHtml = lastHeadingAt >= 0 ? precedingHtml.slice(lastHeadingAt) : precedingHtml;
+    const precedingText = decodeHtml(activeSectionHtml.replace(/<[^>]*>/g, " "))
+      .replace(/\s+/g, " ").slice(-520);
     const inDownloadContext = downloadContext.test(precedingText);
     const knownHost = knownHosts.some(value => host === value || host.endsWith("." + value));
     const directFile = /\.(?:zip|7z|rar|iso|pkg|bin|cue|chd|nsp|xci|torrent|apk|xapk|apks)(?:$|[?#])/i.test(safe);
