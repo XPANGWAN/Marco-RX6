@@ -154,7 +154,7 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
         // after the text has been posted. A slow image host can no longer prevent
         // users from seeing the actual notification.
         val imageUrl = data["imageUrl"].orEmpty()
-        val cover = downloadNotificationImage(imageUrl)
+        val cover = downloadNotificationImage(preferOriginalNotificationImage(imageUrl))
         if (cover != null) {
             builder.setLargeIcon(cover)
             builder.setStyle(
@@ -201,6 +201,21 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
 
     private val notificationLock = Any()
 
+    /** Upgrade Blogger/Googleusercontent thumbnail URLs to the original upload when available. */
+    private fun preferOriginalNotificationImage(imageUrl: String): String {
+        return try {
+            val uri = Uri.parse(imageUrl)
+            val host = uri.host.orEmpty().lowercase()
+            if (!host.endsWith("googleusercontent.com")) return imageUrl
+            val originalPath = uri.path.orEmpty()
+                .replace(Regex("/(?:s\\d+(?:-[a-z0-9-]+)?|w\\d+-h\\d+(?:-[a-z0-9-]+)?)/", RegexOption.IGNORE_CASE), "/s0/")
+                .replace(Regex("/s\\d+(?:-[a-z0-9-]+)?$", RegexOption.IGNORE_CASE), "/s0")
+            uri.buildUpon().path(originalPath).clearQuery().fragment(null).build().toString()
+        } catch (_: Exception) {
+            imageUrl
+        }
+    }
+
     private fun downloadNotificationImage(imageUrl: String): Bitmap? {
         if (!imageUrl.startsWith("https://", ignoreCase = true)) {
             android.util.Log.w("MarcoFCM", "Big-picture skipped: image URL is not HTTPS")
@@ -213,7 +228,7 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
                 readTimeout = 5000
                 instanceFollowRedirects = true
                 requestMethod = "GET"
-                setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                setRequestProperty("Accept", "image/jpeg,image/png,image/webp,image/*;q=0.8")
                 setRequestProperty("User-Agent", "MARCO-Android-Notification/1.0")
             }
             connection.connect()
@@ -255,7 +270,7 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
                 return null
             }
             var sample = 1
-            while (bounds.outWidth / sample > 3072 || bounds.outHeight / sample > 3072) sample *= 2
+            while (bounds.outWidth / sample > 4096 || bounds.outHeight / sample > 4096) sample *= 2
             val bitmap = BitmapFactory.decodeByteArray(
                 bytes, 0, bytes.size,
                 BitmapFactory.Options().apply { inSampleSize = sample }
@@ -271,7 +286,7 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
     }
 
     private companion object {
-        const val MAX_NOTIFICATION_IMAGE_BYTES = 8L * 1024L * 1024L
+        const val MAX_NOTIFICATION_IMAGE_BYTES = 12L * 1024L * 1024L
         const val OFFICIAL_DOWNLOAD_URL = "https://marcorx6app.dpdns.org/#download"
     }
 
