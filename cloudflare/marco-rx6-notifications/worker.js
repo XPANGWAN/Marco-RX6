@@ -9,7 +9,7 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 20;
 const MAX_LINK_UPDATES_PER_RUN = 5;
-const WORKER_BUILD_ID = "v8-66-direct-event-push-2026-12-14";
+const WORKER_BUILD_ID = "v8-67-notification-reliability-2026-12-14";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -17,6 +17,7 @@ export const PUSH_TIMING = Object.freeze({
   linkUpdateDiscoveryMs: 10_000,
   appUpdateDiscoveryMs: 10_000,
   fcmDeliveryMs: 60_000,
+  fcmRequestTimeoutMs: 12_000,
   maxPendingPerRun: 20
 });
 
@@ -41,6 +42,17 @@ export function buildFcmMessage(token, data) {
 }
 export function pushRetryDelayMs(attempt) {
   return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
+}
+
+export function pushDeliveryMetrics(createdAt, sentAt, attempts = 1) {
+  const createdMs = Date.parse(String(createdAt || ""));
+  const sentMs = Date.parse(String(sentAt || ""));
+  return {
+    latencyMs: Number.isFinite(createdMs) && Number.isFinite(sentMs)
+      ? Math.max(0, sentMs - createdMs)
+      : null,
+    attemptCount: Math.max(1, Number(attempts) || 1)
+  };
 }
 let tokenCache = { value: "", expiresAt: 0 };
 
@@ -762,23 +774,55 @@ async function listDevices(env, userId, notificationType, storage) {
     throw error;
   }
 }
-async function setPushStatus(env, documentName, status) {
-  const name = documentName.replace(/^projects\/marco-rx6-v2\/databases\/\(default\)\/documents\//, "");
+async function setPushStatus(env, notification, status) {
+  const name = notification.name.replace(/^projects\\/marco-rx6-v2\\/databases\\/\\(default\\)\\/documents\\//, "");
+  const sentAt = new Date().toISOString();
+  const previousAttempts = Number(
+    notification.fields?.pushAttemptCount?.integerValue ||
+    notification.fields?.pushAttemptCount?.stringValue || 0
+  );
+  const metrics = pushDeliveryMetrics(
+    notification.fields?.createdAt?.timestampValue,
+    sentAt,
+    previousAttempts + 1
+  );
+  const fields = {
+    pushStatus: { stringValue: status },
+    pushAttemptAt: { timestampValue: sentAt }
+  };
+  // Successful delivery records end-to-end server latency and clears retry
+  // metadata, while leaving the existing Firestore inbox document intact.
+  if (status === "sent") {
+    fields.pushSentAt = { timestampValue: sentAt };
+    fields.pushLatencyMs = { integerValue: String(metrics.latencyMs ?? 0) };
+    fields.pushAttemptCount = { integerValue: String(metrics.attemptCount) };
+  }
+  const mask = [
+    "pushStatus", "pushAttemptAt", "pushNextAttemptAt", "pushLastError",
+    "pushFailureReason", "pushLastErrorAt", "pushAttemptCount",
+    "pushSentAt", "pushLatencyMs"
+  ];
+  const params = new URLSearchParams();
+  for (const field of mask) params.append("updateMask.fieldPaths", field);
   const token = await accessToken(env);
   const response = await fetch(
-    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + name +
-    "?updateMask.fieldPaths=pushStatus&updateMask.fieldPaths=pushAttemptAt&updateMask.fieldPaths=pushNextAttemptAt&updateMask.fieldPaths=pushLastError",
+    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + name + "?" + params.toString(),
     {
       method: "PATCH",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-      body: JSON.stringify({ fields: {
-        pushStatus: { stringValue: status },
-        pushAttemptAt: { timestampValue: new Date().toISOString() }
-      } })
+      body: JSON.stringify({ fields })
     }
   );
   if (!response.ok) throw new Error("Unable to update notification status: " + response.status);
+  if (status === "sent") {
+    console.log("MARCO FCM delivery latency", JSON.stringify({
+      notificationId: notification.name.split("/").pop(),
+      latencyMs: metrics.latencyMs,
+      attemptCount: metrics.attemptCount
+    }));
+  }
 }
+
 async function schedulePushRetry(env, notification, error, reason = "send_failed") {
   const previousAttempts = Number(
     notification.fields?.pushAttemptCount?.integerValue ||
@@ -867,7 +911,8 @@ async function sendOne(env, notification, storage) {
     const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
       method: "POST",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-      body: JSON.stringify(buildFcmMessage(fcmToken, data))
+      body: JSON.stringify(buildFcmMessage(fcmToken, data)),
+      signal: AbortSignal.timeout(PUSH_TIMING.fcmRequestTimeoutMs)
     });
     const responseText = await response.text();
     if (response.ok) {
@@ -900,7 +945,7 @@ async function sendOne(env, notification, storage) {
     }
   }
   if (delivered) {
-    await setPushStatus(env, notification.name, "sent");
+    await setPushStatus(env, notification, "sent");
     return "sent";
   }
   return "no_devices";
