@@ -96,16 +96,15 @@ class MainActivity : ComponentActivity() {
         // Finish outgoing transitions before replacing the screen, then normalize the incoming root.
         val content = findViewById<android.view.ViewGroup>(android.R.id.content)
         for (index in 0 until content.childCount) cancelScreenMotion(content.getChildAt(index))
-        // Incoming screens are freshly built; avoid a redundant full-tree animation reset.
-        val animationsEnabled = getSharedPreferences("app_settings", MODE_PRIVATE)
-            .getBoolean("animations", true)
-        if (animationsEnabled) {
-            // Keep navigation motion to compositor-friendly alpha/translation.
-            // Scaling a full library tree (many cards and cover images) adds GPU work
-            // and can soften text during the transition without improving usability.
-            view.alpha = 0f
-            view.translationY = dp(12).toFloat()
-        }
+        // Render each incoming page at its final visual state. A full-screen fade
+        // can expose a blank frame while image-heavy pages decode covers on slower
+        // devices. Keep deliberate in-screen motion, but skip root entrance fades.
+        view.animate().cancel()
+        view.alpha = 1f
+        view.translationX = 0f
+        view.translationY = 0f
+        view.scaleX = 1f
+        view.scaleY = 1f
         // Apply one direction policy to every full-screen page. This prevents mixed
         // RTL/LTR roots from reversing tab order or pushing icons into adjacent labels.
         val pageLanguage = appearanceRuntimeFeature.currentLanguage()
@@ -165,15 +164,7 @@ class MainActivity : ComponentActivity() {
         // Skin the actual Activity content root, not only the page body. This
         // includes the shared app bar and every screen child in one pass.
         applyUnifiedSkin(screenHost)
-        if (animationsEnabled) {
-            view.animate().cancel()
-            view.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setDuration(230L)
-                .setInterpolator(android.view.animation.DecelerateInterpolator(1.2f))
-                .start()
-        }
+        // Full-screen root fade removed to prevent navigation flashes.
     }
 
     /**
