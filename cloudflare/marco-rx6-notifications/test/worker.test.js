@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
+import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, isUnregisteredFcmError, largestSrcsetImage, makeLinkUpdateId, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -80,4 +80,19 @@ test("Blogger notification image selection chooses the highest-resolution srcset
     largestSrcsetImage("https://img.example/cover-1x.jpg 1x, https://img.example/cover-2x.jpg 2x"),
     "https://img.example/cover-2x.jpg"
   );
+});
+
+test("only explicit FCM UNREGISTERED responses qualify for automatic token cleanup", () => {
+  assert.equal(isUnregisteredFcmError(404, JSON.stringify({
+    error: { details: [{ "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode: "UNREGISTERED" }] }
+  })), true);
+  assert.equal(isUnregisteredFcmError(400, JSON.stringify({
+    error: { details: [{ "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode: "INVALID_ARGUMENT" }] }
+  })), false);
+  assert.equal(isUnregisteredFcmError(401, "UNREGISTERED"), false);
+});
+
+test("delivery telemetry records discovery, acceptance and accepted device count", () => {
+  const metrics = pushDeliveryMetrics("2026-12-14T03:00:00.000Z", "2026-12-14T03:00:04.000Z", 2);
+  assert.deepEqual(metrics, { latencyMs: 4000, attemptCount: 2 });
 });
