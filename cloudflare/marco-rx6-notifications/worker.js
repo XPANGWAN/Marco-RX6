@@ -9,7 +9,7 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 20;
 const MAX_LINK_UPDATES_PER_RUN = 5;
-const WORKER_BUILD_ID = "v8-67-notification-reliability-2026-12-14";
+const WORKER_BUILD_ID = "v8-69-notification-reliability-2026-12-14";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
