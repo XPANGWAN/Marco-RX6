@@ -202,7 +202,7 @@ export function largestSrcsetImage(srcset) {
     const match = descriptor.match(/^(\\d+(?:\\.\\d+)?)(w|x)$/i);
     const score = match ? Number(match[1]) * (match[2].toLowerCase() === "x" ? 100_000 : 1) : index;
     return { url: pieces[0] || "", score };
-  }).filter(item => /^https:\\/\\//i.test(item.url));
+  }).filter(item => /^https:\/\//i.test(item.url));
   candidates.sort((a, b) => b.score - a.score);
   return candidates[0]?.url || "";
 }
