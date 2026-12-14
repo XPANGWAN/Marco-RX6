@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, makeLinkUpdateId, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
+import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, makeLinkUpdateId, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -54,4 +54,19 @@ test("notification discovery and delivery use a ten-second cadence with a larger
   assert.equal(PUSH_TIMING.appUpdateDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.fcmDeliveryMs, 60_000);
   assert.equal(PUSH_TIMING.maxPendingPerRun, 20);
+});
+
+test("successful push telemetry reports non-negative delivery latency and attempt count", () => {
+  assert.deepEqual(
+    pushDeliveryMetrics("2026-12-14T03:00:00.000Z", "2026-12-14T03:00:02.500Z", 3),
+    { latencyMs: 2500, attemptCount: 3 }
+  );
+  assert.deepEqual(
+    pushDeliveryMetrics("invalid", "2026-12-14T03:00:02.500Z", 0),
+    { latencyMs: null, attemptCount: 1 }
+  );
+});
+
+test("FCM requests have a bounded timeout without changing high-priority data delivery", () => {
+  assert.equal(PUSH_TIMING.fcmRequestTimeoutMs, 12_000);
 });
