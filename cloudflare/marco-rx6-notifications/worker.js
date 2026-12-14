@@ -530,6 +530,23 @@ async function publishLinkUpdate(env, id, post, links, linkHash) {
   });
   if (!response.ok) throw new Error("Unable to publish link update: " + response.status);
 }
+export function buildLinkUpdateNotificationData(post, links, updateId) {
+  return {
+    type: "link_update",
+    actorUid: "system",
+    title: "تم تحديث رابط تحميل لعبة",
+    body: post.title || "",
+    gameName: post.title || "",
+    platform: post.platform || "",
+    postUrl: post.link || "",
+    imageUrl: post.imageUrl || "",
+    newDownloadUrl: (links[0] || "").slice(0, 1800),
+    linkUpdateId: updateId,
+    read: false,
+    pushStatus: LINK_UPDATE_INITIAL_PUSH_STATUS
+  };
+}
+
 async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId, storage) {
   const createdAt = new Date().toISOString();
   const entries = await Promise.all(users.map(async userId => {
@@ -537,12 +554,7 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
     const name = "projects/marco-rx6-v2/databases/(default)/documents/users/" +
       encodeURIComponent(userId) + "/notifications/" + id;
     const notificationFields = {
-      ...fields({
-        type: "link_update", actorUid: "system", title: "تم تحديث رابط تحميل لعبة",
-        body: post.title, gameName: post.title, platform: post.platform || "",
-        postUrl: post.link || "", newDownloadUrl: (links[0] || "").slice(0, 1800),
-        linkUpdateId: updateId, read: false, pushStatus: LINK_UPDATE_INITIAL_PUSH_STATUS
-      }),
+      ...fields(buildLinkUpdateNotificationData(post, links, updateId)),
       createdAt: { timestampValue: createdAt }
     };
     return {
