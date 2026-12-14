@@ -393,7 +393,7 @@ internal class DownloadUiController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        listOf("all" to "الكل", "active" to "النشطة", "completed" to "المكتملة", "failed" to "الفاشلة").forEach { (key, label) ->
+        listOf("all" to translate("الكل"), "active" to translate("النشطة"), "completed" to translate("المكتملة"), "failed" to translate("الفاشلة")).forEach { (key, label) ->
             val button = filterButton(key, label)
             filterButtons[key] = button
             filterRow.addView(button, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
