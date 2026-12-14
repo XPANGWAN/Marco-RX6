@@ -40,6 +40,17 @@ export function buildFcmMessage(token, data) {
     }
   };
 }
+export function isUnregisteredFcmError(status, responseText) {
+  if (Number(status) !== 404) return false;
+  try {
+    const parsed = JSON.parse(String(responseText || ""));
+    return (parsed.error?.details || []).some(item =>
+      item["@type"]?.includes("FcmError") && item.errorCode === "UNREGISTERED"
+    );
+  } catch {
+    return /UNREGISTERED|registration-token-not-registered/i.test(String(responseText || ""));
+  }
+}
 export function pushRetryDelayMs(attempt) {
   return Math.min(30 * 60_000, 30_000 * (2 ** Math.max(0, Math.min(6, Number(attempt || 1) - 1))));
 }
@@ -785,7 +796,7 @@ async function listDevices(env, userId, notificationType, storage) {
     throw error;
   }
 }
-async function setPushStatus(env, notification, status) {
+async function setPushStatus(env, notification, status, delivery = {}) {
   const name = notification.name.split("/documents/")[1] || "";
   const sentAt = new Date().toISOString();
   const previousAttempts = Number(
@@ -807,11 +818,16 @@ async function setPushStatus(env, notification, status) {
     fields.pushSentAt = { timestampValue: sentAt };
     fields.pushLatencyMs = { integerValue: String(metrics.latencyMs ?? 0) };
     fields.pushAttemptCount = { integerValue: String(metrics.attemptCount) };
+    fields.pushFcmResult = { stringValue: "accepted" };
+    fields.pushFcmAcceptedCount = { integerValue: String(Math.max(0, Number(delivery.acceptedCount) || 0)) };
+    if (delivery.messageNames?.length) fields.pushFcmMessageName = {
+      stringValue: delivery.messageNames.slice(0, 3).join(",").slice(0, 400)
+    };
   }
   const mask = [
     "pushStatus", "pushAttemptAt", "pushNextAttemptAt", "pushLastError",
     "pushFailureReason", "pushLastErrorAt", "pushAttemptCount",
-    "pushSentAt", "pushLatencyMs"
+    "pushSentAt", "pushLatencyMs", "pushFcmResult", "pushFcmAcceptedCount", "pushFcmMessageName"
   ];
   const params = new URLSearchParams();
   for (const field of mask) params.append("updateMask.fieldPaths", field);
@@ -829,7 +845,11 @@ async function setPushStatus(env, notification, status) {
     console.log("MARCO FCM delivery latency", JSON.stringify({
       notificationId: notification.name.split("/").pop(),
       latencyMs: metrics.latencyMs,
-      attemptCount: metrics.attemptCount
+      attemptCount: metrics.attemptCount,
+      discoveredAt: notification.fields?.createdAt?.timestampValue || "",
+      sentAt,
+      fcmResult: "accepted",
+      acceptedCount: Math.max(0, Number(delivery.acceptedCount) || 0)
     }));
   }
 }
@@ -902,6 +922,9 @@ async function sendOne(env, notification, storage) {
     }
   }
   console.log("MARCO FCM payload diagnostic", JSON.stringify({
+    notificationId: data.notificationId,
+    discoveredAt: notification.fields?.createdAt?.timestampValue || "",
+    sendStartedAt: new Date().toISOString(),
     type: data.type || "unknown",
     imagePresent: Boolean(data.imageUrl),
     imageHost,
@@ -917,6 +940,7 @@ async function sendOne(env, notification, storage) {
   }
   const token = await accessToken(env);
   let delivered = 0;
+  const acceptedMessageNames = [];
   for (const device of devices) {
     const fcmToken = readString(device, "token");
     const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
@@ -930,10 +954,10 @@ async function sendOne(env, notification, storage) {
       delivered++;
       let messageName = "";
       try { messageName = JSON.parse(responseText).name || ""; } catch {}
+      if (messageName) acceptedMessageNames.push(messageName);
       console.log("MARCO FCM accepted", JSON.stringify({
-        notificationId: data.notificationId,
-        messageName,
-        type: data.type || "unknown"
+        notificationId: data.notificationId, messageName,
+        type: data.type || "unknown", acceptedAt: new Date().toISOString()
       }));
     } else {
       let errorCode = "";
@@ -941,13 +965,28 @@ async function sendOne(env, notification, storage) {
         const parsed = JSON.parse(responseText);
         errorCode = (parsed.error?.details || []).map(item => item.errorCode || "").filter(Boolean).join(",");
       } catch {}
-      if (errorCode.includes("UNREGISTERED") ||
-          responseText.includes("UNREGISTERED") ||
-          responseText.includes("registration-token-not-registered")) {
-        const deviceName = device.name.split("/documents/")[1];
-        await google(env, deviceName, { method: "DELETE" });
-        console.warn("MARCO removed expired FCM registration", JSON.stringify({
-          notificationId: data.notificationId,
+      if (isUnregisteredFcmError(response.status, responseText)) {
+        const expiredToken = fcmToken;
+        const audience = storage ? await storage.get("deviceAudience:v1") : null;
+        const staleDocs = [];
+        for (const [ownerUid, ownerDevices] of Object.entries(audience?.devicesByUser || {})) {
+          for (const candidate of ownerDevices || []) {
+            if (readString(candidate, "token") === expiredToken && candidate.name) {
+              staleDocs.push({ ownerUid, name: candidate.name.split("/documents/")[1] });
+            }
+          }
+        }
+        const currentName = device.name.split("/documents/")[1];
+        if (!staleDocs.some(item => item.name === currentName)) staleDocs.push({ ownerUid: userId, name: currentName });
+        for (const stale of staleDocs) {
+          await google(env, stale.name, { method: "DELETE" });
+          if (storage) for (const type of ["blog_game", "link_update", "app_update", "default"]) {
+            await storage.delete("userDevices:v1:" + encodeURIComponent(stale.ownerUid) + ":" + type);
+          }
+        }
+        if (storage) await storage.delete("deviceAudience:v1");
+        console.warn("MARCO removed expired FCM token from registered devices", JSON.stringify({
+          notificationId: data.notificationId, removedDeviceDocs: staleDocs.length,
           errorCode: errorCode || "UNREGISTERED"
         }));
       } else {
@@ -956,7 +995,9 @@ async function sendOne(env, notification, storage) {
     }
   }
   if (delivered) {
-    await setPushStatus(env, notification, "sent");
+    await setPushStatus(env, notification, "sent", {
+      acceptedCount: delivered, messageNames: acceptedMessageNames
+    });
     return "sent";
   }
   return "no_devices";
