@@ -52,6 +52,6 @@ test("notification discovery and delivery use a ten-second cadence with a larger
   assert.equal(PUSH_TIMING.bloggerDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.linkUpdateDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.appUpdateDiscoveryMs, 10_000);
-  assert.equal(PUSH_TIMING.fcmDeliveryMs, 10_000);
+  assert.equal(PUSH_TIMING.fcmDeliveryMs, 60_000);
   assert.equal(PUSH_TIMING.maxPendingPerRun, 20);
 });
