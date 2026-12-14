@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.68: high-resolution game artwork in expanded notifications.
+    // MARCO 8.69: notification reliability, token hygiene and delivery telemetry.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 85
-        versionName = "8.68"
+        versionCode = 86
+        versionName = "8.69"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
