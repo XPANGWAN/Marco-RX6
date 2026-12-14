@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.67: notification latency diagnostics and bounded FCM request handling.
+    // MARCO 8.68: high-resolution game artwork in expanded notifications.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 84
-        versionName = "8.67"
+        versionCode = 85
+        versionName = "8.68"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
