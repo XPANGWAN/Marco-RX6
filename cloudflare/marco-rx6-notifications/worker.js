@@ -7,29 +7,34 @@
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
-const MAX_PENDING_PER_RUN = 3;
-const MAX_LINK_UPDATES_PER_RUN = 1;
-const WORKER_BUILD_ID = "v8-66-native-background-push-2026-12-13";
+const MAX_PENDING_PER_RUN = 20;
+const MAX_LINK_UPDATES_PER_RUN = 5;
+const WORKER_BUILD_ID = "v8-66-fast-data-only-push-2026-12-14";
 const MAX_PUSH_ATTEMPTS = 12;
+export const PUSH_TIMING = Object.freeze({
+  alarmMs: 10_000,
+  bloggerDiscoveryMs: 10_000,
+  linkUpdateDiscoveryMs: 10_000,
+  appUpdateDiscoveryMs: 10_000,
+  fcmDeliveryMs: 10_000,
+  maxPendingPerRun: 20
+});
+
+/**
+ * High-priority data-only messages force Android to invoke
+ * FirebaseMessagingService even while the app is backgrounded. The app posts
+ * the text notification immediately, then decorates it with the cover image.
+ * Avoid a top-level notification/image payload: Play services may own display
+ * and delay or bypass the app's immediate-post path when the app is backgrounded.
+ */
 export function buildFcmMessage(token, data) {
-  const title = String(data?.title || "MARCO RX6").slice(0, 80);
-  const body = String(data?.body || data?.gameName || "لديك إشعار جديد").slice(0, 180);
-  const notification = { title, body };
-  const imageUrl = String(data?.imageUrl || "");
-  if (/^https:\/\//i.test(imageUrl)) notification.image = imageUrl;
   return {
     message: {
       token,
       data,
-      notification,
       android: {
         priority: "HIGH",
-        ttl: "86400s",
-        notification: {
-          channel_id: "marco_social_updates",
-          click_action: "com.marcorx6.library.OPEN_PUSH_NOTIFICATION",
-          sound: "default"
-        }
+        ttl: "86400s"
       }
     }
   };
@@ -1063,7 +1068,7 @@ async function handleRequest(request, env) {
       service: "marco-rx6-notifications",
       status: "ready",
       build: WORKER_BUILD_ID,
-      intervalSeconds: 60,
+      intervalSeconds: PUSH_TIMING.alarmMs / 1000,
       runtime
     });
   }
@@ -1073,10 +1078,10 @@ async function handleRequest(request, env) {
 async function runPushCycle(env, storage) {
   const now = Date.now();
   const intervals = {
-    blogger_discovery: 60_000,
-    link_update_discovery: 120_000,
-    app_update_discovery: 300_000,
-    fcm_delivery: 60_000
+    blogger_discovery: PUSH_TIMING.bloggerDiscoveryMs,
+    link_update_discovery: PUSH_TIMING.linkUpdateDiscoveryMs,
+    app_update_discovery: PUSH_TIMING.appUpdateDiscoveryMs,
+    fcm_delivery: PUSH_TIMING.fcmDeliveryMs
   };
   const operations = {
     blogger_discovery: () => pollBlogger(env, storage),
@@ -1215,22 +1220,26 @@ export class NotificationPoller {
       await this.ctx.storage.put("started", true);
       await this.ctx.storage.setAlarm(Date.now() + 1_000);
     }
-    return Response.json({ ok: true, intervalSeconds: 60, alarmScheduled: true });
+    return Response.json({ ok: true, intervalSeconds: PUSH_TIMING.alarmMs / 1000, alarmScheduled: true });
   }
 
   async alarm() {
-    await this.ctx.storage.put("lastTick", Date.now());
+    const cycleStartedAt = Date.now();
+    await this.ctx.storage.put("lastTick", cycleStartedAt);
     try {
       await runPushCycle(this.env, this.ctx.storage);
     } catch (error) {
       const message = error?.message || String(error);
-      console.error("MARCO 60-second notification cycle failed:", message);
+      console.error("MARCO fast notification cycle failed:", message);
       await this.ctx.storage.put("lastCycleError", {
         at: new Date().toISOString(),
         error: message.split(":")[0].slice(0, 100)
       });
     } finally {
-      await this.ctx.storage.setAlarm(Date.now() + 60_000);
+      // Keep the start-to-start cadence near ten seconds without overlapping
+      // cycles. If a cycle runs long, resume one second after it completes.
+      const nextAlarm = Math.max(Date.now() + 1_000, cycleStartedAt + PUSH_TIMING.alarmMs);
+      await this.ctx.storage.setAlarm(nextAlarm);
     }
   }
 }
