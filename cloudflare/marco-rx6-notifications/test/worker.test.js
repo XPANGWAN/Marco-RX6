@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, makeLinkUpdateId, pushRetryDelayMs } from "../worker.js";
+import { buildFcmMessage, firestoreQuotaBackoffMs, isFirestoreQuotaError, makeLinkUpdateId, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -30,29 +30,28 @@ test("Firestore quota cooldown grows conservatively and caps at one hour", () =>
   assert.equal(firestoreQuotaBackoffMs(8), 60 * 60_000);
 });
 
-test("FCM messages use native Android notification display in background and retain routing data", () => {
-  const payload = buildFcmMessage("token-123", {
+test("FCM uses high-priority data-only delivery so Android handles background display immediately", () => {
+  const data = {
     type: "blog_game",
     title: "لعبة جديدة",
     body: "Game A",
     gameName: "Game A",
     postUrl: "https://marcorx6.blogspot.com/p/game-a.html",
     imageUrl: "https://example.com/cover.jpg"
-  }).message;
+  };
+  const payload = buildFcmMessage("token-123", data).message;
   assert.equal(payload.token, "token-123");
-  assert.equal(payload.notification.title, "لعبة جديدة");
-  assert.equal(payload.notification.body, "Game A");
-  assert.equal(payload.notification.image, "https://example.com/cover.jpg");
+  assert.equal(payload.notification, undefined);
+  assert.deepEqual(payload.data, data);
   assert.equal(payload.android.priority, "HIGH");
-  assert.equal(payload.android.notification.channel_id, "marco_social_updates");
-  assert.equal(payload.android.notification.click_action, "com.marcorx6.library.OPEN_PUSH_NOTIFICATION");
-  assert.equal(payload.data.postUrl, "https://marcorx6.blogspot.com/p/game-a.html");
+  assert.equal(payload.android.ttl, "86400s");
 });
 
-test("FCM notification payload omits unsafe non-HTTPS images", () => {
-  const payload = buildFcmMessage("token-123", {
-    type: "app_update", title: "Update", body: "8.62", imageUrl: "http://example.com/cover.jpg"
-  }).message;
-  assert.equal(payload.notification.image, undefined);
-  assert.equal(payload.data.type, "app_update");
+test("notification discovery and delivery use a ten-second cadence with a larger queue batch", () => {
+  assert.equal(PUSH_TIMING.alarmMs, 10_000);
+  assert.equal(PUSH_TIMING.bloggerDiscoveryMs, 10_000);
+  assert.equal(PUSH_TIMING.linkUpdateDiscoveryMs, 10_000);
+  assert.equal(PUSH_TIMING.appUpdateDiscoveryMs, 10_000);
+  assert.equal(PUSH_TIMING.fcmDeliveryMs, 10_000);
+  assert.equal(PUSH_TIMING.maxPendingPerRun, 20);
 });
