@@ -48,11 +48,8 @@ internal class DownloadMiniPanelDialog(
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(15), dp(17), dp(12))
-            this.background = GradientDrawable().apply {
-                setColor(AccentPalette.surface(background, accent, if (dark) 0.05f else 0.035f))
+            this.background = MaterialGlassSurface.drawable(::dp, dark, accent, 22, 0.98f).apply {
                 cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), 0f, 0f, 0f, 0f)
-                setStroke(dp(1), if (dark) AccentPalette.surface(Color.rgb(70, 77, 89), accent, 0.42f)
-                    else AccentPalette.surface(Color.rgb(205, 211, 220), accent, 0.36f))
             }
         }
         val header = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -151,13 +148,7 @@ internal class DownloadMiniPanelDialog(
             val card = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                this.background = GradientDrawable().apply {
-                    setColor(AccentPalette.surface(surface, accent, if (dark) 0.12f else 0.07f))
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), if (dark)
-                        AccentPalette.surface(Color.rgb(130, 138, 151), accent, 0.42f)
-                    else AccentPalette.surface(Color.rgb(160, 168, 181), accent, 0.36f))
-                }
+                this.background = MaterialGlassSurface.drawable(::dp, dark, accent, 14, 0.78f)
             }
             val nameView = TextView(activity).apply {
                 text = name; textSize = 12f; setTypeface(null, Typeface.BOLD); setTextColor(heading)
