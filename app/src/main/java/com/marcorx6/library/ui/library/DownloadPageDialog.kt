@@ -744,7 +744,7 @@ internal class DownloadPageDialog(
                         item.addView(TextView(activity).apply {
                             text = translate("إزالة")
                             textSize = 11f
-                            setTextColor(primary)
+                            setTextColor(accentText)
                             gravity = Gravity.CENTER
                             setPadding(dp(10), dp(8), dp(10), dp(8))
                             setOnClickListener {
