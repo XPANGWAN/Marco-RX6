@@ -497,8 +497,7 @@ internal class MainLibraryInterfaceController(
             isClickable = true
             isFocusable = true
             setOnClickListener { create() }
-        })
-        header.addView(makeText(title, 21f, if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55), true),
+        })        header.addView(makeText(title, 21f, if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55), true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         root.addView(makeText(tr("اختر المنصة"), 12f, gray, false),
@@ -977,60 +976,6 @@ internal class MainLibraryInterfaceController(
             }
         }
 
-        val quickHeader = makeText(tr("استكشف المكتبة"), 16f, silver, true).apply {
-            setPadding(dp(4), dp(6), dp(4), dp(7))
-        }
-        root.addView(quickHeader, LinearLayout.LayoutParams(-1, -2))
-        val quickScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            clipToPadding = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            setPadding(dp(2), dp(2), dp(2), dp(10))
-        }
-        val quickTrack = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val quickSections = listOf(
-            Triple("games", "الألعاب", R.drawable.ic_section_games),
-            Triple("themes", "السمات", R.drawable.ic_section_themes),
-            Triple("apps", "التطبيقات والأدوات", R.drawable.ic_nav_tools),
-            Triple("save_data", "بيانات الحفظ", R.drawable.ic_section_save_data)
-        )
-        quickSections.forEach { (sectionId, title, iconRes) ->
-            val tile = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = rounded(glass, 16).apply {
-                    setStroke(dp(1), Color.argb(75, Color.red(red), Color.green(red), Color.blue(red)))
-                }
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    if (sectionId == "games") showFullScreenCategory("ALL", tr(title))
-                    else showCategoryPlatforms(sectionId, tr(title))
-                }
-            }
-            tile.addView(ImageView(context).apply {
-                setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(red)
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-                contentDescription = tr(title)
-            }, LinearLayout.LayoutParams(dp(28), dp(28)))
-            tile.addView(makeText(tr(title), 11f, silver, true).apply {
-                gravity = Gravity.CENTER
-                maxLines = 1
-                setPadding(0, dp(7), 0, 0)
-            }, LinearLayout.LayoutParams(-2, -2))
-            quickTrack.addView(tile, LinearLayout.LayoutParams(dp(112), dp(86)).apply {
-                marginEnd = dp(9)
-            })
-        }
-        quickScroll.addView(quickTrack)
-        root.addView(quickScroll, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(5)
-        })
 
         val filterScroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
