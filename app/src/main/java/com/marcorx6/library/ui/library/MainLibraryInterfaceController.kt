@@ -848,7 +848,10 @@ internal class MainLibraryInterfaceController(
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                 // Keep the backdrop strictly inside this section's bounds.
                 // This also clips Android RenderEffect blur expansion at the bottom.
-                clipToOutline = false
+                // Clip the RenderEffect output to the measured section rectangle.
+                // clipChildren alone does not reliably constrain hardware blur kernels.
+                outlineProvider = android.view.ViewOutlineProvider.BOUNDS
+                clipToOutline = true
                 clipChildren = true
                 clipToPadding = true
             }
@@ -873,6 +876,10 @@ internal class MainLibraryInterfaceController(
                         dp(30).toFloat(), dp(30).toFloat(),
                         android.graphics.Shader.TileMode.CLAMP
                     ))
+                    // Prevent the blur kernel from painting outside the ImageView's
+                    // own fixed bounds before the parent edge fade is applied.
+                    outlineProvider = android.view.ViewOutlineProvider.BOUNDS
+                    clipToOutline = true
                 }
             }
             // Restore the original RenderEffect blur and four-edge alpha mask.
@@ -918,9 +925,12 @@ internal class MainLibraryInterfaceController(
                 }
             }.apply {
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                // A bounds outline clips the GPU RenderEffect itself, not just the
+                // child view's layout box, preventing blur spill when a lower card is selected.
+                outlineProvider = android.view.ViewOutlineProvider.BOUNDS
+                clipToOutline = true
                 clipChildren = true
                 clipToPadding = true
-                clipToOutline = false
                 setLayerType(View.LAYER_TYPE_HARDWARE, null)
             }
             popularBackdropClip.addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
