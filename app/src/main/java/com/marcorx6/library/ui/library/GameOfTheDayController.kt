@@ -34,12 +34,17 @@ internal class GameOfTheDayController(
             return
         }
         val game = GameOfDaySelector.select(library, Calendar.getInstance()) ?: return
+        val darkMode = android.graphics.Color.luminance(panel()) < 0.5f
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val selectedAccentId = appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
+        val accentText = AccentPalette.readableAccentText(selectedAccentId, darkMode)
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(12), dp(18), dp(12))
             background = MaterialGlassSurface.drawable(
                 dp = dp,
-                darkMode = android.graphics.Color.luminance(panel()) < 0.5f,
+                darkMode = darkMode,
                 accent = red(),
                 cornerRadius = 18,
                 strength = 0.92f
@@ -62,7 +67,7 @@ internal class GameOfTheDayController(
             setPadding(0, dp(12), 0, dp(5))
         })
         val platformLabel = game.platform + if (game.genre.isNotBlank()) " • ${game.genre}" else ""
-        val genreView = makeText(platformLabel, 11f, red(), true)
+        val genreView = makeText(platformLabel, 11f, accentText, true)
         box.addView(genreView)
         val summary = game.description.ifBlank {
             translate("اكتشف تفاصيل هذه اللعبة وروابطها داخل مكتبة MARCO.")

@@ -122,6 +122,10 @@ internal class MainLibraryInterfaceController(
     private fun showSmartSearch() {
         val ink = bg
         val accent = red
+        val appearance = AppearancePreferencesStore.appearance(context)
+        val selectedAccentId = appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
+        val accentText = AccentPalette.readableAccentText(selectedAccentId, isDarkMode())
         val searchBaseTop = dp(18)
         val searchBaseBottom = dp(18)
         val root = LinearLayout(context).apply {
@@ -136,7 +140,7 @@ internal class MainLibraryInterfaceController(
             gravity = Gravity.CENTER_VERTICAL
         }
         val titleBlock = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        titleBlock.addView(makeText(tr("MARCO  /  البحث الذكي"), 9f, accent, true))
+        titleBlock.addView(makeText(tr("MARCO  /  البحث الذكي"), 9f, accentText, true))
         titleBlock.addView(makeText(tr("البحث الذكي"), 24f, white, true))
         val back = TextView(context).apply {
             text = tr("رجوع")

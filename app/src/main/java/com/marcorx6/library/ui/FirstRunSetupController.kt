@@ -148,7 +148,7 @@ internal class FirstRunSetupController(
                 gravity = Gravity.TOP
                 setPadding(0, dp(8), 0, dp(8))
             }
-            page.addView(makeText(tr("خطوة ${step + 1}"), 10f, activeAccent, true))
+            page.addView(makeText(tr("خطوة ${step + 1}"), 10f, AccentPalette.readableAccentText(accentKey, darkMode), true))
             page.addView(makeText(tr(steps[step]), 27f, if (darkMode) Color.WHITE else Color.rgb(25, 29, 36), true).apply {
                 setPadding(0, dp(8), 0, dp(8))
             })

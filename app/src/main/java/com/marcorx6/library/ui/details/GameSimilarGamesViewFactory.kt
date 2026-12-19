@@ -38,6 +38,7 @@ internal class GameSimilarGamesViewFactory(
         )?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
         val accent = AccentPalette.color(selectedAccentId)
         val accentForeground = AccentPalette.foregroundForColor(accent)
+        val accentText = AccentPalette.readableAccentText(selectedAccentId, dark)
         val similarBox = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(5), dp(14), dp(9))
@@ -46,7 +47,7 @@ internal class GameSimilarGamesViewFactory(
             makeText(
                 translate("اكتشف المزيد  •  قد يعجبك أيضاً"),
                 12f,
-                accent,
+                accentText,
                 true
             ).apply { setPadding(0, 0, 0, dp(9)) }
         )
