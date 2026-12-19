@@ -505,7 +505,7 @@ internal class AppearanceUiFactory(
                 view.compoundDrawablePadding = maxOf(view.compoundDrawablePadding, dp(6))
             }
             if (view.isClickable || view.isLongClickable) {
-                view.minimumHeight = maxOf(view.minimumHeight, dp(44))
+                view.minimumHeight = maxOf(view.minimumHeight, dp(48))
             }
         }
         // Every screen opened through MainActivity receives the same neutral
