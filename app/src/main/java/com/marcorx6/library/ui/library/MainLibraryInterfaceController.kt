@@ -324,7 +324,13 @@ internal class MainLibraryInterfaceController(
             setTextColor(silver)
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(11), dp(16), dp(11))
-            background = rounded(panel, 14)
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = isDarkMode(),
+                accent = red,
+                cornerRadius = 14,
+                strength = 0.82f
+            )
             isClickable = true
             isFocusable = true
             setOnClickListener { create() }
@@ -428,9 +434,13 @@ internal class MainLibraryInterfaceController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(14), dp(14), dp(14))
-                background = rounded(panel, 16).apply {
-                    setStroke(dp(1), Color.argb(85, Color.red(red), Color.green(red), Color.blue(red)))
-                }
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = red,
+                    cornerRadius = 16,
+                    strength = 0.94f
+                )
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -474,7 +484,15 @@ internal class MainLibraryInterfaceController(
             showArchiveExtractor
         )
         dialog.show()
-        dialog.window?.setBackgroundDrawable(rounded(panel, 20))
+        dialog.window?.setBackgroundDrawable(
+            MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = isDarkMode(),
+                accent = red,
+                cornerRadius = 20,
+                strength = 1.04f
+            )
+        )
     }
 
     private fun showCategoryPlatforms(sectionId: String, title: String) {
@@ -520,9 +538,13 @@ internal class MainLibraryInterfaceController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(16), dp(15), dp(16), dp(15))
-                background = rounded(panel, 17).apply {
-                    setStroke(dp(1), Color.argb(80, Color.red(red), Color.green(red), Color.blue(red)))
-                }
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = red,
+                    cornerRadius = 17,
+                    strength = 0.92f
+                )
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
