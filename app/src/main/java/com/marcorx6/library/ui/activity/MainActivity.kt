@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
         val topBar = LinearLayout(this).apply {
             tag = "marco_primary_topbar"
             orientation = LinearLayout.VERTICAL
-            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, red, 0, 1.04f)
+            background = android.graphics.Color.TRANSPARENT
             layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
         val row = LinearLayout(this).apply {
