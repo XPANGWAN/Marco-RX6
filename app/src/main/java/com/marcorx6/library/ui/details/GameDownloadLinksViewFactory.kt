@@ -2,6 +2,7 @@ package com.marcorx6.library.ui
 
 import android.app.AlertDialog
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -64,6 +65,7 @@ internal class GameDownloadLinksViewFactory(
             text = translate("تحميل اللعبة الآن")
             setCompoundDrawablesRelativeWithIntrinsicBounds(com.marcorx6.library.R.drawable.ic_action_download, 0, 0, 0)
             compoundDrawablePadding = dp(10)
+            compoundDrawableTintList = ColorStateList.valueOf(AccentPalette.foregroundForColor(red()))
             contentDescription = translate("تحميل اللعبة الآن")
             textSize = 15f
             setTextColor(AccentPalette.foregroundForColor(red()))
@@ -101,6 +103,7 @@ internal class GameDownloadLinksViewFactory(
                     text = item.label
                     setCompoundDrawablesRelativeWithIntrinsicBounds(com.marcorx6.library.R.drawable.ic_action_download, 0, 0, 0)
                     compoundDrawablePadding = dp(8)
+                    compoundDrawableTintList = ColorStateList.valueOf(white())
                     textSize = 12f
                     setTextColor(white())
                     gravity = Gravity.CENTER
