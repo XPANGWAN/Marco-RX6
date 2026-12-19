@@ -1274,25 +1274,33 @@ internal class FirebaseAccountController(
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
+            // Notifications are an Arabic-first page: keep the back action at the
+            // right edge instead of letting the inherited LTR order place it on the left.
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(TextView(activity).apply {
-            text = translate("الإشعارات")
-            textSize = 24f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(if (dark) Color.WHITE else Color.rgb(25, 29, 36))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(ImageView(activity).apply {
             setImageResource(com.marcorx6.library.R.drawable.ic_action_back)
             imageTintList = android.content.res.ColorStateList.valueOf(selectedAccentColor())
             contentDescription = translate("العودة إلى القائمة الرئيسية")
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(10), dp(10), dp(10), dp(10))
+            minimumWidth = dp(44)
+            minimumHeight = dp(44)
+            isClickable = true
+            isFocusable = true
             setOnClickListener {
                 notificationsListener?.remove()
                 notificationsListener = null
                 onBack()
             }
         }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.addView(TextView(activity).apply {
+            text = translate("الإشعارات")
+            textSize = 24f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(if (dark) Color.WHITE else Color.rgb(25, 29, 36))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(header)
         val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         var selectedSection = "game"
