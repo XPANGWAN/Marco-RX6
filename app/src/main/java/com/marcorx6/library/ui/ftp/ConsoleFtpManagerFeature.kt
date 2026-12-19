@@ -209,7 +209,7 @@ internal class ConsoleFtpManagerFeature(
         runCatching {
             ConsoleFtpTransferService.startUploadFile(activity, config, uri, remotePath)
         }.onSuccess {
-            setStatus("بدأ رفع الملف في الخلفية: $name")
+            setStatus(translate("بدأ رفع الملف في الخلفية") + ": $name")
         }.onFailure {
             toast(it.message ?: "تعذر بدء رفع الملف")
         }
@@ -220,7 +220,7 @@ internal class ConsoleFtpManagerFeature(
         runCatching {
             ConsoleFtpTransferService.startDownloadFile(activity, config, uri, remotePath)
         }.onSuccess {
-            setStatus("بدأ تنزيل الملف في الخلفية: ${FtpRemotePath.name(remotePath)}")
+            setStatus(translate("بدأ تنزيل الملف في الخلفية") + ": ${FtpRemotePath.name(remotePath)}")
         }.onFailure {
             toast(it.message ?: "تعذر بدء تنزيل الملف")
         }
@@ -232,7 +232,7 @@ internal class ConsoleFtpManagerFeature(
         runCatching {
             ConsoleFtpTransferService.startUploadTree(activity, config, uri, currentPath)
         }.onSuccess {
-            setStatus("بدأ رفع المجلد في الخلفية إلى $currentPath")
+            setStatus(translate("بدأ رفع المجلد في الخلفية") + " إلى $currentPath")
         }.onFailure {
             toast(it.message ?: "تعذر بدء رفع المجلد")
         }
@@ -243,7 +243,7 @@ internal class ConsoleFtpManagerFeature(
         runCatching {
             ConsoleFtpTransferService.startDownloadTree(activity, config, uri, remotePath)
         }.onSuccess {
-            setStatus("بدأ تنزيل المجلد في الخلفية: ${FtpRemotePath.name(remotePath)}")
+            setStatus(translate("بدأ تنزيل المجلد في الخلفية") + ": ${FtpRemotePath.name(remotePath)}")
         }.onFailure {
             toast(it.message ?: "تعذر بدء تنزيل المجلد")
         }
@@ -283,7 +283,7 @@ internal class ConsoleFtpManagerFeature(
                 entries = firstPage
                 main.post {
                     if (!disposed) {
-                        setStatus("متصل • ${config.host}:${config.port}")
+                        setStatus(translate("متصل") + " • ${config.host}:${config.port}")
                         renderEntries()
                     }
                 }
