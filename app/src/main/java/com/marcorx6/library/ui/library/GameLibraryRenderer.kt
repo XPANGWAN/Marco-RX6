@@ -368,6 +368,28 @@ internal class GameLibraryRenderer(
                         cornerRadius = dp(12).toFloat()
                     }
                 }
+                // A duplicate, enlarged cover sits behind the original artwork.
+                // Its blur is only visible in the letterboxed empty space because
+                // the sharp FIT_CENTER image is drawn above it at full opacity.
+                val blurBackground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    ImageView(activity).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        contentDescription = null
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        alpha = 0.92f
+                        scaleX = 1.08f
+                        scaleY = 1.08f
+                        setRenderEffect(
+                            android.graphics.RenderEffect.createBlurEffect(
+                                dp(20).toFloat(),
+                                dp(20).toFloat(),
+                                android.graphics.Shader.TileMode.CLAMP
+                            )
+                        )
+                    }.also { blurred ->
+                        imageFrame.addView(blurred, FrameLayout.LayoutParams(-1, -1))
+                    }
+                } else null
                 val image = ImageView(activity).apply {
                     // Fit the complete box art inside the portrait slot. Never crop
                     // or zoom the source image to fill the available height.
@@ -456,6 +478,12 @@ internal class GameLibraryRenderer(
                 }
                 if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
                     runWhenVisible(image) {
+                        // Load the same source into a blurred backing layer on Android 12+.
+                        // The foreground artwork remains untouched and fully readable.
+                        blurBackground?.let { blurred ->
+                            loadCover(blurred, game.coverLocalPath, game.coverUrl)
+                            blurred.scaleType = ImageView.ScaleType.CENTER_CROP
+                        }
                         loadCover(image, game.coverLocalPath, game.coverUrl)
                         // CoverDisplayController uses CENTER_CROP for generic thumbnails;
                         // override it for library box art after the request is configured.
