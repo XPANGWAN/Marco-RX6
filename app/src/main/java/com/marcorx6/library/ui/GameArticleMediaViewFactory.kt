@@ -30,6 +30,11 @@ internal class GameArticleMediaViewFactory(
         val media = GameArticleMediaExtractor.extract(game.bloggerHtml, game.coverUrl)
         if (media.images.isEmpty()) return null
         val dark = isDarkMode()
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val selectedAccentId = appearance.getString(
+            AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID
+        )?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
+        val accent = AccentPalette.color(selectedAccentId)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(8), 0, dp(4))
@@ -58,6 +63,8 @@ internal class GameArticleMediaViewFactory(
         root.addView(HorizontalScrollView(activity).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = MaterialGlassSurface.drawable(::dp, dark, accent, 16, 0.74f)
             addView(row)
         })
         return root
@@ -126,6 +133,12 @@ internal class GameArticleMediaViewFactory(
         var zoomScale = 1f
         var matrixReady = false
         val imageMatrix = android.graphics.Matrix()
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val selectedAccentId = appearance.getString(
+            AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID
+        )?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
+        val accent = AccentPalette.color(selectedAccentId)
+        val dark = isDarkMode()
         val container = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
         val image = ImageView(activity).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -140,11 +153,7 @@ internal class GameArticleMediaViewFactory(
             setTextColor(primary())
             gravity = android.view.Gravity.CENTER
             setPadding(dp(14), dp(7), dp(14), dp(7))
-            background = GradientDrawable().apply {
-                setColor(panel())
-                setStroke(dp(1), gray())
-                cornerRadius = dp(18).toFloat()
-            }
+            background = MaterialGlassSurface.drawable(::dp, dark, accent, 18, 0.78f)
         }
         container.addView(counter, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
@@ -157,9 +166,7 @@ internal class GameArticleMediaViewFactory(
             gravity = android.view.Gravity.CENTER
             setTextColor(primary())
             contentDescription = translate("إغلاق")
-            background = GradientDrawable().apply {
-                setColor(panel())
-                setStroke(dp(1), gray())
+            background = MaterialGlassSurface.drawable(::dp, dark, accent, 23, 0.78f).apply {
                 shape = GradientDrawable.OVAL
             }
             setOnClickListener { dialog.dismiss() }
