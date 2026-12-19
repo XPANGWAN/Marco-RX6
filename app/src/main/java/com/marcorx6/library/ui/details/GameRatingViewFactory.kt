@@ -40,7 +40,7 @@ internal class GameRatingViewFactory(
                 darkMode = dark,
                 accent = accent,
                 cornerRadius = 18,
-                strength = 0.94f
+                strength = 0.78f
             )
             elevation = dp(2).toFloat()
         }
