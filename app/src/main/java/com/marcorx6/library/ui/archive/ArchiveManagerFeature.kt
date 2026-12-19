@@ -2,6 +2,7 @@ package com.marcorx6.library.ui.archive
 
 import android.app.AlertDialog
 import android.net.Uri
+import android.graphics.Color
 import android.os.Environment
 import android.provider.OpenableColumns
 import android.view.Gravity
@@ -94,7 +95,7 @@ internal class ArchiveManagerFeature(
         val intro = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = MaterialGlassSurface.drawable(dp, isDarkMode(), accent(), 18, 0.96f)
+            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 18, 0.96f)
         }
         intro.addView(text("ZIP • 7Z • RAR", 18f, foreground(), true))
         intro.addView(text("يدعم كلمات المرور والأرشيفات المقسّمة. عند اختيار الأجزاء، حدّد جميع ملفات الأرشيف الواحد معاً.", 12f, muted()),
@@ -116,7 +117,7 @@ internal class ArchiveManagerFeature(
             setHintTextColor(muted())
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setPadding(dp(14), dp(9), dp(14), dp(9))
-            background = MaterialGlassSurface.drawable(dp, isDarkMode(), accent(), 14, 0.84f)
+            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 14, 0.84f)
         }
         root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(52)).apply {
             bottomMargin = dp(12)
@@ -130,7 +131,7 @@ internal class ArchiveManagerFeature(
         val directCard = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(13), dp(13), dp(13))
-            background = rounded(panel(), 18)
+            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 18, 0.94f)
         }
         directCard.addView(text("فك الضغط مباشرة إلى PS4 أو PS5", 16f, foreground(), true))
         directCard.addView(text("لن تُحفظ الملفات الناتجة على الهاتف؛ قد يحتاج التطبيق إلى تخزين مؤقت للأرشيف الأصلي ثم يحذفه بعد الانتهاء.", 11f, muted()),
@@ -184,7 +185,7 @@ internal class ArchiveManagerFeature(
                 else -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             }
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = MaterialGlassSurface.drawable(dp, isDarkMode(), accent(), 12, 0.76f)
+            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 12, 0.76f)
         }
 
     private fun extractOnPhone() {
