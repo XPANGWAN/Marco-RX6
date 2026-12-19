@@ -404,6 +404,84 @@ internal class MainLibraryInterfaceController(
         applyMotionPreferences(scroll)
     }
 
+
+    private fun showCategoryPlatforms(sectionId: String, title: String) {
+        val snapshot = games()
+        val available = LibrarySectionCatalog.platforms.filter { platform ->
+            platform.sections.any { it.id == sectionId }
+        }
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(16), dp(14), dp(16), dp(22))
+            setBackgroundColor(bg)
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(context).apply {
+            text = tr("رجوع")
+            textSize = 12f
+            setTextColor(red)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(panel, 14)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { create() }
+        })
+        header.addView(makeText(title, 21f, if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55), true),
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+        root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        root.addView(makeText(tr("اختر المنصة"), 12f, gray, false),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        available.forEach { platform ->
+            val count = snapshot.count { LibrarySectionCatalog.matchesSection(it, platform.id, sectionId) }
+            val platformTitle = when (platform.id) {
+                "PS2_ARABIC" -> "PS2 ARABIC"
+                "PS3_ARABIC" -> "PS3 ARABIC"
+                else -> platform.id
+            }
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(15), dp(16), dp(15))
+                background = rounded(panel, 17).apply {
+                    setStroke(dp(1), Color.argb(80, Color.red(red), Color.green(red), Color.blue(red)))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    showFullScreenCategory(
+                        LibrarySectionCatalog.sectionKey(platform.id, sectionId),
+                        "$platformTitle • $title"
+                    )
+                }
+            }
+            card.addView(makeText(platformTitle, 15f, if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55), true),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(makeText(count.toString(), 12f, gray, true))
+            card.addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_action_chevron)
+                imageTintList = android.content.res.ColorStateList.valueOf(red)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = tr("فتح القسم")
+            }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(8) })
+            root.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+        val scroll = ScrollView(context).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(root, ViewGroup.LayoutParams(-1, -2))
+        }
+        applyTypography(scroll)
+        setContentView(scroll)
+        applyUnifiedSkin(scroll)
+        applyMotionPreferences(scroll)
+    }
+
     private fun showPlatformSections(platformId: String) {
         val platform = LibrarySectionCatalog.platforms.firstOrNull { it.id == platformId } ?: return
         val ink = bg
@@ -813,6 +891,61 @@ internal class MainLibraryInterfaceController(
                 popularTrack.post { updatePopularDepth() }
             }
         }
+
+        val quickHeader = makeText(tr("استكشف المكتبة"), 16f, silver, true).apply {
+            setPadding(dp(4), dp(6), dp(4), dp(7))
+        }
+        root.addView(quickHeader, LinearLayout.LayoutParams(-1, -2))
+        val quickScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setPadding(dp(2), dp(2), dp(2), dp(10))
+        }
+        val quickTrack = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val quickSections = listOf(
+            Triple("games", "الألعاب", R.drawable.ic_section_games),
+            Triple("themes", "السمات", R.drawable.ic_section_themes),
+            Triple("apps", "التطبيقات والأدوات", R.drawable.ic_nav_tools),
+            Triple("save_data", "بيانات الحفظ", R.drawable.ic_section_save_data)
+        )
+        quickSections.forEach { (sectionId, title, iconRes) ->
+            val tile = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = rounded(glass, 16).apply {
+                    setStroke(dp(1), Color.argb(75, Color.red(red), Color.green(red), Color.blue(red)))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    if (sectionId == "games") showFullScreenCategory("ALL", tr(title))
+                    else showCategoryPlatforms(sectionId, tr(title))
+                }
+            }
+            tile.addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(red)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = tr(title)
+            }, LinearLayout.LayoutParams(dp(28), dp(28)))
+            tile.addView(makeText(tr(title), 11f, silver, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, dp(7), 0, 0)
+            }, LinearLayout.LayoutParams(-2, -2))
+            quickTrack.addView(tile, LinearLayout.LayoutParams(dp(112), dp(86)).apply {
+                marginEnd = dp(9)
+            })
+        }
+        quickScroll.addView(quickTrack)
+        root.addView(quickScroll, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(5)
+        })
 
         val filterScroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
