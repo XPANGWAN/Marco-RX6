@@ -7,9 +7,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
@@ -52,7 +54,7 @@ internal class ConsoleFtpTransferService : Service() {
 
         if (intent != null && intent.action in setOf(ACTION_UPLOAD_FILE, ACTION_DOWNLOAD_FILE, ACTION_UPLOAD_TREE, ACTION_DOWNLOAD_TREE)) {
             val transferIntent = intent
-            val action = transferIntent.action
+            val transferAction = action
             val config = ConsoleFtpConfig(
                 host = transferIntent.getStringExtra(EXTRA_HOST).orEmpty(),
                 port = transferIntent.getIntExtra(EXTRA_PORT, 2121),
@@ -69,7 +71,7 @@ internal class ConsoleFtpTransferService : Service() {
                     val ftpClient = ConsoleFtpClient.connect(config)
                     client = ftpClient
                     val uri = Uri.parse(destinationUri)
-                    when (action) {
+                    when (transferAction) {
                         ACTION_UPLOAD_FILE -> {
                             contentResolver.openInputStream(uri).use { input ->
                                 if (input == null) throw IllegalStateException("Could not read selected phone file")
@@ -200,8 +202,52 @@ internal class ConsoleFtpTransferService : Service() {
         }
     }
 
+
+    private fun beginTask() {
+        synchronized(taskLock) {
+            pendingTasks++
+            if (pendingTasks == 1) {
+                runCatching {
+                    val power = getSystemService(POWER_SERVICE) as PowerManager
+                    wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:FTP").apply {
+                        setReferenceCounted(false)
+                        acquire(6 * 60 * 60 * 1000L)
+                    }
+                }
+                runCatching {
+                    val wifi = getSystemService(WIFI_SERVICE) as WifiManager
+                    wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "$packageName:FTP").apply {
+                        setReferenceCounted(false)
+                        acquire(6 * 60 * 60 * 1000L)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun completeTask(startId: Int) {
+        synchronized(taskLock) {
+            pendingTasks = (pendingTasks - 1).coerceAtLeast(0)
+            if (pendingTasks == 0) {
+                releaseTransferLocks()
+                stopForeground(STOP_FOREGROUND_DETACH)
+                stopSelf(startId)
+            }
+        }
+    }
+
+    private fun releaseTransferLocks() {
+        runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
+        runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
+        wakeLock = null
+        wifiLock = null
+    }
+
     private fun updateByteProgress(transferred: Long, total: Long, current: String) {
+        if (transferred < lastByteNotification) lastByteNotification = 0L
         val hasKnownTotal = total > 0L
+        if (transferred - lastByteNotification < 1024L * 1024L && (!hasKnownTotal || transferred < total)) return
+        lastByteNotification = transferred
         notifications.notify(
             NOTIFICATION_ID,
             buildNotification(
@@ -261,6 +307,7 @@ internal class ConsoleFtpTransferService : Service() {
 
     override fun onDestroy() {
         executor.shutdownNow()
+        releaseTransferLocks()
         super.onDestroy()
     }
 
