@@ -53,7 +53,7 @@ internal class DownloadConfirmationPanel(
         val silver = AccentPalette.color(selectedAccentId)
         val accentText = if (selectedAccentId == "black_silver") {
             if (dark) Color.rgb(218, 225, 235) else Color.rgb(43, 49, 59)
-        } else silver
+        } else AccentPalette.readableAccentText(selectedAccentId, dark)
         val background = AccentPalette.surface(
             if (dark) Color.rgb(13, 15, 19) else Color.rgb(247, 248, 250), silver, 0.045f
         )
