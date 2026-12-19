@@ -135,6 +135,7 @@ internal class FirebaseAccountController(
         val user = authRepository.currentUser
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(ImageView(activity).apply {
@@ -147,6 +148,7 @@ internal class FirebaseAccountController(
             setOnClickListener { onBack() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         header.addView(TextView(activity).apply {
+            textDirection = View.TEXT_DIRECTION_LOCALE
             text = if (user == null || user.isAnonymous) translate("حساب MARCO")
                 else translate("حسابك في MARCO")
             textSize = 25f
@@ -1054,6 +1056,7 @@ internal class FirebaseAccountController(
             }
             val header = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
                 gravity = Gravity.CENTER_VERTICAL
             }
             header.addView(ImageView(activity).apply {
@@ -1278,8 +1281,7 @@ internal class FirebaseAccountController(
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
-            // Notifications are an Arabic-first page: keep the back action at the
-            // right edge instead of letting the inherited LTR order place it on the left.
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -1306,6 +1308,7 @@ internal class FirebaseAccountController(
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(if (dark) Color.WHITE else Color.rgb(25, 29, 36))
         }
+        notificationsTitle.textDirection = View.TEXT_DIRECTION_LOCALE
         header.addView(notificationsTitle, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(header)
         val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -1613,7 +1616,7 @@ internal class FirebaseAccountController(
         }
         val inboxHeader = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
         }
         inboxHeader.addView(ImageView(activity).apply {
@@ -1633,6 +1636,7 @@ internal class FirebaseAccountController(
             }
         }, LinearLayout.LayoutParams(dp(44), dp(44)))
         inboxHeader.addView(TextView(activity).apply {
+            textDirection = View.TEXT_DIRECTION_LOCALE
             text = translate("الرسائل الخاصة")
             textSize = 23f
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -1856,9 +1860,8 @@ internal class FirebaseAccountController(
                     }
                     val header = LinearLayout(activity).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        // Keep the back control anchored to the physical right edge
-                        // on Arabic screens, independent of inherited parent direction.
-                        layoutDirection = View.LAYOUT_DIRECTION_RTL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+                        layoutDirection = View.LAYOUT_DIRECTION_LTR
                         gravity = Gravity.CENTER_VERTICAL
                     }
                     header.addView(ImageView(activity).apply {
@@ -2793,6 +2796,7 @@ internal class FirebaseAccountController(
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
         }
         val heading = TextView(activity).apply {
@@ -2801,7 +2805,8 @@ internal class FirebaseAccountController(
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(if (dark) Color.WHITE else Color.rgb(25, 29, 36))
         }
-        header.addView(heading, LinearLayout.LayoutParams(0, dp(52), 1f))
+        header.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        heading.textDirection = View.TEXT_DIRECTION_LOCALE
         header.addView(ImageView(activity).apply {
             setImageResource(com.marcorx6.library.R.drawable.ic_action_back)
             imageTintList = android.content.res.ColorStateList.valueOf(selectedAccentColor())
@@ -2817,6 +2822,7 @@ internal class FirebaseAccountController(
             )
             setOnClickListener { show() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        header.addView(heading, LinearLayout.LayoutParams(0, dp(52), 1f))
         page.addView(header)
         page.addView(TextView(activity).apply {
             text = detail
