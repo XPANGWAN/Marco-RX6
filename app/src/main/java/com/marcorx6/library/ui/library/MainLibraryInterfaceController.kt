@@ -484,6 +484,11 @@ internal class MainLibraryInterfaceController(
 
     private fun showPlatformSections(platformId: String) {
         val platform = LibrarySectionCatalog.platforms.firstOrNull { it.id == platformId } ?: return
+        val platformTitle = when (platform.id) {
+            "PS2_ARABIC" -> "PS2 ARABIC"
+            "PS3_ARABIC" -> "PS3 ARABIC"
+            else -> platform.id
+        }
         val ink = bg
         val silver = if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55)
         val snapshot = games()
@@ -509,7 +514,7 @@ internal class MainLibraryInterfaceController(
             setOnClickListener { showFullScreenSections() }
         }
         header.addView(back)
-        header.addView(makeText(platform.id, 22f, silver, true), LinearLayout.LayoutParams(0, -2, 1f).apply {
+        header.addView(makeText(platformTitle, 22f, silver, true), LinearLayout.LayoutParams(0, -2, 1f).apply {
             marginStart = dp(12)
         })
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
@@ -531,11 +536,24 @@ internal class MainLibraryInterfaceController(
                 setOnClickListener {
                     showFullScreenCategory(
                         LibrarySectionCatalog.sectionKey(platform.id, subsection.id),
-                        platform.id + " • " + subsection.title
+                        platformTitle + " • " + subsection.title
                     )
                 }
             }
-            item.addView(makeText(subsection.title, 16f, silver, true),
+            val sectionIcon = when (subsection.id) {
+                "games", "arabic" -> R.drawable.ic_section_games
+                "themes" -> R.drawable.ic_section_themes
+                "apps", "emulators" -> R.drawable.ic_nav_tools
+                "save_data" -> R.drawable.ic_section_save_data
+                else -> R.drawable.ic_section_games
+            }
+            item.addView(ImageView(context).apply {
+                setImageResource(sectionIcon)
+                imageTintList = android.content.res.ColorStateList.valueOf(red)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = subsection.title
+            }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(11) })
+            item.addView(makeText(subsection.title, 15f, silver, true),
                 LinearLayout.LayoutParams(0, -2, 1f))
             item.addView(makeText(count.toString(), 12f, gray, true))
             item.addView(ImageView(context).apply {
