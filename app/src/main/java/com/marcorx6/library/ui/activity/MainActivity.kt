@@ -780,6 +780,12 @@ class MainActivity : ComponentActivity() {
         FirebasePushTokenRepository(this).syncCurrentToken()
         firebaseSessionCoordinator.ensureGuestSession()
         lifecycleCoordinator.onResume()
+        // Android may reclaim image drawables while this Activity remains in RAM.
+        // Re-request only attached cover views whose drawable is actually missing;
+        // existing covers stay in place and never flash a placeholder on resume.
+        if (coverRuntimeFeatureDelegate.isInitialized()) {
+            coverRuntimeFeature.restoreAttachedCovers(window.decorView)
+        }
         // Refresh Blogger metadata on foreground entry; the stale guard keeps
         // the feed request to at most once per minute while the app is active.
         if (userExperienceRuntimeFeature.isSetupCompleted()) {
