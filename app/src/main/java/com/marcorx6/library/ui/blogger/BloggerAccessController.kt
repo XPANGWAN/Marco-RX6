@@ -15,31 +15,22 @@ internal class BloggerAccessController(
 ) {
     // Prevent an older asynchronous access check from overriding a newer session/blog state.
     private var requestVersion = 0L
-    private var verifiedAccountId: String? = null
-    private var verifiedBlogId: String? = null
 
     fun refresh(blogId: String, accountId: String?, hasAccount: Boolean) {
         val version = ++requestVersion
         if (!hasAccount || accountId == null || blogId.isBlank()) {
-            verifiedAccountId = null
-            verifiedBlogId = null
-            setAdmin(false)
+            // Do not erase a persisted grant while Google Sign-In or the Blogger feed
+            // is still restoring its state. The grant remains unusable unless its
+            // account AND blog match the active identity in AdminSessionState.
             postToUi {
-                if (version == requestVersion) {
-                    refreshUi()
-                    // The access check can run during app startup before the first Blogger
-                    // sync has resolved the blog ID. Treat that as a pending state, not an
-                    // authentication error; BlogSyncController refreshes access after sync.
-                }
+                if (version == requestVersion) refreshUi()
             }
             return
         }
 
-        // Keep an existing grant while rechecking the same account/blog pair.
-        // A changed identity must not inherit the previous administrator state.
-        if (verifiedAccountId != accountId || verifiedBlogId != blogId) setAdmin(false)
-        verifiedAccountId = accountId
-        verifiedBlogId = blogId
+        // A persisted grant is already bound to the active Google account and blog.
+        // Keep it while verifying access; clearing it here would make every cold app
+        // start look like a fresh admin login.
         executor.execute {
             val result = try {
                 Result.success(checkAccess(blogId))
@@ -52,15 +43,17 @@ internal class BloggerAccessController(
                     currentAccountId() == accountId &&
                     currentBlogId() == blogId
                 ) {
-                    val allowed = result.getOrDefault(false)
-                    setAdmin(allowed)
-                    refreshUi()
-                    result.exceptionOrNull()?.let { error ->
+                    val error = result.exceptionOrNull()
+                    if (error != null) {
+                        // Network, token-refresh, or service errors are not proof that
+                        // the saved Blogger permission was revoked. Preserve the grant.
+                        refreshUi()
                         onError(error.message ?: error.javaClass.simpleName)
-                    } ?: if (!allowed) {
-                        onDenied()
                     } else {
-                        Unit
+                        val allowed = result.getOrDefault(false)
+                        setAdmin(allowed)
+                        refreshUi()
+                        if (!allowed) onDenied()
                     }
                 }
             }
