@@ -425,6 +425,74 @@ internal class MainLibraryInterfaceController(
 
 
 
+    private fun showMoreMenu() {
+        val titleColor = if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55)
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(6))
+        }
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(tr("المزيد"))
+            .setView(content)
+            .setNegativeButton(tr("إغلاق"), null)
+            .create()
+
+        fun addDestination(iconRes: Int, title: String, action: () -> Unit) {
+            val item = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = red,
+                    cornerRadius = 16,
+                    strength = 0.94f
+                )
+                isClickable = true
+                isFocusable = true
+                contentDescription = tr(title)
+                setOnClickListener {
+                    dialog.dismiss()
+                    action()
+                }
+            }
+            item.addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(red)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = null
+            }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(13) })
+            item.addView(makeText(tr(title), 15f, titleColor, true),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            item.addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_action_chevron)
+                imageTintList = android.content.res.ColorStateList.valueOf(red)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = tr("فتح")
+            }, LinearLayout.LayoutParams(dp(22), dp(22)))
+            content.addView(item, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(9)
+            })
+        }
+
+        addDestination(R.drawable.ic_nav_tools, "الأدوات", showToolsHub)
+        addDestination(R.drawable.ic_action_notifications, "الإشعارات", showNotifications)
+        addDestination(R.drawable.ic_nav_messages, "الرسائل", showMessages)
+        addDestination(R.drawable.ic_nav_profile, "حسابي", showProfile)
+
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(
+            MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = isDarkMode(),
+                accent = red,
+                cornerRadius = 20,
+                strength = 1.04f
+            )
+        )
+    }
+
     private fun showToolsHub() {
         val titleColor = if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55)
         val content = LinearLayout(context).apply {
@@ -1379,7 +1447,7 @@ internal class MainLibraryInterfaceController(
             elevation = dp(8).toFloat()
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
-        if (activeDockTab !in setOf("HOME", "SEARCH", "FAVORITES", "DOWNLOADS", "TOOLS", "MESSAGES", "PROFILE")) activeDockTab = "HOME"
+        if (activeDockTab !in setOf("HOME", "SEARCH", "FAVORITES", "DOWNLOADS", "MORE")) activeDockTab = "HOME"
         val dockItems = linkedMapOf<String, LinearLayout>()
         val dockLabels = linkedMapOf<String, String>()
         val dockTextViews = linkedMapOf<String, TextView>()
@@ -1460,9 +1528,9 @@ internal class MainLibraryInterfaceController(
             selected = "FAVORITES"; renderGames(); pageScroll.smoothScrollTo(0, 0)
         }
         dockItem("DOWNLOADS", R.drawable.ic_nav_downloads, tr("التنزيلات")) { showDownloads() }
-        dockItem("TOOLS", R.drawable.ic_nav_tools, tr("الأدوات")) { showToolsHub() }
-        dockItem("MESSAGES", R.drawable.ic_nav_messages, tr("الرسائل")) { showMessages() }
-        dockItem("PROFILE", R.drawable.ic_nav_profile, tr("حسابي")) { showProfile() }
+        // Secondary destinations remain available from More; the dock itself
+        // stays limited to five evenly spaced destinations.
+        dockItem("MORE", R.drawable.ic_ftp_more, tr("المزيد")) { showMoreMenu() }
         renderDockSelection()
 
         // Labels are retained on wider phones; compact widths switch to icon-only
