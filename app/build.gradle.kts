@@ -75,6 +75,8 @@ dependencies {
     implementation("commons-net:commons-net:3.12.0")
     implementation("net.lingala.zip4j:zip4j:2.12.0")
     implementation("org.apache.commons:commons-compress:1.28.0")
+    implementation("org.tukaani:xz:1.10")
+    implementation("org.slf4j:slf4j-nop:1.7.36")
     implementation("com.github.junrar:junrar:7.5.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
