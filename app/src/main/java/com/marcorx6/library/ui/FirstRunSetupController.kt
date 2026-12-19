@@ -207,8 +207,7 @@ internal class FirstRunSetupController(
                             selected,
                             tr("اللون الرئيسي"),
                             darkMode,
-                            option.color,
-                            AccentPalette.foreground(option.id)
+                            option.color
                         )
                         val dot = View(activity).apply {
                             background = rounded(option.color, 20)
@@ -237,8 +236,7 @@ internal class FirstRunSetupController(
                         true,
                         tr("اختر مجلداً لحفظ التنزيلات فيه."),
                         darkMode,
-                        activeAccent,
-                        AccentPalette.foreground(accentKey)
+                        activeAccent
                     )
                     folderCard.setOnClickListener { launchDownloadFolderPicker() }
                     choices.addView(folderCard, LinearLayout.LayoutParams(-1, -2).apply {
@@ -260,8 +258,7 @@ internal class FirstRunSetupController(
                         true,
                         tr("تم حفظ المنصة واللغة والمظهر واللون والإشعارات ومكان التنزيلات.") + "\n" + tr("المجلد الحالي:") + " " + downloadFolderName(),
                         darkMode,
-                        activeAccent,
-                        AccentPalette.foreground(accentKey)
+                        activeAccent
                     )
                     choices.addView(readyCard, LinearLayout.LayoutParams(-1, -2))
                     if (animate && motionEnabled) viewFactory.animateIn(readyCard)

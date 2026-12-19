@@ -518,7 +518,6 @@ internal class FirebaseAccountController(
                         setColor(if (selected) {
                             if (dark) Color.rgb(62, 68, 79) else Color.rgb(218, 224, 232)
                         } else Color.TRANSPARENT)
-                        if (selected) setStroke(dp(1), if (dark) Color.rgb(145, 153, 166) else Color.rgb(174, 181, 191))
                     }
                 }
                 favoritesCard.visibility = if (index == 0 || index == 1) View.VISIBLE else View.GONE
