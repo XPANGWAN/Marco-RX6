@@ -864,66 +864,20 @@ internal class MainLibraryInterfaceController(
 
             val popularBackdrop = SoftBlurImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                // Keep the artwork atmospheric rather than letting it compete with
-                // the featured covers. Older Android versions rely on the stronger
-                // scrim below because RenderEffect is available only on Android 12+.
-                alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.34f else 0.20f
-                if (android.os.Build.VERSION.SDK_INT >= 31) {
-                    setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                        dp(30).toFloat(), dp(30).toFloat(),
-                        android.graphics.Shader.TileMode.CLAMP
-                    ))
-                }
+                // Blur and feather the bitmap itself. This avoids RenderEffect's
+                // expanded rectangular sampling bounds and keeps all Android versions
+                // visually consistent at the four edges.
+                alpha = 0.34f
             }
-            // Apply a true four-edge alpha mask to the blurred artwork. Unlike
-            // painting the page color over each edge, this mask fades the image itself
-            // to transparency, so no rectangular seam remains at any corner or palette.
-            val popularBackdropClip = object : FrameLayout(context) {
-                private val maskPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                private val edgeFade = dp(88).toFloat()
-
-                override fun dispatchDraw(canvas: android.graphics.Canvas) {
-                    val w = width.toFloat()
-                    val h = height.toFloat()
-                    if (w <= 0f || h <= 0f) {
-                        super.dispatchDraw(canvas)
-                        return
-                    }
-                    val fadeX = (edgeFade / w).coerceAtMost(0.48f)
-                    val fadeY = (edgeFade / h).coerceAtMost(0.48f)
-                    val horizontal = android.graphics.LinearGradient(
-                        0f, 0f, w, 0f,
-                        intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.WHITE, Color.TRANSPARENT),
-                        floatArrayOf(0f, fadeX, 1f - fadeX, 1f),
-                        android.graphics.Shader.TileMode.CLAMP
-                    )
-                    val vertical = android.graphics.LinearGradient(
-                        0f, 0f, 0f, h,
-                        intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.WHITE, Color.TRANSPARENT),
-                        floatArrayOf(0f, fadeY, 1f - fadeY, 1f),
-                        android.graphics.Shader.TileMode.CLAMP
-                    )
-                    val save = canvas.saveLayer(0f, 0f, w, h, null)
-                    super.dispatchDraw(canvas)
-                    maskPaint.shader = android.graphics.ComposeShader(
-                        horizontal, vertical, android.graphics.PorterDuff.Mode.MULTIPLY
-                    )
-                    maskPaint.xfermode = android.graphics.PorterDuffXfermode(
-                        android.graphics.PorterDuff.Mode.DST_IN
-                    )
-                    canvas.drawRect(0f, 0f, w, h, maskPaint)
-                    maskPaint.xfermode = null
-                    maskPaint.shader = null
-                    canvas.restoreToCount(save)
-                }
-            }.apply {
+            // Keep a simple measured viewport only for section isolation. Edge fading
+            // is baked into the bitmap alpha by SoftBlurImageView, not drawn as a
+            // rectangular overlay or a parent-layer mask.
+            val popularBackdropClip = FrameLayout(context).apply {
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                 clipChildren = true
                 clipToPadding = true
                 clipToOutline = false
-                setLayerType(View.LAYER_TYPE_HARDWARE, null)
             }
-            // The viewport is measured with the section and clips RenderEffect expansion.
             popularBackdropClip.addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
             popularSection.addView(
                 popularBackdropClip,
@@ -1071,6 +1025,7 @@ internal class MainLibraryInterfaceController(
             popularStage.addView(popularScroll, FrameLayout.LayoutParams(-1, dp(286), Gravity.CENTER))
             var popularSnapRunnable: Runnable? = null
             var popularSnapInProgress = false
+            var popularFingerDown = false
             fun showPopularBackdrop(index: Int) {
                 if (index !in popularByPlatform.indices || index == activePopularIndex) return
                 activePopularIndex = index
@@ -1117,20 +1072,30 @@ internal class MainLibraryInterfaceController(
                 }, 360L)
             }
             popularScroll.setOnTouchListener { _, event ->
-                if (event.action == android.view.MotionEvent.ACTION_DOWN) {
-                    popularSnapInProgress = false
-                    popularSnapRunnable?.let(mainHandler::removeCallbacks)
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        popularFingerDown = true
+                        popularSnapInProgress = false
+                        popularSnapRunnable?.let(mainHandler::removeCallbacks)
+                    }
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        popularFingerDown = false
+                    }
                 }
                 false
             }
             popularScroll.setOnScrollChangeListener { _, _, _, _, _ ->
                 updatePopularDepth()
-                if (popularSnapInProgress) return@setOnScrollChangeListener
+                if (popularSnapInProgress || popularFingerDown) return@setOnScrollChangeListener
                 popularSnapRunnable?.let(mainHandler::removeCallbacks)
-                val pendingSnap = Runnable { snapPopularToNearest() }
+                val pendingSnap = Runnable {
+                    if (!popularFingerDown && !popularSnapInProgress) snapPopularToNearest()
+                }
                 popularSnapRunnable = pendingSnap
-                // Wait for the user's fling to settle before centering the nearest cover.
-                mainHandler.postDelayed(pendingSnap, 180L)
+                // Do not switch the blurred cover during slow drags or fling frames.
+                // Wait until horizontal motion has genuinely stopped.
+                mainHandler.postDelayed(pendingSnap, 440L)
             }
             popularContent.addView(popularStage, LinearLayout.LayoutParams(-1, dp(286)).apply {
                 bottomMargin = dp(8)
