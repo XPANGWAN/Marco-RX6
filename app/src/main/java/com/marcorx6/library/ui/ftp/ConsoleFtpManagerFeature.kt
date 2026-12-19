@@ -58,6 +58,7 @@ internal class ConsoleFtpManagerFeature(
     private var userInput: EditText? = null
     private var passwordInput: EditText? = null
     private var disposed = false
+    private var destroyed = false
 
     private fun text(value: String, size: Float = 13f, color: Int = foreground(), bold: Boolean = false) =
         makeText(translate(value), size, color, bold)
@@ -114,7 +115,7 @@ internal class ConsoleFtpManagerFeature(
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(button("رجوع") {
-            close()
+            leave()
             onBack()
         })
         header.addView(text("مدير ملفات FTP", 21f, foreground(), true),
@@ -438,8 +439,18 @@ internal class ConsoleFtpManagerFeature(
         else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
     }
 
-    override fun close() {
+    private fun leave() {
         if (disposed) return
+        disposed = true
+        executor.execute {
+            runCatching { ftp?.close() }
+            ftp = null
+        }
+    }
+
+    override fun close() {
+        if (destroyed) return
+        destroyed = true
         disposed = true
         executor.execute {
             runCatching { ftp?.close() }
