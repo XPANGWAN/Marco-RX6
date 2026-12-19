@@ -204,7 +204,11 @@ internal class GameLibraryRenderer(
         val coverHeightDp = (coverCardWidthDp / 0.70f)
             .toInt()
             .coerceIn(190, 260)
-        val cardSlotMinHeightDp = coverHeightDp + 82
+        // Give the box art a little breathing room inside each tile in every
+        // library section, while preserving its original portrait proportions.
+        val coverDisplayWidthDp = (coverCardWidthDp * 0.92f).toInt().coerceAtLeast(1)
+        val coverDisplayHeightDp = (coverHeightDp * 0.92f).toInt().coerceAtLeast(1)
+        val cardSlotMinHeightDp = coverDisplayHeightDp + 82
         val sectioned = selected == "ALL" || selected == "BLOG"
         val priority = listOf("PS1", "PS2", "PS3", "PS4", "PS5", "PS3_ARABIC", "BLOG")
         // Remove invisible bidi/zero-width marks before grouping so visually identical
@@ -464,7 +468,15 @@ internal class GameLibraryRenderer(
                 }
                 // Consistent portrait cover proportions in both the grid and rail.
                 // This gives box art room to read naturally instead of looking square.
-                card.addView(imageFrame, LinearLayout.LayoutParams(-1, dp(coverHeightDp)))
+                card.addView(
+                    imageFrame,
+                    LinearLayout.LayoutParams(
+                        dp(coverDisplayWidthDp),
+                        dp(coverDisplayHeightDp)
+                    ).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                    }
+                )
 
                 card.addView(makeText(game.name, 14f, white, true).apply {
                     maxLines = 2
