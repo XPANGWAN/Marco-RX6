@@ -406,19 +406,21 @@ internal class ConsoleFtpManagerFeature(
     }
 
     private fun showEntryActions(entry: ConsoleFtpEntry) {
-        val options = if (entry.isDirectory) arrayOf("فتح", "تنزيل المجلد إلى الهاتف", "إعادة تسمية", "حذف المجلد ومحتوياته")
-            else arrayOf("تنزيل إلى الهاتف", "إعادة تسمية", "حذف")
+        val options = if (entry.isDirectory) arrayOf("فتح", "تنزيل المجلد إلى الهاتف", "نقل إلى مسار", "إعادة تسمية", "حذف المجلد ومحتوياته")
+            else arrayOf("تنزيل إلى الهاتف", "نقل إلى مسار", "إعادة تسمية", "حذف")
         AlertDialog.Builder(activity)
             .setTitle(entry.name)
             .setItems(options) { _, which ->
                 when {
                     entry.isDirectory && which == 0 -> navigate(entry.path)
                     entry.isDirectory && which == 1 -> launchDownloadFolderPicker(entry.path, entry.name)
-                    entry.isDirectory && which == 2 -> promptRename(entry)
-                    entry.isDirectory && which == 3 -> confirmDelete(entry)
+                    entry.isDirectory && which == 2 -> promptMove(entry)
+                    entry.isDirectory && which == 3 -> promptRename(entry)
+                    entry.isDirectory && which == 4 -> confirmDelete(entry)
                     !entry.isDirectory && which == 0 -> launchDownloadPicker(entry.path, entry.name)
-                    !entry.isDirectory && which == 1 -> promptRename(entry)
-                    !entry.isDirectory && which == 2 -> confirmDelete(entry)
+                    !entry.isDirectory && which == 1 -> promptMove(entry)
+                    !entry.isDirectory && which == 2 -> promptRename(entry)
+                    !entry.isDirectory && which == 3 -> confirmDelete(entry)
                 }
             }
             .show()
@@ -440,6 +442,48 @@ internal class ConsoleFtpManagerFeature(
                 main.post { if (!disposed) setStatus(error.message ?: "تعذر إنشاء المجلد") }
             }
         }
+    }
+
+
+    private fun promptMove(entry: ConsoleFtpEntry) {
+        val field = EditText(activity).apply {
+            setSingleLine(true)
+            hint = translate("مسار الوجهة الكامل")
+            setTextColor(foreground())
+            setHintTextColor(muted())
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(translate("نقل إلى مسار"))
+            .setMessage(translate("أدخل مسار الوجهة الكامل على الجهاز"))
+            .setView(field)
+            .setNegativeButton(translate("إلغاء"), null)
+            .setPositiveButton(translate("نقل")) { _, _ ->
+                val rawTarget = field.text?.toString()?.trim().orEmpty()
+                val target = runCatching { FtpRemotePath.normalize(rawTarget) }.getOrElse {
+                    toast(it.message ?: "مسار غير صالح")
+                    return@setPositiveButton
+                }
+                if (target == "/" || target == "." || target == entry.path) {
+                    toast("مسار الوجهة غير صالح")
+                    return@setPositiveButton
+                }
+                if (entry.isDirectory && target.startsWith(entry.path.trimEnd('/') + "/")) {
+                    toast("لا يمكن نقل مجلد إلى داخل نفسه")
+                    return@setPositiveButton
+                }
+                val client = ftp ?: return@setPositiveButton
+                executor.execute {
+                    try {
+                        client.rename(entry.path, target)
+                        val result = client.list(currentPath)
+                        entries = result
+                        main.post { if (!disposed) { setStatus("تم نقل العنصر"); renderEntries() } }
+                    } catch (error: Exception) {
+                        main.post { if (!disposed) setStatus(error.message ?: "تعذر نقل العنصر") }
+                    }
+                }
+            }
+            .show()
     }
 
     private fun promptRename(entry: ConsoleFtpEntry) = promptName("الاسم الجديد", entry.name) { name ->
