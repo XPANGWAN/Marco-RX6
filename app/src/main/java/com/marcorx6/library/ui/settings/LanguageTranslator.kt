@@ -3,6 +3,8 @@ package com.marcorx6.library.ui
 /** Centralized static translations for the app interface. */
 internal object LanguageTranslator {
     private val translations = mapOf(
+            "تصفح وانقل ملفات PS4 وPS5" to listOf("Browse and move PS4 and PS5 files", "Parcourir et déplacer des fichiers PS4 et PS5", "Explorar y mover archivos de PS4 y PS5"),
+            "ZIP و7Z وRAR والملفات المقسمة" to listOf("ZIP, 7Z, RAR and split archives", "Archives ZIP, 7Z, RAR et archives fractionnées", "Archivos ZIP, 7Z, RAR y archivos divididos"),
             "نقل إلى مسار" to listOf("Move to path", "Déplacer vers un chemin", "Mover a una ruta"),
             "مسار الوجهة الكامل" to listOf("Full destination path", "Chemin de destination complet", "Ruta de destino completa"),
             "أدخل مسار الوجهة الكامل على الجهاز" to listOf("Enter the full destination path on the console", "Saisissez le chemin de destination complet sur la console", "Introduce la ruta de destino completa en la consola"),
