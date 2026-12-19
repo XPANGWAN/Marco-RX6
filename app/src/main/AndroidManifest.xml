@@ -33,6 +33,10 @@
             android:name=".data.BinLoaderForegroundService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".data.ConsoleFtpTransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".data.auth.MarcoFirebaseMessagingService"
