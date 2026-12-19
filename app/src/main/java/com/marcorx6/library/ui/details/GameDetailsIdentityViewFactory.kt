@@ -27,7 +27,6 @@ internal class GameDetailsIdentityViewFactory(
         val dark = isDarkMode()
         val muted = if (dark) Color.rgb(178, 184, 194) else Color.rgb(91, 98, 110)
         val primary = if (dark) Color.rgb(244, 247, 252) else Color.rgb(25, 29, 36)
-        val cardColor = if (dark) Color.rgb(25, 28, 34) else Color.rgb(242, 244, 247)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = android.view.View.LAYOUT_DIRECTION_LOCALE
