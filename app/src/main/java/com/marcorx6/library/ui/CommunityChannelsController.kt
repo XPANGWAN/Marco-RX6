@@ -33,11 +33,7 @@ internal class CommunityChannelsController(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(24), dp(28), dp(24), dp(24))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (dark) intArrayOf(Color.rgb(7, 8, 11), Color.rgb(15, 17, 22), Color.rgb(7, 8, 11))
-                else intArrayOf(Color.rgb(250, 251, 253), Color.rgb(232, 236, 242), Color.rgb(245, 247, 250))
-            )
+            background = MaterialGlassSurface.drawable(dp, dark, red(), 24, 1.02f)
         }
         root.addView(makeText("MARCO", 12f, red(), true).apply {
             gravity = Gravity.CENTER
@@ -132,7 +128,7 @@ internal class CommunityChannelsController(
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(18))
-            setBackgroundColor(backgroundColor)
+            background = MaterialGlassSurface.drawable(dp, dark, accent, 0, 0.98f)
             tag = "marco_screen:community_channels"
         }
         val header = LinearLayout(activity).apply {

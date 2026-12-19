@@ -80,7 +80,7 @@ internal class ArchiveManagerFeature(
         disposed = false
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg())
+            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 0, 0.98f)
             setPadding(dp(16), dp(14), dp(16), dp(22))
         }
         val header = LinearLayout(activity).apply {

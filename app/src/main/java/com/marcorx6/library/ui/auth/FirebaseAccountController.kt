@@ -127,7 +127,7 @@ internal class FirebaseAccountController(
             layoutDirection = activity.resources.configuration.layoutDirection
             textDirection = View.TEXT_DIRECTION_LOCALE
             setPadding(dp(20), dp(18), dp(20), dp(30))
-            setBackgroundColor(if (dark) Color.rgb(7, 8, 10) else Color.rgb(246, 248, 251))
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
         }
         val user = authRepository.currentUser
         val header = LinearLayout(activity).apply {

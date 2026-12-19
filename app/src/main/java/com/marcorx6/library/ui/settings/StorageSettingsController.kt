@@ -63,7 +63,7 @@ internal class StorageSettingsController(
             layoutDirection = activity.resources.configuration.layoutDirection
             textDirection = View.TEXT_DIRECTION_LOCALE
             setPadding(dp(20), dp(16), dp(20), dp(22))
-            setBackgroundColor(bg)
+            background = MaterialGlassSurface.drawable(::dp, dark, silverAccent, 0, 0.98f)
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -199,7 +199,7 @@ internal class StorageSettingsController(
             textSize = 13f
             gravity = Gravity.CENTER
             minHeight = dp(48)
-            setTextColor(Color.rgb(20, 23, 29))
+            setTextColor(AccentPalette.foregroundForColor(silverAccent))
             background = GradientDrawable().apply {
                 setColor(silverAccent)
                 cornerRadius = dp(14).toFloat()

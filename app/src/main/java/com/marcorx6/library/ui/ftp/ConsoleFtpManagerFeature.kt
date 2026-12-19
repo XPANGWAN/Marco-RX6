@@ -114,7 +114,7 @@ internal class ConsoleFtpManagerFeature(
         disposed = false
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg())
+            background = MaterialGlassSurface.drawable(dp, isDarkMode(), accent(), 0, 0.98f)
             setPadding(dp(14), dp(12), dp(14), dp(18))
             layoutDirection = if (activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)
                 View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
