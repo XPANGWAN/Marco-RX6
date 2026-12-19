@@ -42,8 +42,6 @@ internal class AppearanceSettingsController(
             ?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
         val silverAccent = AccentPalette.color(selectedAccentId)
         val accentText = AccentPalette.readableAccentText(selectedAccentId, dark)
-        val bg = if (dark) AccentPalette.surface(Color.rgb(8, 9, 12), silverAccent, 0.20f, selectedAccentId)
-            else AccentPalette.surface(Color.rgb(245, 247, 250), silverAccent, 0.10f, selectedAccentId)
         val panelSurface = if (dark) AccentPalette.surface(Color.rgb(25, 28, 34), silverAccent, 0.30f, selectedAccentId)
             else AccentPalette.surface(Color.rgb(224, 229, 237), silverAccent, 0.20f, selectedAccentId)
         val ink = if (dark) Color.WHITE else Color.rgb(25, 29, 36)
