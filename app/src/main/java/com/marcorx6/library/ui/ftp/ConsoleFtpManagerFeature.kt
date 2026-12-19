@@ -18,7 +18,6 @@ import androidx.activity.ComponentActivity
 import com.marcorx6.library.data.ConsoleFtpClient
 import com.marcorx6.library.data.ConsoleFtpConfig
 import com.marcorx6.library.data.ConsoleFtpEntry
-import com.marcorx6.library.data.ConsoleFtpConfig
 import com.marcorx6.library.data.ConsoleFtpTransferService
 import com.marcorx6.library.data.FtpRemotePath
 import java.io.Closeable
