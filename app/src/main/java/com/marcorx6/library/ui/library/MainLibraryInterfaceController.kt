@@ -233,7 +233,6 @@ internal class MainLibraryInterfaceController(
                         background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                             intArrayOf(red, accentShade())).apply {
                             cornerRadius = dp(7).toFloat()
-                            setStroke(dp(1), red)
                         }
                     }
                     coverFrame.addView(
@@ -769,7 +768,7 @@ internal class MainLibraryInterfaceController(
             layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             textDirection = if (currentLanguage() == "ar") View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
             setPadding(dp(12), dp(8), dp(12), dp(104))
-            background = MaterialGlassSurface.drawable(dp, isDarkMode(), red, 0, 0.98f)
+            background = Color.TRANSPARENT
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val safeTop = insets.getInsets(
@@ -810,14 +809,8 @@ internal class MainLibraryInterfaceController(
                 gravity = Gravity.CENTER_VERTICAL
                 layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
                 setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = MaterialGlassSurface.drawable(
-                    dp = dp,
-                    darkMode = isDarkMode(),
-                    accent = red,
-                    cornerRadius = 22,
-                    strength = 1.08f
-                )
-                elevation = dp(3).toFloat()
+                background = null
+                elevation = 0f
             }
             val featuredIcon = FrameLayout(context).apply {
                 background = GradientDrawable(
@@ -847,13 +840,6 @@ internal class MainLibraryInterfaceController(
                 setPadding(0, dp(3), 0, 0)
             })
             popularHeader.addView(featuredTitles, LinearLayout.LayoutParams(0, -2, 1f))
-            val featuredAccent = View(context).apply {
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(red, accentShade())
-                ).apply { cornerRadius = dp(3).toFloat() }
-            }
-            popularHeader.addView(featuredAccent, LinearLayout.LayoutParams(dp(4), dp(36)))
             root.addView(popularHeader, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(8)
                 bottomMargin = dp(4)
@@ -910,15 +896,6 @@ internal class MainLibraryInterfaceController(
                     isFocusable = true
                     setOnClickListener { showDetails(game) }
                 }
-                val cardExtrusion = View(context).apply {
-                    background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                        intArrayOf(accentShade(), red)).apply {
-                        cornerRadius = dp(21).toFloat()
-                    }
-                }
-                card.addView(cardExtrusion, FrameLayout.LayoutParams(-1, -1).apply {
-                    topMargin = dp(6)
-                })
                 val surface = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
@@ -967,8 +944,7 @@ internal class MainLibraryInterfaceController(
                             intArrayOf(red, accentShade())
                         ).apply {
                             cornerRadius = dp(10).toFloat()
-                            setStroke(dp(1), red)
-                        }
+                                }
                         elevation = dp(5).toFloat()
                     }
                     coverFrame.addView(
@@ -1255,8 +1231,6 @@ internal class MainLibraryInterfaceController(
                     }
                 ).apply {
                     cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), if (active) Color.argb(185, Color.red(red), Color.green(red), Color.blue(red))
-                    else Color.TRANSPARENT)
                 }
                 val iconTint = if (active) AccentPalette.foregroundForColor(red)
                     else if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(91, 98, 110)
@@ -1360,7 +1334,6 @@ internal class MainLibraryInterfaceController(
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 colors = intArrayOf(red, accentShade())
-                setStroke(dp(1), Color.argb(210, Color.red(red), Color.green(red), Color.blue(red)))
             }
             if (android.os.Build.VERSION.SDK_INT >= 23) {
                 foreground = android.graphics.drawable.RippleDrawable(

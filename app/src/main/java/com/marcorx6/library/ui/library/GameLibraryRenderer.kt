@@ -164,15 +164,6 @@ internal class GameLibraryRenderer(
                 )
             ).apply {
                 cornerRadius = dp(18).toFloat()
-                setStroke(
-                    dp(1),
-                    if (active) red
-                    else AccentPalette.surface(
-                        if (isDarkMode()) Color.rgb(130, 138, 151) else Color.rgb(160, 168, 181),
-                        red,
-                        if (isDarkMode()) 0.48f else 0.42f
-                    )
-                )
             }
             chip.setTextColor(if (active) accentForeground() else gray)
         }
@@ -231,14 +222,8 @@ internal class GameLibraryRenderer(
                 // Isolate Latin platform codes from Arabic text to avoid bidi reordering.
                 layoutDirection = activity.resources.configuration.layoutDirection
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = MaterialGlassSurface.drawable(
-                    dp = dp,
-                    darkMode = isDarkMode(),
-                    accent = red,
-                    cornerRadius = 17,
-                    strength = 0.82f
-                )
-                elevation = dp(2).toFloat()
+                background = null
+                elevation = 0f
             }
             val platformTitle = makeText(platform, 17f, white, true).apply {
                 textDirection = View.TEXT_DIRECTION_LTR
@@ -450,11 +435,6 @@ internal class GameLibraryRenderer(
                         else AccentPalette.surface(Color.rgb(242, 244, 247), red, 0.05f)
                     )
                     cornerRadius = dp(13).toFloat()
-                    setStroke(
-                        dp(1),
-                        if (isDarkMode()) AccentPalette.surface(Color.rgb(130, 138, 151), red, 0.32f)
-                        else AccentPalette.surface(Color.rgb(160, 168, 181), red, 0.28f)
-                    )
                 }
                 card.addView(imageFrame, LinearLayout.LayoutParams(-1, dp(if (gridMode) 220 else 178)))
 
@@ -509,7 +489,7 @@ internal class GameLibraryRenderer(
                     gravity = Gravity.CENTER_VERTICAL
                     layoutDirection = activity.resources.configuration.layoutDirection
                     setPadding(dp(7), dp(6), dp(7), dp(5))
-                    background = MaterialGlassSurface.drawable(dp, isDarkMode(), red, 12, 0.72f)
+                    background = null
                 }
                 val ratingValue = makeText("—", 9f, gray, true)
                 val viewsValue = makeText("0", 9f, gray, true)
