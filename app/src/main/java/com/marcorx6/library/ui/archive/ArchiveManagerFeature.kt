@@ -211,10 +211,12 @@ internal class ArchiveManagerFeature(
             name.endsWith(".zip") || name.endsWith(".rar") ||
                 name.endsWith(".7z") || name.endsWith(".7z.001")
         }
-        if (candidates.size != 1) {
-            throw IllegalArgumentException("حدّد أرشيفاً واحداً مع جميع أجزائه، وليس عدة أرشيفات مختلفة")
+        if (candidates.size == 1) return candidates.single()
+        val firstRarVolume = candidates.filter {
+            Regex("(?i).*\\.part0*1\\.rar$").matches(it.name)
         }
-        return candidates.single()
+        if (firstRarVolume.size == 1) return firstRarVolume.single()
+        throw IllegalArgumentException("حدّد أرشيفاً واحداً مع جميع أجزائه، وليس عدة أرشيفات مختلفة")
     }
 
     private fun queryDisplayName(uri: Uri): String? {
