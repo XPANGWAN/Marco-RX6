@@ -13,7 +13,7 @@ internal class CoverDisplayController(
         val resolvedImageUrl = normalizeUrl(imageUrl)
         if (localPath.isBlank() && resolvedImageUrl.isBlank()) {
             image.tag = null
-            // The system gallery glyph looks oversized in full-width cover previews.
+            // The vector cover placeholder stays centered and visually quiet until a real cover exists.
             // Keep the empty state centered and visually quiet until a real cover exists.
             image.scaleType = ImageView.ScaleType.CENTER_INSIDE
             image.setPadding(
@@ -47,10 +47,14 @@ internal class CoverDisplayController(
         // swipes between images in the full-screen article viewer.
         if (image.drawable == null) {
             image.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
+            image.imageTintList = android.content.res.ColorStateList.valueOf(
+                android.graphics.Color.rgb(145, 153, 166)
+            )
         }
         loadBitmap(localPath, resolvedImageUrl) { bitmap ->
             if (image.tag === state) {
                 if (bitmap != null) {
+                    image.imageTintList = null
                     image.setImageBitmap(bitmap)
                 } else {
                     // Permit a later render to retry a failed cover request.
