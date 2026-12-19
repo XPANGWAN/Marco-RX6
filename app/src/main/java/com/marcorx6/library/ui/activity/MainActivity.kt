@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
         val topBar = LinearLayout(this).apply {
             tag = "marco_primary_topbar"
             orientation = LinearLayout.VERTICAL
-            background = android.graphics.Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
             layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
         val row = LinearLayout(this).apply {
@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
                 minimumWidth = dp(44)
                 minimumHeight = dp(44)
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
-                    foreground = android.graphics.drawable.RippleDrawable(
+                    this.foreground = android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(
                             android.graphics.Color.argb(72, android.graphics.Color.red(red),
                             android.graphics.Color.green(red), android.graphics.Color.blue(red))

@@ -104,7 +104,7 @@ internal class GameDetailsIdentityViewFactory(
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(7), dp(11), dp(7))
-            background = android.graphics.Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
             contentDescription = translate("عدد التنزيلات")
         }
         val downloadIcon = ImageView(activity).apply {
@@ -166,7 +166,7 @@ internal class GameDetailsIdentityViewFactory(
                         gravity = android.view.Gravity.CENTER_VERTICAL
                         layoutDirection = android.view.View.LAYOUT_DIRECTION_LOCALE
                         setPadding(dp(5), dp(8), dp(5), dp(8))
-                        background = android.graphics.Color.TRANSPARENT
+                        background = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
                     }
                     val iconResource = when (item.first) {
                         "الحجم" -> com.marcorx6.library.R.drawable.ic_game_info_size
