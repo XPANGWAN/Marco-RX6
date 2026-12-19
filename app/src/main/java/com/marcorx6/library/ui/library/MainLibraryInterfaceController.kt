@@ -915,16 +915,27 @@ internal class MainLibraryInterfaceController(
             }.apply {
                 setWillNotDraw(false)
             }
-            // Keep both backdrop layers exactly within the featured section.
-            // Edge fades provide the seamless blend without allowing blur spillover.
-            fun backdropLayoutParams() = FrameLayout.LayoutParams(-1, dp(1)).apply {
-                leftMargin = 0
-                rightMargin = 0
-                topMargin = 0
-                bottomMargin = 0
+            // Isolate the blurred artwork in its own clipping viewport. The viewport
+            // always matches the measured section; no post-layout height correction is
+            // needed, so the backdrop cannot retain a stale 1dp/previous-frame size.
+            val popularBackdropClip = FrameLayout(context).apply {
+                background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                clipChildren = true
+                clipToPadding = true
+                clipToOutline = false
             }
-            popularSection.addView(popularBackdrop, backdropLayoutParams())
-            popularSection.addView(popularBackdropScrim, backdropLayoutParams())
+            popularBackdropClip.addView(
+                popularBackdrop,
+                FrameLayout.LayoutParams(-1, -1)
+            )
+            popularBackdropClip.addView(
+                popularBackdropScrim,
+                FrameLayout.LayoutParams(-1, -1)
+            )
+            popularSection.addView(
+                popularBackdropClip,
+                FrameLayout.LayoutParams(-1, -1)
+            )
             val popularStage = FrameLayout(context).apply {
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                 clipChildren = false
@@ -1113,23 +1124,6 @@ internal class MainLibraryInterfaceController(
                 bottomMargin = dp(8)
             })
             popularSection.addView(popularContent, FrameLayout.LayoutParams(-1, -2))
-            fun syncPopularBackdropBounds() {
-                val contentHeight = popularContent.height
-                if (contentHeight <= 0) return
-                // The view itself no longer extends above or below this section.
-                val stableHeight = contentHeight
-                listOf(popularBackdrop, popularBackdropScrim).forEach { backdropLayer ->
-                    val params = backdropLayer.layoutParams as? FrameLayout.LayoutParams ?: return@forEach
-                    if (params.height != stableHeight) {
-                        params.height = stableHeight
-                        backdropLayer.layoutParams = params
-                    }
-                }
-            }
-            popularContent.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                if (bottom - top != oldBottom - oldTop) syncPopularBackdropBounds()
-            }
-            popularContent.post { syncPopularBackdropBounds() }
             root.addView(popularSection, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(8)
                 bottomMargin = dp(8)
