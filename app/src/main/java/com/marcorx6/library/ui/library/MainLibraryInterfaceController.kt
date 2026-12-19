@@ -1001,7 +1001,7 @@ internal class MainLibraryInterfaceController(
                 popularCards.add(card)
             }
             popularScroll.addView(popularTrack)
-            popularStage.addView(popularScroll, FrameLayout.LayoutParams(-1, dp(274), Gravity.CENTER))
+            popularStage.addView(popularScroll, FrameLayout.LayoutParams(-1, dp(286), Gravity.CENTER))
             var popularSnapRunnable: Runnable? = null
             var popularSnapInProgress = false
             fun snapPopularToNearest() {
@@ -1039,7 +1039,7 @@ internal class MainLibraryInterfaceController(
                 // Wait for the user's fling to settle before centering the nearest cover.
                 mainHandler.postDelayed(pendingSnap, 180L)
             }
-            root.addView(popularStage, LinearLayout.LayoutParams(-1, dp(274)).apply {
+            root.addView(popularStage, LinearLayout.LayoutParams(-1, dp(286)).apply {
                 bottomMargin = dp(8)
             })
             popularScroll.post {
