@@ -3030,7 +3030,7 @@ internal class FirebaseAccountController(
             isClickable = true
             isFocusable = true
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Color.argb(72, 190, 198, 210)),
+                android.content.res.ColorStateList.valueOf(accentRippleColor(72)),
                 null,
                 android.graphics.drawable.ColorDrawable(Color.WHITE)
             )
@@ -3061,7 +3061,7 @@ internal class FirebaseAccountController(
                 isClickable = true
                 isFocusable = true
                 if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Color.argb(72, 190, 198, 210)),
+                    android.content.res.ColorStateList.valueOf(accentRippleColor(72)),
                     null,
                     android.graphics.drawable.ColorDrawable(Color.WHITE)
                 )
