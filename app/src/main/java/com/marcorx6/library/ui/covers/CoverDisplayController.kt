@@ -14,8 +14,7 @@ internal class CoverDisplayController(
         val resolvedImageUrl = normalizeUrl(imageUrl)
         if (localPath.isBlank() && resolvedImageUrl.isBlank()) {
             image.tag = null
-            // The vector cover placeholder stays centered and visually quiet until a real cover exists.
-            // Keep the empty state centered and visually quiet until a real cover exists.
+            // Keep the vector placeholder centered and visually quiet until a real cover exists.
             image.scaleType = ImageView.ScaleType.CENTER_INSIDE
             image.setPadding(
                 (image.resources.displayMetrics.density * 28).toInt(),
@@ -23,9 +22,7 @@ internal class CoverDisplayController(
                 (image.resources.displayMetrics.density * 28).toInt(),
                 (image.resources.displayMetrics.density * 28).toInt()
             )
-            image.imageTintList = android.content.res.ColorStateList.valueOf(
-                android.graphics.Color.rgb(145, 153, 166)
-            )
+            image.imageTintList = android.content.res.ColorStateList.valueOf(accentColor())
             image.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
             return
         }
@@ -48,9 +45,7 @@ internal class CoverDisplayController(
         // swipes between images in the full-screen article viewer.
         if (image.drawable == null) {
             image.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
-            image.imageTintList = android.content.res.ColorStateList.valueOf(
-                android.graphics.Color.rgb(145, 153, 166)
-            )
+            image.imageTintList = android.content.res.ColorStateList.valueOf(accentColor())
         }
         loadBitmap(localPath, resolvedImageUrl) { bitmap ->
             if (image.tag === state) {
