@@ -13,6 +13,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import com.marcorx6.library.data.archive.ArchiveExtractionEngine
+import com.marcorx6.library.data.ConsoleFtpClient
+import com.marcorx6.library.data.ConsoleFtpConfig
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -47,6 +49,12 @@ internal class ArchiveManagerFeature(
     private var selectionLabel: TextView? = null
     private var statusLabel: TextView? = null
     private var extractButton: TextView? = null
+    private var directExtractButton: TextView? = null
+    private var ftpHostInput: EditText? = null
+    private var ftpPortInput: EditText? = null
+    private var ftpUserInput: EditText? = null
+    private var ftpPasswordInput: EditText? = null
+    private var remoteDirectoryInput: EditText? = null
     private var busy = false
     private var disposed = false
 
@@ -115,9 +123,30 @@ internal class ArchiveManagerFeature(
 
         extractButton = button("فك الضغط على الهاتف") { extractOnPhone() }
         root.addView(extractButton, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(12)
+            bottomMargin = dp(14)
         })
-        statusLabel = text("سيتم حفظ الملفات داخل مجلد MARCO Extracted في مساحة التطبيق.", 11f, muted())
+
+        val directCard = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+            background = rounded(panel(), 18)
+        }
+        directCard.addView(text("فك الضغط مباشرة إلى PS4 أو PS5", 16f, foreground(), true))
+        directCard.addView(text("سيتم إرسال الملفات المفكوكة عبر FTP مباشرة إلى الجهاز دون حفظها على الهاتف.", 11f, muted()),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        ftpHostInput = field("عنوان IP للجهاز", "192.168.1.100")
+        ftpPortInput = field("منفذ FTP", "2121", numeric = true)
+        ftpUserInput = field("اسم المستخدم", "anonymous")
+        ftpPasswordInput = field("كلمة مرور FTP", "", secret = true)
+        remoteDirectoryInput = field("مسار الحفظ على الجهاز", "/data")
+        listOf(ftpHostInput!!, ftpPortInput!!, ftpUserInput!!, ftpPasswordInput!!, remoteDirectoryInput!!).forEach {
+            directCard.addView(it, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        }
+        directExtractButton = button("فك الضغط مباشرة إلى الجهاز") { extractToConsole() }
+        directCard.addView(directExtractButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        root.addView(directCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        statusLabel = text("سيتم حفظ الملفات داخل مجلد MARCO Extracted في مساحة التطبيق عند اختيار فك الضغط على الهاتف.", 11f, muted())
         root.addView(statusLabel, LinearLayout.LayoutParams(-1, -2))
 
         val scroll = ScrollView(activity).apply {
@@ -139,6 +168,23 @@ internal class ArchiveManagerFeature(
         selectionLabel?.text = translate("${uris.size} ملف/أجزاء محددة") + "\n" + summary
         statusLabel?.text = translate("جاهز لفك الضغط")
     }
+
+    private fun field(hint: String, value: String, numeric: Boolean = false, secret: Boolean = false): EditText =
+        EditText(activity).apply {
+            this.hint = translate(hint)
+            setText(value)
+            textSize = 13f
+            setSingleLine(true)
+            setTextColor(foreground())
+            setHintTextColor(muted())
+            inputType = when {
+                secret -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                numeric -> android.text.InputType.TYPE_CLASS_NUMBER
+                else -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            }
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(bg(), 12)
+        }
 
     private fun extractOnPhone() {
         if (selectedUris.isEmpty()) return toast("اختر ملف الأرشيف أولاً")
@@ -200,6 +246,86 @@ internal class ArchiveManagerFeature(
                     }
                 }
             } finally {
+                inputDirectory?.deleteRecursively()
+            }
+        }
+    }
+
+
+    private fun extractToConsole() {
+        if (selectedUris.isEmpty()) return toast("اختر ملف الأرشيف أولاً")
+        if (busy) return
+        val host = ftpHostInput?.text?.toString()?.trim().orEmpty()
+        val port = ftpPortInput?.text?.toString()?.toIntOrNull() ?: 2121
+        val username = ftpUserInput?.text?.toString().orEmpty()
+        val ftpPassword = ftpPasswordInput?.text?.toString().orEmpty()
+        val remoteDirectory = remoteDirectoryInput?.text?.toString()?.trim().orEmpty()
+        val config = ConsoleFtpConfig(host, port, username, ftpPassword)
+        runCatching { config.validate() }.onFailure {
+            toast(it.message ?: "بيانات FTP غير صحيحة")
+            return
+        }
+        if (remoteDirectory.isBlank()) return toast("أدخل مسار الحفظ على الجهاز")
+        val safeRemoteDirectory = runCatching { com.marcorx6.library.data.FtpRemotePath.normalize(remoteDirectory) }
+            .getOrElse { toast(it.message ?: "مسار الحفظ غير صالح"); return }
+        busy = true
+        directExtractButton?.alpha = 0.55f
+        extractButton?.alpha = 0.55f
+        statusLabel?.text = translate("جارٍ الاتصال بالجهاز...")
+        val uris = selectedUris.toList()
+        val names = selectedNames.toList()
+        val archivePassword = passwordInput?.text?.toString()
+        executor.execute {
+            var inputDirectory: File? = null
+            var client: ConsoleFtpClient? = null
+            try {
+                val inputDir = File(activity.cacheDir, "marco-archive-ftp-${System.nanoTime()}")
+                inputDirectory = inputDir
+                if (!inputDir.mkdirs()) throw IllegalStateException("تعذر تجهيز ملفات الأرشيف")
+                val files = uris.mapIndexed { index, uri ->
+                    val safeName = sanitizeName(names.getOrElse(index) { "archive-$index.bin" })
+                    val target = File(inputDir, safeName)
+                    activity.contentResolver.openInputStream(uri).use { input ->
+                        if (input == null) throw IllegalStateException("تعذر قراءة ملف الأرشيف")
+                        FileOutputStream(target).use { output -> input.copyTo(output, 256 * 1024) }
+                    }
+                    target
+                }
+                val mainArchive = findMainArchive(files)
+                client = ConsoleFtpClient.connect(config)
+                val result = engine.extractToFtp(mainArchive, client, safeRemoteDirectory, archivePassword) { completed, total, current ->
+                    main.post {
+                        if (!disposed) statusLabel?.text = translate("جارٍ إرسال الملفات إلى الجهاز") +
+                            " • $completed/$total • $current"
+                    }
+                }
+                main.post {
+                    if (!disposed) {
+                        busy = false
+                        directExtractButton?.alpha = 1f
+                        extractButton?.alpha = 1f
+                        statusLabel?.text = translate("اكتمل فك الضغط على الجهاز") +
+                            "\n${result.extractedFiles} " + translate("ملف") +
+                            " • ${formatSize(result.extractedBytes)}\n$safeRemoteDirectory"
+                        AlertDialog.Builder(activity)
+                            .setTitle(translate("اكتمل فك الضغط على الجهاز"))
+                            .setMessage(safeRemoteDirectory)
+                            .setPositiveButton(translate("حسناً"), null)
+                            .show()
+                    }
+                }
+            } catch (error: Exception) {
+                main.post {
+                    if (!disposed) {
+                        busy = false
+                        directExtractButton?.alpha = 1f
+                        extractButton?.alpha = 1f
+                        statusLabel?.text = translate(error.message ?: "فشل فك الضغط على الجهاز")
+                        Toast.makeText(activity, translate(error.message ?: "فشل فك الضغط على الجهاز"), Toast.LENGTH_LONG).show()
+                    }
+                }
+            } finally {
+                runCatching { client?.close() }
                 inputDirectory?.deleteRecursively()
             }
         }
