@@ -840,13 +840,12 @@ internal class MainLibraryInterfaceController(
             // One section owns the entire featured header and carousel. The blurred
             // artwork is attached to this outer container, never to the carousel frame.
             val popularSection = FrameLayout(context).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
-                    cornerRadius = dp(24).toFloat()
-                }
-                clipToOutline = true
-                clipChildren = true
-                clipToPadding = true
+                // The featured backdrop must blend into the page instead of looking
+                // like artwork trapped inside a rounded rectangular panel.
+                background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                clipToOutline = false
+                clipChildren = false
+                clipToPadding = false
             }
             val popularContent = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -872,9 +871,17 @@ internal class MainLibraryInterfaceController(
                 }
             }
             val popularBackdropScrim = View(context).apply {
-                setBackgroundColor(Color.argb(
-                    if (isDarkMode()) 184 else 156, 8, 11, 17
-                ))
+                // Feather the backdrop into the page at its top and bottom edges;
+                // no visible rectangular boundary or framed blur panel.
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.argb(0, 8, 11, 17),
+                        Color.argb(if (isDarkMode()) 168 else 132, 8, 11, 17),
+                        Color.argb(if (isDarkMode()) 176 else 140, 8, 11, 17),
+                        Color.argb(0, 8, 11, 17)
+                    )
+                )
             }
             // The backdrop and scrim cover the OUTER section (header + carousel).
             // The carousel itself stays transparent and does not clip the blur.
@@ -958,15 +965,11 @@ internal class MainLibraryInterfaceController(
                 val surface = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(dp(4), dp(4), dp(4), dp(7))
-                    background = MaterialGlassSurface.drawable(
-                        dp = dp,
-                        darkMode = isDarkMode(),
-                        accent = red,
-                        cornerRadius = 16,
-                        strength = 0.78f
-                    )
-                    elevation = dp(7).toFloat()
+                    // Covers float directly over the ambient backdrop. Keep the
+                    // card shell transparent: no metallic stroke, panel border or box.
+                    setPadding(0, 0, 0, dp(7))
+                    background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                    elevation = 0f
                 }
                 card.addView(surface, FrameLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(6)
