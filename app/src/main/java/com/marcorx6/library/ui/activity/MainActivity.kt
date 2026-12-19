@@ -14,6 +14,7 @@ import com.marcorx6.library.ui.experience.UserExperienceRuntimeFeature
 import com.marcorx6.library.ui.game.GameExperienceRuntimeFeature
 import com.marcorx6.library.ui.library.MainLibraryRuntimeFeature
 import com.marcorx6.library.ui.ftp.ConsoleFtpManagerFeature
+import com.marcorx6.library.ui.archive.ArchiveManagerFeature
 import com.marcorx6.library.ui.GameImportMerger
 import com.marcorx6.library.ui.LanguageTranslator
 import com.marcorx6.library.ui.library.MainLibraryViewState
@@ -71,6 +72,14 @@ class MainActivity : ComponentActivity() {
     private var startupReady = false
     private var startupUpdateRequired: Boolean? = null
     private var startupContinuation: (() -> Unit)? = null
+
+    private val archiveDocumentsPicker = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (archiveManagerFeatureDelegate.isInitialized()) {
+            archiveManagerFeature.onArchivesPicked(uris)
+        }
+    }
 
     private val secondaryScreenBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -872,6 +881,7 @@ class MainActivity : ComponentActivity() {
         lifecycleCoordinator.onDestroy()
         firebaseSessionCoordinator.stop()
         if (consoleFtpManagerFeatureDelegate.isInitialized()) consoleFtpManagerFeature.close()
+        if (archiveManagerFeatureDelegate.isInitialized()) archiveManagerFeature.close()
         super.onDestroy()
     }
 
@@ -956,6 +966,35 @@ class MainActivity : ComponentActivity() {
     }
     private val consoleFtpManagerFeature: ConsoleFtpManagerFeature by consoleFtpManagerFeatureDelegate
 
+    private val archiveManagerFeatureDelegate = lazy {
+        ArchiveManagerFeature(
+            activity = this,
+            dp = ::dp,
+            translate = ::tr,
+            bg = { bg },
+            panel = { panel },
+            accent = { red },
+            foreground = { white },
+            muted = { gray },
+            rounded = ::rounded,
+            makeText = { value, size, color, bold -> makeText(value, size, color, bold) },
+            setContentView = ::showRootScreen,
+            applyTypography = ::applyTypography,
+            applyUnifiedSkin = ::applyUnifiedSkin,
+            applyMotionPreferences = ::applyMotionPreferences,
+            launchPicker = {
+                archiveDocumentsPicker.launch(arrayOf(
+                    "application/zip",
+                    "application/x-7z-compressed",
+                    "application/vnd.rar",
+                    "application/octet-stream"
+                ))
+            },
+            onBack = ::createInterface
+        )
+    }
+    private val archiveManagerFeature: ArchiveManagerFeature by archiveManagerFeatureDelegate
+
     private val libraryRuntimeFeatureDelegate = lazy {
         MainLibraryRuntimeFeature(
             activity = this,
@@ -989,6 +1028,7 @@ class MainActivity : ComponentActivity() {
             showProfile = { userExperienceRuntimeFeature.showProfile() },
             showDownloads = activityServicesRuntimeFeature::showDownloadManager,
             showFtpManager = { consoleFtpManagerFeature.show() },
+            showArchiveExtractor = { archiveManagerFeature.show() },
             showNotifications = firebaseAccountController::openNotificationsFromLibrary,
             showMessages = firebaseAccountController::openMessagesFromLibrary,
             applyTypography = ::applyTypography,
