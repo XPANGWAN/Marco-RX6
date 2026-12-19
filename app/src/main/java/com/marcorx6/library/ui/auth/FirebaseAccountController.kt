@@ -1057,16 +1057,21 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            header.addView(TextView(activity).apply {
-                text = translate("رجوع")
-                textSize = 15f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(accentTextColor(dark))
-                setPadding(dp(8), dp(12), dp(18), dp(12))
+            header.addView(ImageView(activity).apply {
+                setImageResource(com.marcorx6.library.R.drawable.ic_action_back)
+                imageTintList = android.content.res.ColorStateList.valueOf(selectedAccentColor())
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = translate("رجوع")
+                setPadding(dp(12), dp(12), dp(12), dp(12))
                 isClickable = true
                 isFocusable = true
+                if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(accentRippleColor(72)),
+                    null,
+                    android.graphics.drawable.ColorDrawable(Color.WHITE)
+                )
                 setOnClickListener { show() }
-            })
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
             header.addView(TextView(activity).apply {
                 text = translate("ملف مستخدم MARCO")
                 textSize = 21f
@@ -1857,12 +1862,21 @@ internal class FirebaseAccountController(
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                     }
-                    header.addView(TextView(activity).apply {
-                        text = translate("رجوع")
-                        setTextColor(accentTextColor(dark))
-                        setPadding(dp(8), dp(12), dp(16), dp(12))
+                    header.addView(ImageView(activity).apply {
+                        setImageResource(com.marcorx6.library.R.drawable.ic_action_back)
+                        imageTintList = android.content.res.ColorStateList.valueOf(selectedAccentColor())
+                        scaleType = ImageView.ScaleType.CENTER_INSIDE
+                        contentDescription = translate("رجوع")
+                        setPadding(dp(12), dp(12), dp(12), dp(12))
+                        isClickable = true
+                        isFocusable = true
+                        if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                            android.content.res.ColorStateList.valueOf(accentRippleColor(72)),
+                            null,
+                            android.graphics.drawable.ColorDrawable(Color.WHITE)
+                        )
                         setOnClickListener { messagesListener?.remove(); messagesListener = null; showInbox() }
-                    })
+                    }, LinearLayout.LayoutParams(dp(48), dp(48)))
                     header.addView(TextView(activity).apply {
                         text = profile.getString("displayName") ?: translate("محادثة")
                         textSize = 19f
