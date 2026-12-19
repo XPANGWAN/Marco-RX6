@@ -9,7 +9,7 @@ package com.marcorx6.library.data
  */
 internal object FtpRemotePath {
     fun normalize(path: String): String {
-        val input = path.trim().replace('\\\\', '/')
+        val input = path.trim().replace('\\', '/')
         require(input.isNotEmpty()) { "FTP path cannot be empty" }
         require(input.none { it.code < 0x20 || it.code == 0x7f }) {
             "FTP path contains control characters"
@@ -40,7 +40,7 @@ internal object FtpRemotePath {
         val safeName = name.trim()
         require(safeName.isNotEmpty()) { "FTP entry name cannot be empty" }
         require(safeName != "." && safeName != "..") { "Invalid FTP entry name" }
-        require('/' !in safeName && '\\\\' !in safeName) {
+        require('/' !in safeName && '\\' !in safeName) {
             "FTP entry name must not contain path separators"
         }
         require(safeName.none { it.code < 0x20 || it.code == 0x7f }) {
