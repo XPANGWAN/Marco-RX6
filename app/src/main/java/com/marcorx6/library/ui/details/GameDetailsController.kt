@@ -40,7 +40,16 @@ internal class GameDetailsController(
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             clipToPadding = false
-            setBackgroundColor(bg())
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = isDarkMode(),
+                accent = AccentPalette.color(
+                    AppearancePreferencesStore.appearance(activity)
+                        .getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID) ?: AccentPalette.DEFAULT_ID
+                ),
+                cornerRadius = 0,
+                strength = 0.98f
+            )
         }
 
         root.addView(topBarFactory.create(game) { reader.dismiss() })
