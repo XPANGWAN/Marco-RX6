@@ -122,6 +122,7 @@ internal class ConsoleFtpManagerFeature(
 
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(android.widget.ImageView(activity).apply {
@@ -139,7 +140,7 @@ internal class ConsoleFtpManagerFeature(
             )
             setOnClickListener { leave(); onBack() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        header.addView(text("مدير ملفات FTP", 21f, foreground(), true),
+        header.addView(text("مدير ملفات FTP", 21f, foreground(), true).apply { textDirection = View.TEXT_DIRECTION_LOCALE },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
