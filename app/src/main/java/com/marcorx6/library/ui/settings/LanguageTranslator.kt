@@ -70,6 +70,7 @@ internal object LanguageTranslator {
             "جارٍ تجهيز مهمة فك الضغط في الخلفية..." to listOf("Preparing background extraction task...", "Préparation de la tâche d’extraction en arrière-plan...", "Preparando la tarea de extracción en segundo plano..."),
             "ملفات/أجزاء محددة" to listOf("files/parts selected", "fichiers/parties sélectionnés", "archivos/partes seleccionados"),
             "الأدوات" to listOf("Tools", "Outils", "Herramientas"),
+            "المزيد" to listOf("More", "Plus", "Más"),
             "مدير ملفات FTP" to listOf("FTP file manager", "Gestionnaire de fichiers FTP", "Administrador de archivos FTP"),
             "فك ضغط الملفات" to listOf("Archive extractor", "Extracteur d’archives", "Extractor de archivos"),
             "اتصل بخادم FTP المفعّل على جهاز PS4 أو PS5. يجب أن يكون الهاتف والجهاز على الشبكة نفسها." to listOf("Connect to the FTP server enabled on your PS4 or PS5. Your phone and console must be on the same network.", "Connectez-vous au serveur FTP activé sur votre PS4 ou PS5. Le téléphone et la console doivent être sur le même réseau.", "Conéctate al servidor FTP activado en tu PS4 o PS5. El teléfono y la consola deben estar en la misma red."),
