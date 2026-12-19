@@ -131,19 +131,19 @@ internal class ConsoleFtpClient private constructor(
 
     fun deleteFile(path: String) {
         val target = FtpRemotePath.normalize(path)
-        if (!client.deleteFile(target)) throw IOException("تعذر حذف الملف: " + client.replyString + "")
+        if (!client.deleteFile(target)) throw IOException("تعذر حذف الملف: " + client.replyString)
     }
 
     fun deleteEmptyDirectory(path: String) {
         val target = FtpRemotePath.normalize(path)
         require(target != "/" && target != ".") { "لا يمكن حذف جذر خادم FTP" }
-        if (!client.removeDirectory(target)) throw IOException("تعذر حذف المجلد: " + client.replyString + "")
+        if (!client.removeDirectory(target)) throw IOException("تعذر حذف المجلد: " + client.replyString)
     }
 
     fun rename(source: String, destination: String) {
         val from = FtpRemotePath.normalize(source)
         val to = FtpRemotePath.normalize(destination)
-        if (!client.rename(from, to)) throw IOException("تعذر إعادة تسمية العنصر: " + client.replyString + "")
+        if (!client.rename(from, to)) throw IOException("تعذر إعادة تسمية العنصر: " + client.replyString)
     }
 
     fun downloadStream(
@@ -200,7 +200,7 @@ internal class ConsoleFtpClient private constructor(
                     return count
                 }
             }
-            if (!client.storeFile(target, tracked)) throw IOException("فشل رفع الملف: " + client.replyString + "")
+            if (!client.storeFile(target, tracked)) throw IOException("فشل رفع الملف: " + client.replyString)
         }
     }
 
@@ -230,8 +230,9 @@ internal class ConsoleFtpClient private constructor(
             }
             if (!client.retrieveFile(source, tracked)) {
                 localFile.delete()
-                throw IOException("فشل تنزيل الملف من الجهاز: " + client.replyString + "")
+                throw IOException("فشل تنزيل الملف من الجهاز: " + client.replyString)
             }
+            tracked.flush()
         }
     }
 
@@ -321,7 +322,7 @@ internal class ConsoleFtpClient private constructor(
                     throw IOException("رفض خادم FTP الاتصال: " + ftp.replyString)
                 }
                 if (!ftp.login(config.username, config.password)) {
-                    throw IOException("فشل تسجيل الدخول إلى FTP: " + ftp.replyString + "")
+                    throw IOException("فشل تسجيل الدخول إلى FTP: " + ftp.replyString)
                 }
                 if (config.passiveMode) ftp.enterLocalPassiveMode() else ftp.enterLocalActiveMode()
                 if (!ftp.setFileType(FTP.BINARY_FILE_TYPE)) {
