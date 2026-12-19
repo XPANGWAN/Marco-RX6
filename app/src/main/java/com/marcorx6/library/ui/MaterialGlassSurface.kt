@@ -24,9 +24,9 @@ internal object MaterialGlassSurface {
         val tint = if (darkMode) 0.13f else 0.075f
         val top = AccentPalette.surface(topBase, accent, tint * amount)
         val bottom = AccentPalette.surface(bottomBase, accent, tint * amount * 0.82f)
-        val topAlpha = if (darkMode) (224 * amount).toInt() else (232 * amount).toInt()
-        val bottomAlpha = if (darkMode) (205 * amount).toInt() else (218 * amount).toInt()
-        val edgeAlpha = if (darkMode) 142 else 158
+        val topAlpha = if (darkMode) (190 * amount).toInt() else (212 * amount).toInt()
+        val bottomAlpha = if (darkMode) (168 * amount).toInt() else (190 * amount).toInt()
+        val edgeAlpha = if (darkMode) 178 else 188
         return GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(
