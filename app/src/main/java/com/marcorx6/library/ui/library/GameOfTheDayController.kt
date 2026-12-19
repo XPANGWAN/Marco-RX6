@@ -40,7 +40,13 @@ internal class GameOfTheDayController(
         }
         val cover = ImageView(activity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = rounded(panel(), 14)
+            background = MaterialGlassSurface.drawable(
+                dp,
+                true,
+                red(),
+                14,
+                0.92f
+            )
             contentDescription = game.name
         }
         if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
@@ -66,7 +72,7 @@ internal class GameOfTheDayController(
         }
         box.addView(summaryView)
         AlertDialog.Builder(activity)
-            .setTitle("✧ " + translate("لعبة اليوم"))
+            .setTitle(translate("لعبة اليوم"))
             .setView(box)
             .setPositiveButton(translate("تفاصيل اللعبة")) { _, _ -> showDetails(game) }
             .setNeutralButton(translate("فتح الرابط")) { _, _ -> openGameLink(game.url) }
