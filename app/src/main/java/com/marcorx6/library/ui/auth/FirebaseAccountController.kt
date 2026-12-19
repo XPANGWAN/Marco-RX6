@@ -494,6 +494,7 @@ internal class FirebaseAccountController(
                     gravity = Gravity.CENTER
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     setPadding(dp(10), dp(12), dp(10), dp(12))
+                    minimumHeight = dp(48)
                     setTextColor(if (dark) Color.rgb(155, 163, 176) else Color.rgb(91, 98, 110))
                     background = GradientDrawable().apply {
                         cornerRadius = dp(13).toFloat()

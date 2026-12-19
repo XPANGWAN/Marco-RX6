@@ -182,7 +182,7 @@ internal class AppearanceSettingsController(
                     }
                     isClickable = true
                     isFocusable = true
-                    minimumHeight = dp(44)
+                    minimumHeight = dp(48)
                     setOnClickListener {
                         if (preferences.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID) != option.id) {
                             com.marcorx6.library.AppDiagnostics.recordAction("Change primary color to ${option.id}")
@@ -198,7 +198,7 @@ internal class AppearanceSettingsController(
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     setPadding(dp(5), dp(4), dp(5), dp(4))
-                    addView(swatch, LinearLayout.LayoutParams(dp(48), dp(44)))
+                    addView(swatch, LinearLayout.LayoutParams(dp(48), dp(48)))
                     addView(TextView(activity).apply {
                         text = AccentPalette.localizedLabel(option.id, currentLanguage())
                         textSize = 10f
