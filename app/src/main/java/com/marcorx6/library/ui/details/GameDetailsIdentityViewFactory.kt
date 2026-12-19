@@ -39,21 +39,13 @@ internal class GameDetailsIdentityViewFactory(
             gravity = android.view.Gravity.CENTER_VERTICAL
             layoutDirection = android.view.View.LAYOUT_DIRECTION_LOCALE
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (dark) intArrayOf(
-                    AccentPalette.surface(Color.rgb(25, 28, 34), red(), 0.13f),
-                    AccentPalette.surface(Color.rgb(8, 9, 12), red(), 0.10f)
-                ) else intArrayOf(
-                    AccentPalette.surface(Color.WHITE, red(), 0.07f),
-                    AccentPalette.surface(Color.rgb(242, 244, 247), red(), 0.10f)
-                )
-            ).apply {
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), if (dark)
-                    AccentPalette.surface(Color.rgb(130, 138, 151), red(), 0.38f)
-                else AccentPalette.surface(Color.rgb(160, 168, 181), red(), 0.32f))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = dark,
+                accent = red(),
+                cornerRadius = 22,
+                strength = 1f
+            )
             elevation = dp(3).toFloat()
         }
 
@@ -158,13 +150,13 @@ internal class GameDetailsIdentityViewFactory(
             val infoCard = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(13), dp(12), dp(13), dp(12))
-                background = GradientDrawable().apply {
-                    setColor(AccentPalette.surface(cardColor, red(), if (dark) 0.10f else 0.07f))
-                    cornerRadius = dp(18).toFloat()
-                    setStroke(dp(1), if (dark)
-                        AccentPalette.surface(Color.rgb(75, 80, 90), red(), 0.34f)
-                    else AccentPalette.surface(Color.rgb(211, 215, 222), red(), 0.30f))
-                }
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = dark,
+                    accent = red(),
+                    cornerRadius = 18,
+                    strength = 0.88f
+                )
                 elevation = dp(2).toFloat()
             }
             infoCard.addView(makeText(translate("معلومات اللعبة"), 16f, primary, true).apply {
