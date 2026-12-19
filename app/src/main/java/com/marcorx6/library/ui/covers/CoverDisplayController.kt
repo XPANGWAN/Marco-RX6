@@ -5,7 +5,8 @@ import android.widget.ImageView
 internal class CoverDisplayController(
     private val normalizeUrl: (String) -> String,
     private val resolveKey: (String, String) -> String,
-    private val loadBitmap: (String, String, (android.graphics.Bitmap?) -> Unit) -> Unit
+    private val loadBitmap: (String, String, (android.graphics.Bitmap?) -> Unit) -> Unit,
+    private val accentColor: () -> Int
 ) {
     private data class RequestState(val key: String)
 

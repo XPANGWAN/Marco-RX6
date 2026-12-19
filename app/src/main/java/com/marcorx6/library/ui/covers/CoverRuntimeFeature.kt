@@ -24,6 +24,13 @@ internal class CoverRuntimeFeature(
         },
         loadBitmap = { localPath, imageUrl, callback ->
             repository.load(localPath, imageUrl, callback)
+        },
+        accentColor = {
+            val appearance = AppearancePreferencesStore.appearance(appContext)
+            val accentId = appearance.getString(
+                AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID
+            ) ?: AccentPalette.DEFAULT_ID
+            AccentPalette.color(accentId)
         }
     )
 
