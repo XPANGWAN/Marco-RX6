@@ -11,6 +11,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.marcorx6.library.data.Game
 import com.marcorx6.library.ui.AccentPalette
+import com.marcorx6.library.ui.MaterialGlassSurface
 
 /** Lets a registered user rate the game; engagement summaries are shown on library cards only. */
 internal class GameRatingViewFactory(
@@ -34,17 +35,13 @@ internal class GameRatingViewFactory(
         val card = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(12), dp(13), dp(12))
-            background = GradientDrawable().apply {
-                setColor(AccentPalette.surface(
-                    if (dark) Color.rgb(25, 28, 34) else Color.rgb(242, 244, 247),
-                    accent,
-                    if (dark) 0.10f else 0.07f
-                ))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), if (dark)
-                    AccentPalette.surface(Color.rgb(75, 80, 90), accent, 0.34f)
-                else AccentPalette.surface(Color.rgb(211, 215, 222), accent, 0.30f))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = dark,
+                accent = accent,
+                cornerRadius = 18,
+                strength = 0.94f
+            )
             elevation = dp(2).toFloat()
         }
         card.addView(makeText(translate("قيّم هذه اللعبة"), 16f, primary, true).apply {
