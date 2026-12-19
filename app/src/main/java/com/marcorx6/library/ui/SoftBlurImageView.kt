@@ -15,6 +15,34 @@ internal class SoftBlurImageView @JvmOverloads constructor(
 ) : ImageView(context, attrs) {
 
     override fun setImageBitmap(bitmap: Bitmap?) {
+        showBlurredBitmap(bitmap)
+    }
+
+    // Image loaders commonly deliver covers through setImageDrawable rather than
+    // setImageBitmap. Handle both paths so Android 8–11 never silently shows a sharp
+    // rectangular image behind the featured carousel.
+    override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) {
+        if (drawable == null || android.os.Build.VERSION.SDK_INT >= 31) {
+            super.setImageDrawable(drawable)
+            return
+        }
+        val bitmapDrawable = drawable as? android.graphics.drawable.BitmapDrawable
+        val source = bitmapDrawable?.bitmap
+        if (source != null && !source.isRecycled) {
+            showBlurredBitmap(source)
+            return
+        }
+        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 112
+        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 112
+        val raster = Bitmap.createBitmap(width.coerceAtMost(512), height.coerceAtMost(512), Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(raster)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        showBlurredBitmap(raster)
+        if (!raster.isRecycled) raster.recycle()
+    }
+
+    private fun showBlurredBitmap(bitmap: Bitmap?) {
         if (bitmap == null || android.os.Build.VERSION.SDK_INT >= 31 || bitmap.isRecycled) {
             super.setImageBitmap(bitmap)
             return
@@ -23,7 +51,7 @@ internal class SoftBlurImageView @JvmOverloads constructor(
         val ratio = targetWidth.toFloat() / bitmap.width.coerceAtLeast(1)
         val targetHeight = (bitmap.height * ratio).toInt().coerceAtLeast(1).coerceAtMost(112)
         val small = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
-        val blurred = boxBlur(small, 9)
+        val blurred = boxBlur(small, 12)
         if (blurred !== small && !small.isRecycled) small.recycle()
         super.setImageBitmap(blurred)
     }
