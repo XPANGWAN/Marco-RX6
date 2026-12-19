@@ -67,6 +67,7 @@ internal class StorageSettingsController(
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
         }
         val heading = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -91,6 +92,8 @@ internal class StorageSettingsController(
             isFocusable = true
             setOnClickListener { onBack() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        heading.layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
+        heading.getChildAt(heading.childCount - 1)?.textDirection = android.view.View.TEXT_DIRECTION_LOCALE
         header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(header)
         root.addView(TextView(activity).apply {
