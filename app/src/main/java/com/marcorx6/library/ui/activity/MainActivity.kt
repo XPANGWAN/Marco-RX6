@@ -47,25 +47,40 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         var startupExperienceShown = false
-        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 30_000L
+        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 15_000L
+        const val STARTUP_UPDATE_RETRY_INTERVAL_MS = 2_000L
     }
 
     private val appUpdateChecker by lazy { com.marcorx6.library.ui.AppUpdateChecker(this, ::tr) }
     private val automaticUpdateCheckHandler by lazy { android.os.Handler(mainLooper) }
     private val automaticUpdateCheckRunnable: Runnable by lazy {
         Runnable {
-            if (!isFinishing && !isDestroyed &&
-                lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
-                startupReady
+            if (isFinishing || isDestroyed ||
+                !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
             ) {
-                // Bypass the previous-run cooldown on foreground entry, then keep
-                // checking once per minute while the app remains in the foreground.
-                appUpdateChecker.checkAutomatically(force = true)
-                if (userExperienceRuntimeFeature.isSetupCompleted()) {
-                    bloggerRuntimeFeature.syncIfStale()
-                }
-                automaticUpdateCheckHandler.postDelayed(automaticUpdateCheckRunnable, AUTOMATIC_UPDATE_CHECK_INTERVAL_MS)
+                return@Runnable
             }
+            // Startup/splash can take longer on slower devices. Keep the foreground
+            // poll alive until the first screen is ready instead of silently losing
+            // the recurring checker when its first tick arrives too early.
+            if (!startupReady) {
+                automaticUpdateCheckHandler.postDelayed(
+                    automaticUpdateCheckRunnable,
+                    STARTUP_UPDATE_RETRY_INTERVAL_MS
+                )
+                return@Runnable
+            }
+
+            // Check repeatedly while the Activity remains visible. A release published
+            // after launch is therefore enforced without requiring an app restart.
+            appUpdateChecker.checkAutomatically(force = true, showDialog = true)
+            if (userExperienceRuntimeFeature.isSetupCompleted()) {
+                bloggerRuntimeFeature.syncIfStale()
+            }
+            automaticUpdateCheckHandler.postDelayed(
+                automaticUpdateCheckRunnable,
+                AUTOMATIC_UPDATE_CHECK_INTERVAL_MS
+            )
         }
     }
 
@@ -771,7 +786,7 @@ class MainActivity : ComponentActivity() {
             bloggerRuntimeFeature.syncIfStale()
         }
         // Check immediately whenever the app enters the foreground. The runnable
-        // reschedules itself every minute until onPause removes it.
+        // reschedules itself every 15 seconds until onPause removes it.
         automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
         automaticUpdateCheckHandler.post(automaticUpdateCheckRunnable)
         handleDownloadNotificationIntent()
