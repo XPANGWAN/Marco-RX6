@@ -8,7 +8,12 @@ internal class CoverDisplayController(
     private val loadBitmap: (String, String, (android.graphics.Bitmap?) -> Unit) -> Unit,
     private val accentColor: () -> Int
 ) {
-    private data class RequestState(val key: String)
+    private data class RequestState(val key: String, val localPath: String, val imageUrl: String)
+
+    fun restore(image: ImageView) {
+        val request = image.tag as? RequestState ?: return
+        if (image.drawable == null) load(image, request.localPath, request.imageUrl)
+    }
 
     fun load(image: ImageView, localPath: String, imageUrl: String) {
         val resolvedImageUrl = normalizeUrl(imageUrl)
@@ -29,13 +34,13 @@ internal class CoverDisplayController(
 
         val key = resolveKey(localPath, resolvedImageUrl)
         val previous = image.tag as? RequestState
-        if (previous?.key == key) {
-            // A matching request is already displayed or in flight. Do not reset the
-            // drawable or enqueue another callback for the same ImageView.
+        if (previous?.key == key && image.drawable != null) {
+            // The same cover is still present. If Android reclaimed its drawable
+            // while the Activity stayed alive, allow this request to restore it.
             return
         }
 
-        val state = RequestState(key)
+        val state = RequestState(key, localPath, resolvedImageUrl)
         image.tag = state
         image.scaleType = ImageView.ScaleType.CENTER_CROP
         image.setPadding(0, 0, 0, 0)
@@ -43,7 +48,7 @@ internal class CoverDisplayController(
         // Keep the currently displayed bitmap while the replacement is loading.
         // Clearing it here causes a visible gallery-icon flash whenever the user
         // swipes between images in the full-screen article viewer.
-        if (image.drawable == null) {
+        if (image.drawable == null && previous?.key != key) {
             image.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
             image.imageTintList = android.content.res.ColorStateList.valueOf(accentColor())
         }
