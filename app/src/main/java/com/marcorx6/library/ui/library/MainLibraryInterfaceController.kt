@@ -870,23 +870,53 @@ internal class MainLibraryInterfaceController(
                     ))
                 }
             }
+            fun blendBackdropColor(alpha: Int): Int = Color.argb(
+                alpha.coerceIn(0, 255),
+                Color.red(bg),
+                Color.green(bg),
+                Color.blue(bg)
+            )
             val popularBackdropScrim = View(context).apply {
-                // Feather the backdrop into the page at its top and bottom edges;
-                // no visible rectangular boundary or framed blur panel.
-                background = GradientDrawable(
+                // Fade into the ACTUAL active page color on every edge. The horizontal
+                // layer removes the visible side seams; the vertical layer blends the
+                // lower edge into the content below instead of ending as a dark panel.
+                val verticalFade = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(
-                        Color.argb(0, 8, 11, 17),
-                        Color.argb(if (isDarkMode()) 168 else 132, 8, 11, 17),
-                        Color.argb(if (isDarkMode()) 176 else 140, 8, 11, 17),
-                        Color.argb(0, 8, 11, 17)
+                        Color.TRANSPARENT,
+                        blendBackdropColor(34),
+                        blendBackdropColor(92),
+                        blendBackdropColor(156),
+                        bg
                     )
                 )
+                val horizontalFade = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(
+                        bg,
+                        blendBackdropColor(150),
+                        Color.TRANSPARENT,
+                        Color.TRANSPARENT,
+                        blendBackdropColor(150),
+                        bg
+                    )
+                )
+                background = android.graphics.drawable.LayerDrawable(
+                    arrayOf(verticalFade, horizontalFade)
+                )
             }
-            // The backdrop and scrim cover the OUTER section (header + carousel).
-            // The carousel itself stays transparent and does not clip the blur.
-            popularSection.addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
-            popularSection.addView(popularBackdropScrim, FrameLayout.LayoutParams(-1, -1))
+            // Give the backdrop a fixed, content-driven height. Image loaders can swap
+            // covers with different intrinsic dimensions without resizing the section.
+            // Negative margins provide a small bleed so the blur reaches the page edges.
+            val backdropBleedY = dp(18)
+            fun backdropLayoutParams() = FrameLayout.LayoutParams(-1, dp(1)).apply {
+                leftMargin = -dp(16)
+                rightMargin = -dp(16)
+                topMargin = -backdropBleedY
+                bottomMargin = -backdropBleedY
+            }
+            popularSection.addView(popularBackdrop, backdropLayoutParams())
+            popularSection.addView(popularBackdropScrim, backdropLayoutParams())
             val popularStage = FrameLayout(context).apply {
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                 clipChildren = false
@@ -1075,6 +1105,22 @@ internal class MainLibraryInterfaceController(
                 bottomMargin = dp(8)
             })
             popularSection.addView(popularContent, FrameLayout.LayoutParams(-1, -2))
+            fun syncPopularBackdropBounds() {
+                val contentHeight = popularContent.height
+                if (contentHeight <= 0) return
+                val stableHeight = contentHeight + backdropBleedY * 2
+                listOf(popularBackdrop, popularBackdropScrim).forEach { backdropLayer ->
+                    val params = backdropLayer.layoutParams as? FrameLayout.LayoutParams ?: return@forEach
+                    if (params.height != stableHeight) {
+                        params.height = stableHeight
+                        backdropLayer.layoutParams = params
+                    }
+                }
+            }
+            popularContent.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop) syncPopularBackdropBounds()
+            }
+            popularContent.post { syncPopularBackdropBounds() }
             root.addView(popularSection, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(8)
                 bottomMargin = dp(8)

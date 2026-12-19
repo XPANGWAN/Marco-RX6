@@ -47,12 +47,21 @@ internal class SoftBlurImageView @JvmOverloads constructor(
             super.setImageBitmap(bitmap)
             return
         }
-        val targetWidth = 112
-        val ratio = targetWidth.toFloat() / bitmap.width.coerceAtLeast(1)
-        val targetHeight = (bitmap.height * ratio).toInt().coerceAtLeast(1).coerceAtMost(112)
+        // Keep both dimensions bounded without distorting portrait or landscape covers.
+        // createScaledBitmap may return the source itself when dimensions already match,
+        // so never recycle it: image loaders can still own and reuse that bitmap.
+        val maxDimension = 112
+        val sourceWidth = bitmap.width.coerceAtLeast(1)
+        val sourceHeight = bitmap.height.coerceAtLeast(1)
+        val scale = minOf(
+            maxDimension.toFloat() / sourceWidth,
+            maxDimension.toFloat() / sourceHeight
+        )
+        val targetWidth = (sourceWidth * scale).toInt().coerceAtLeast(1)
+        val targetHeight = (sourceHeight * scale).toInt().coerceAtLeast(1)
         val small = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
         val blurred = boxBlur(small, 12)
-        if (blurred !== small && !small.isRecycled) small.recycle()
+        if (small !== bitmap && !small.isRecycled) small.recycle()
         super.setImageBitmap(blurred)
     }
 
