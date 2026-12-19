@@ -43,7 +43,7 @@ internal class GameDetailsTopBarFactory(
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Color.argb(90, 190, 198, 210)),
+                android.content.res.ColorStateList.valueOf(Color.argb(90, Color.red(red()), Color.green(red()), Color.blue(red()))),
                 null,
                 android.graphics.drawable.ColorDrawable(Color.WHITE)
             )
