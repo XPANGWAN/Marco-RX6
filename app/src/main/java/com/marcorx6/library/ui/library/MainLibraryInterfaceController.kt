@@ -53,6 +53,7 @@ internal class MainLibraryInterfaceController(
     private val showGameDialog: () -> Unit,
     private val showProfile: () -> Unit,
     private val showDownloads: () -> Unit,
+    private val showFtpManager: () -> Unit,
     private val loadCover: (ImageView, String, String) -> Unit,
     private val showDetails: (Game) -> Unit,
     private val applyTypography: (View) -> Unit,
@@ -1010,7 +1011,7 @@ internal class MainLibraryInterfaceController(
             elevation = dp(14).toFloat()
             setPadding(dp(7), dp(7), dp(7), dp(7))
         }
-        if (activeDockTab !in setOf("HOME", "SEARCH", "FAVORITES", "DOWNLOADS", "MESSAGES", "PROFILE")) activeDockTab = "HOME"
+        if (activeDockTab !in setOf("HOME", "SEARCH", "FAVORITES", "DOWNLOADS", "FTP", "MESSAGES", "PROFILE")) activeDockTab = "HOME"
         val dockItems = linkedMapOf<String, LinearLayout>()
         val dockLabels = linkedMapOf<String, String>()
         val dockTextViews = linkedMapOf<String, TextView>()
@@ -1097,6 +1098,7 @@ internal class MainLibraryInterfaceController(
             selected = "FAVORITES"; renderGames(); pageScroll.smoothScrollTo(0, 0)
         }
         dockItem("DOWNLOADS", R.drawable.ic_nav_downloads, tr("التنزيلات")) { showDownloads() }
+        dockItem("FTP", R.drawable.ic_ftp_folder, tr("مدير الملفات")) { showFtpManager() }
         dockItem("MESSAGES", R.drawable.ic_nav_messages, tr("الرسائل")) { showMessages() }
         dockItem("PROFILE", R.drawable.ic_nav_profile, tr("حسابي")) { showProfile() }
         renderDockSelection()
