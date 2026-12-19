@@ -65,7 +65,6 @@ internal class CommunityChannelsController(
                 background = GradientDrawable().apply {
                     setColor(red())
                     cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), Color.argb(100, 145, 153, 166))
                 }
                 minHeight = dp(62)
                 setOnClickListener {

@@ -100,7 +100,6 @@ internal class GameSimilarGamesViewFactory(
                     background = GradientDrawable().apply {
                         setColor(accent)
                         cornerRadius = dp(8).toFloat()
-                        setStroke(dp(1), accent)
                     }
                 }
                 coverFrame.addView(

@@ -48,7 +48,6 @@ internal class GameArticleMediaViewFactory(
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = GradientDrawable().apply {
                     setColor(panel())
-                    setStroke(dp(1), gray())
                     cornerRadius = dp(13).toFloat()
                 }
                 clipToOutline = true
