@@ -116,7 +116,12 @@ internal object AccentPalette {
         val luminance = 0.2126 * linear(Color.red(color)) +
             0.7152 * linear(Color.green(color)) +
             0.0722 * linear(Color.blue(color))
-        // WCAG's 0.179 crossover gives the stronger black/white contrast.
-        return if (luminance > 0.179) Color.rgb(20, 23, 29) else Color.WHITE
+        // Prefer MARCO charcoal on most accents, but switch to pure black when
+        // the slightly softened charcoal would fall below WCAG AA (notably purple).
+        return when {
+            luminance <= 0.179 -> Color.WHITE
+            luminance < 0.2133 -> Color.BLACK
+            else -> Color.rgb(20, 23, 29)
+        }
     }
 }
