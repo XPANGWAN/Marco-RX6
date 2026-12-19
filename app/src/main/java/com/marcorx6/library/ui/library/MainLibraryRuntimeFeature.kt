@@ -38,6 +38,8 @@ internal class MainLibraryRuntimeFeature(
     private val showProfile: () -> Unit,
     private val showDownloads: () -> Unit,
     private val showFtpManager: () -> Unit,
+    private val showArchiveExtractor: () -> Unit,
+    showArchiveExtractor: () -> Unit,
     private val applyTypography: (View) -> Unit,
     private val applyUnifiedSkin: (View) -> Unit,
     private val applyMotionPreferences: (View) -> Unit,
