@@ -23,21 +23,12 @@ internal class FirstRunSetupViewFactory(
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(14))
-            background = if (selected) GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    accentColor,
-                    android.graphics.Color.rgb(
-                        (android.graphics.Color.red(accentColor) * 0.72f).toInt(),
-                        (android.graphics.Color.green(accentColor) * 0.72f).toInt(),
-                        (android.graphics.Color.blue(accentColor) * 0.72f).toInt()
-                    )
-                )
-            ).apply {
-                cornerRadius = dp(17).toFloat()
-                setStroke(dp(2), accentColor)
-            } else MaterialGlassSurface.drawable(dp, dark, accentColor, 17, 0.84f)
-            elevation = dp(if (selected) 4 else 1).toFloat()
+            // Selected and unselected options share the same borderless glass
+            // language; selection is communicated by the vector check and elevation.
+            background = MaterialGlassSurface.drawable(
+                dp, dark, accentColor, 17, if (selected) 1.10f else 0.82f
+            )
+            elevation = dp(if (selected) 3 else 1).toFloat()
             val optionHeader = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
@@ -51,7 +42,7 @@ internal class FirstRunSetupViewFactory(
             if (selected) {
                 optionHeader.addView(android.widget.ImageView(activity).apply {
                     setImageResource(com.marcorx6.library.R.drawable.ic_action_check)
-                    imageTintList = android.content.res.ColorStateList.valueOf(accentForeground)
+                    imageTintList = android.content.res.ColorStateList.valueOf(accentColor)
                     contentDescription = "Selected"
                     scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
                 }, LinearLayout.LayoutParams(dp(22), dp(22)))
