@@ -94,6 +94,11 @@ internal class FirebaseAccountController(
         return AccentPalette.readableAccentText(id, dark)
     }
 
+    private fun accentRippleColor(alpha: Int): Int {
+        val accent = selectedAccentColor()
+        return Color.argb(alpha, Color.red(accent), Color.green(accent), Color.blue(accent))
+    }
+
     private fun accentSurface(base: Int, amount: Float): Int =
         AccentPalette.surface(base, selectedAccentColor(), amount)
 
@@ -2686,7 +2691,7 @@ internal class FirebaseAccountController(
             }
             elevation = dp(1).toFloat()
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Color.argb(55, 190, 198, 210)),
+                android.content.res.ColorStateList.valueOf(accentRippleColor(55)),
                 null,
                 android.graphics.drawable.ColorDrawable(Color.WHITE)
             )
@@ -2835,7 +2840,7 @@ internal class FirebaseAccountController(
             isClickable = true
             isFocusable = true
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Color.argb(72, 190, 198, 210)),
+                android.content.res.ColorStateList.valueOf(accentRippleColor(72)),
                 null,
                 android.graphics.drawable.ColorDrawable(Color.WHITE)
             )
