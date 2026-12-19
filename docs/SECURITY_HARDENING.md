@@ -1,0 +1,37 @@
+# MARCO RX6 security hardening
+
+This document describes the security controls added to the Android application and their boundaries.
+
+## Build protection
+
+- Release builds already use R8 optimization/obfuscation and resource shrinking.
+- Additional keep rules preserve the existing WorkManager worker entry points and the JNI bridge required by the native security library.
+- The Android NDK builds `libmarco_security.so` for the app's supported ARM ABIs.
+- The release signing certificate's SHA-256 digest is embedded in native code. CI verifies that the configured digest matches the APK signing certificate before accepting the build.
+- The official update API URL and website URL are stored as XOR-obfuscated native byte arrays and decoded only when requested at runtime. These are public endpoints, not secret credentials.
+
+## Runtime checks
+
+- The installed package signing certificate is compared with the expected release certificate.
+- Debugger, Frida and Xposed indicators are treated as strong instrumentation signals for sensitive app-owned operations.
+- Root and emulator indicators are diagnostic only. They do not close the app or block legitimate users merely for using a rooted device or emulator.
+- Blogger write requests and Google Drive cover uploads are denied when the signing or strong-instrumentation checks fail.
+- Firebase Authentication, Firestore and messaging flows are not globally blocked by these client-side heuristics. Firebase App Check configuration remains controlled by the existing app distribution mode and backend enforcement.
+
+## Transport protection
+
+- Cleartext traffic remains disabled by default.
+- The two existing Sony CDN HTTP exceptions are retained for legacy PlayStation package links.
+- CI validates the TLS chain for `marcorx6app.dpdns.org`, calculates SHA-256 SPKI pins for the leaf and issuing certificate, and injects a primary and backup pin into the packaged Android Network Security Config.
+- The pin set has an expiry date and must be refreshed before certificate/key rotation. If both pinned keys are replaced, older installed builds may be unable to reach the update API until a compatible update is installed.
+- Android Network Security Config applies to app-process platform networking such as `HttpURLConnection` and WebView. System-managed DownloadManager transfers may use the system process's trust configuration rather than the app's pin set.
+
+## Important limitations
+
+- Obfuscation and JNI increase reverse-engineering effort; they do not make client-side strings or public API keys secret.
+- Real administrative credentials, service-account keys and long-lived server secrets must remain server-side.
+- Root/emulator checks are heuristic and can be bypassed. They are not used as a sole reason to deny access.
+- APK signing authenticates the installed package at installation time. A separate per-file runtime checksum for DEX/native payloads is not yet enabled in this build; it requires a build-generated integrity manifest and a second packaging pass.
+- Certificate pinning must be managed as part of the server certificate rotation process, with both primary and backup keys kept current.
+
+The goal is layered protection without terminating the app or removing existing library, download, notification, account or Drive features for ordinary users.

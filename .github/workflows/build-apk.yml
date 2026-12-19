@@ -146,6 +146,22 @@ jobs:
           done
           test -n "$RELEASE_CERT"
           test "$EXPECTED_CERT" = "$RELEASE_CERT"
+      - name: Verify native library packaging and endpoint obfuscation
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/release/app-universal-release.apk"
+          for ABI in arm64-v8a armeabi-v7a; do
+            ENTRY="lib/$ABI/libmarco_security.so"
+            unzip -Z1 "$APK" | grep -Fxq "$ENTRY"
+            unzip -p "$APK" "$ENTRY" > "$RUNNER_TEMP/marco-security-$ABI.so"
+            test -s "$RUNNER_TEMP/marco-security-$ABI.so"
+            if strings "$RUNNER_TEMP/marco-security-$ABI.so" | grep -Fq "https://marcorx6app.dpdns.org"; then
+              echo "Plaintext update endpoint found in native library" >&2
+              exit 1
+            fi
+          done
+
+      # Security builds are validated before publishing a new stable release.
       # The primary release artifact is the smaller ARM64 build for modern phones.
       - name: Upload ARM64 Release APK
         uses: actions/upload-artifact@v7
