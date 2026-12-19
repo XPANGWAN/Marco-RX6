@@ -49,7 +49,8 @@ internal object LibrarySectionCatalog {
             section("ps1", "PS1 on PS4", "PS1 PS4", "PS1-PS4"),
             section("themes", "السمات", "ثيمات", "Themes"),
             section("apps", "التطبيقات والأدوات", "التطبيقات والادوات", "Apps & Tools", "Applications", "Tools"),
-            section("emulators", "محاكيات", "Emulators")
+            section("emulators", "محاكيات", "Emulators"),
+            section("save_data", "بيانات الحفظ", "ملفات الحفظ", "Save Data", "Savedata", "Game Saves", "Save Files")
         )),
         Platform("PS3", listOf(
             section("games", "الألعاب", "العاب", "Games", "Game"),
