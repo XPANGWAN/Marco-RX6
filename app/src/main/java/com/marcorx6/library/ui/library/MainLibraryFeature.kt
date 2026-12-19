@@ -40,6 +40,7 @@ internal class MainLibraryFeature(
     showGameDialog: () -> Unit,
     showProfile: () -> Unit,
     showDownloads: () -> Unit,
+    showFtpManager: () -> Unit,
     loadCover: (android.widget.ImageView, String, String) -> Unit,
     showDetails: (Game) -> Unit,
     applyTypography: (android.view.View) -> Unit,
