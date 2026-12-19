@@ -98,7 +98,7 @@ internal class DownloadConfirmationPanel(
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(10), dp(18), dp(20))
-            this.background = shape(background, border, 25)
+            this.background = MaterialGlassSurface.drawable(::dp, dark, silver, 25, 1.02f)
             elevation = dp(20).toFloat()
             alpha = if (motionEnabled) 0f else 1f
             translationY = if (motionEnabled) dp(18).toFloat() else 0f
@@ -150,7 +150,7 @@ internal class DownloadConfirmationPanel(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(14), dp(13), dp(14))
-            this.background = shape(surface)
+            this.background = MaterialGlassSurface.drawable(::dp, dark, silver, 17, 0.78f)
         }
         fileCard.addView(TextView(activity).apply {
             text = extension
