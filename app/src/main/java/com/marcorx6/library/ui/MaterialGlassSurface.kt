@@ -35,15 +35,20 @@ internal object MaterialGlassSurface {
             )
         ).apply {
             this.cornerRadius = dp(cornerRadius).toFloat()
-            setStroke(
-                dp(1),
-                Color.argb(
-                    edgeAlpha,
-                    (Color.red(accent) * 0.78f + 255 * 0.22f).toInt().coerceIn(0, 255),
-                    (Color.green(accent) * 0.78f + 255 * 0.22f).toInt().coerceIn(0, 255),
-                    (Color.blue(accent) * 0.78f + 255 * 0.22f).toInt().coerceIn(0, 255)
+            // Full-screen surfaces (cornerRadius == 0) must blend into the
+            // window without drawing an enclosing frame. Rounded cards keep only
+            // a very soft hairline so glass remains defined, not boxed-in.
+            if (cornerRadius > 0) {
+                setStroke(
+                    dp(1),
+                    Color.argb(
+                        if (darkMode) 54 else 62,
+                        (Color.red(accent) * 0.78f + 255 * 0.22f).toInt().coerceIn(0, 255),
+                        (Color.green(accent) * 0.78f + 255 * 0.22f).toInt().coerceIn(0, 255),
+                        (Color.blue(accent) * 0.78f + 255 * 0.22f).toInt().coerceIn(0, 255)
+                    )
                 )
-            )
+            }
         }
     }
 }
