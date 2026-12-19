@@ -317,19 +317,7 @@ internal class BloggerPostComposerController(
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    if (isNight) intArrayOf(
-                        studioSurface(android.graphics.Color.rgb(35, 38, 45), 0.22f),
-                        studioSurface(android.graphics.Color.rgb(15, 17, 22), 0.18f)
-                    ) else intArrayOf(
-                        studioSurface(android.graphics.Color.WHITE, 0.12f),
-                        studioSurface(android.graphics.Color.rgb(230, 234, 240), 0.17f)
-                    )
-                ).apply {
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), studioBorder)
-                }
+                background = MaterialGlassSurface.drawable(dp, isNight, red(), 14, 0.88f)
             }
             val label = EditText(activity).apply {
                 hint = translate("اسم الرابط (مثال: Google Drive)")
