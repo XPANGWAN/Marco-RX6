@@ -15,3 +15,7 @@
 -keep class com.marcorx6.library.data.ResumableDownloadWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+
+# Junrar 7.5.x discovers the SLF4J 1.7 binding by class name at runtime.
+-keep class org.slf4j.impl.StaticLoggerBinder { *; }
+-keep class org.slf4j.impl.NOPLoggerFactory { *; }
