@@ -846,14 +846,11 @@ internal class MainLibraryInterfaceController(
                 // The featured backdrop must blend into the page instead of looking
                 // like artwork trapped inside a rounded rectangular panel.
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-                // Keep the backdrop strictly inside this section's bounds.
-                // This also clips Android RenderEffect blur expansion at the bottom.
-                // Clip the RenderEffect output to the measured section rectangle.
-                // clipChildren alone does not reliably constrain hardware blur kernels.
-                outlineProvider = android.view.ViewOutlineProvider.BOUNDS
-                clipToOutline = true
-                clipChildren = true
-                clipToPadding = true
+                // Let only the backdrop extend beyond the content column horizontally.
+                // Its own clip still constrains the blur; top and bottom remain unchanged.
+                clipToOutline = false
+                clipChildren = false
+                clipToPadding = false
             }
             val popularContent = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -936,7 +933,16 @@ internal class MainLibraryInterfaceController(
             popularBackdropClip.addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
             popularSection.addView(
                 popularBackdropClip,
-                FrameLayout.LayoutParams(-1, -1)
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                ).apply {
+                    // Extend the fade past the page's side inset so no empty strip
+                    // remains at either screen edge. Do not change vertical bounds.
+                    val horizontalBleed = dp(128)
+                    leftMargin = -horizontalBleed
+                    rightMargin = -horizontalBleed
+                }
             )
             val popularStage = FrameLayout(context).apply {
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
