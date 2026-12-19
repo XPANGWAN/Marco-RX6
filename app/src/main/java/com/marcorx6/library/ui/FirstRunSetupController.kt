@@ -168,7 +168,7 @@ internal class FirstRunSetupController(
 
             val choices = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
             fun addChoice(label: String, detail: String = "", selectedNow: Boolean, action: () -> Unit) {
-                val card = viewFactory.optionCard(label, selectedNow, detail, darkMode, activeAccent, AccentPalette.foreground(accentKey))
+                val card = viewFactory.optionCard(label, selectedNow, detail, darkMode, activeAccent)
                 choices.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
                 card.setOnClickListener {
                     action()
