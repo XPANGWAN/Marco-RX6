@@ -269,7 +269,7 @@ class MainActivity : ComponentActivity() {
             letterSpacing = 0.06f
             gravity = android.view.Gravity.CENTER_VERTICAL
             maxLines = 1
-            contentDescription = "MARCO"
+            contentDescription = "MARCO RX6"
         }
         row.addView(title, LinearLayout.LayoutParams(0, -1, 1f))
 

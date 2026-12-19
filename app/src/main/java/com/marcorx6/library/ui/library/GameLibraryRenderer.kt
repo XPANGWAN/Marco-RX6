@@ -309,7 +309,7 @@ internal class GameLibraryRenderer(
                         darkMode = isDarkMode(),
                         accent = red,
                         cornerRadius = 22,
-                        strength = 1.12f
+                        strength = 0.86f
                     )
                     background = android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(
@@ -614,15 +614,15 @@ internal class GameLibraryRenderer(
                             slot.pivotX = slot.width / 2f
                             slot.pivotY = slot.height * 0.48f
                             slot.cameraDistance = dp(1400).toFloat()
-                            slot.rotationY = -relative * 15f
-                            slot.rotationX = depth * 1.8f
-                            slot.scaleX = 1f - depth * 0.075f
-                            slot.scaleY = 1f - depth * 0.075f
-                            slot.translationY = depth * dp(5).toFloat() -
+                            slot.rotationY = 0f
+                            slot.rotationX = 0f
+                            slot.scaleX = 1f - depth * 0.035f
+                            slot.scaleY = 1f - depth * 0.035f
+                            slot.translationY = depth * dp(3).toFloat() -
                                 (1f - depth) * dp(2).toFloat()
-                            slot.translationZ = dp(7) * (1f - depth)
-                            slot.elevation = (dp(3) + dp(6) * (1f - depth)).toFloat()
-                            slot.alpha = 1f - depth * 0.12f
+                            slot.translationZ = dp(4) * (1f - depth)
+                            slot.elevation = (dp(3) + dp(4) * (1f - depth)).toFloat()
+                            slot.alpha = 1f - depth * 0.06f
                         }
                     }
                     fun scheduleDepthUpdate() {

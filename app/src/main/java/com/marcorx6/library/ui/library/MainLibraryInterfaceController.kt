@@ -894,7 +894,7 @@ internal class MainLibraryInterfaceController(
                         darkMode = isDarkMode(),
                         accent = red,
                         cornerRadius = 20,
-                        strength = 1.08f
+                        strength = 0.86f
                     )
                     elevation = dp(12).toFloat()
                 }
