@@ -197,7 +197,9 @@ internal class GameLibraryRenderer(
         val coverCardWidthDp = if (gridMode) {
             ((screenWidthDp - 32) / 2).coerceAtLeast(140)
         } else {
-            170
+            // In ALL, size each horizontal cover tile to the viewport so users
+            // can recognize multiple covers at once without making the rail cramped.
+            (screenWidthDp * 0.46f).toInt().coerceIn(148, 184)
         }
         val coverHeightDp = (coverCardWidthDp / 0.70f)
             .toInt()
@@ -560,7 +562,7 @@ internal class GameLibraryRenderer(
                 } else {
                     carousel.addView(
                         slot,
-                        LinearLayout.LayoutParams(dp(170), -2).apply {
+                        LinearLayout.LayoutParams(dp(coverCardWidthDp), -2).apply {
                             marginStart = dp(5)
                             marginEnd = dp(5)
                         }
@@ -601,7 +603,7 @@ internal class GameLibraryRenderer(
                         depthUpdatePosted = false
                         if (horizontal.width <= 0 || carousel.childCount == 0) return@Runnable
                         val center = horizontal.scrollX + horizontal.width / 2f
-                        val slotStep = dp(180).coerceAtLeast(1)
+                        val slotStep = dp(coverCardWidthDp + 10).coerceAtLeast(1)
                         val firstVisible = ((horizontal.scrollX / slotStep) - 2)
                             .coerceAtLeast(0)
                         val lastVisible = (((horizontal.scrollX + horizontal.width) / slotStep) + 2)
