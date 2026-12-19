@@ -362,9 +362,13 @@ internal class MainLibraryInterfaceController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(17), dp(17), dp(17), dp(17))
-                background = rounded(panel, 18).apply {
-                    setStroke(dp(1), if (isDarkMode()) Color.argb(135, 130, 138, 151) else Color.argb(145, 160, 168, 181))
-                }
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = red,
+                    cornerRadius = 18,
+                    strength = 0.92f
+                )
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -595,9 +599,13 @@ internal class MainLibraryInterfaceController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(17), dp(16), dp(17), dp(16))
-                background = rounded(panel, 18).apply {
-                    setStroke(dp(1), if (isDarkMode()) Color.argb(135, 130, 138, 151) else Color.argb(145, 160, 168, 181))
-                }
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = red,
+                    cornerRadius = 18,
+                    strength = 0.92f
+                )
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
