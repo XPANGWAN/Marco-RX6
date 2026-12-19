@@ -1300,12 +1300,14 @@ internal class FirebaseAccountController(
                 onBack()
             }
         }, LinearLayout.LayoutParams(dp(44), dp(44)))
-        header.addView(TextView(activity).apply {
+        val notificationsTitle = TextView(activity).apply {
             text = translate("الإشعارات")
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
             textSize = 24f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(if (dark) Color.WHITE else Color.rgb(25, 29, 36))
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        header.addView(notificationsTitle, LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(header)
         val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         var selectedSection = "game"
@@ -1587,7 +1589,7 @@ internal class FirebaseAccountController(
             allItems = items
             clearButton.isEnabled = items.isNotEmpty()
             val unread = notifications.unreadCount(items)
-            (header.getChildAt(0) as? TextView)?.text =
+            notificationsTitle.text =
                 if (unread > 0) "${translate("الإشعارات")} • $unread" else translate("الإشعارات")
             renderItems()
         }, { error ->
@@ -1860,9 +1862,13 @@ internal class FirebaseAccountController(
                     }
                     val header = LinearLayout(activity).apply {
                         orientation = LinearLayout.HORIZONTAL
+                        // Keep the back control anchored to the physical right edge
+                        // on Arabic screens, independent of inherited parent direction.
+                        layoutDirection = View.LAYOUT_DIRECTION_RTL
                         gravity = Gravity.CENTER_VERTICAL
                     }
                     header.addView(ImageView(activity).apply {
+                        layoutDirection = View.LAYOUT_DIRECTION_LTR
                         setImageResource(com.marcorx6.library.R.drawable.ic_action_back)
                         imageTintList = android.content.res.ColorStateList.valueOf(selectedAccentColor())
                         scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -1878,6 +1884,7 @@ internal class FirebaseAccountController(
                         setOnClickListener { messagesListener?.remove(); messagesListener = null; showInbox() }
                     }, LinearLayout.LayoutParams(dp(48), dp(48)))
                     header.addView(TextView(activity).apply {
+                        gravity = Gravity.CENTER_VERTICAL or Gravity.START
                         text = profile.getString("displayName") ?: translate("محادثة")
                         textSize = 19f
                         setTypeface(null, android.graphics.Typeface.BOLD)
