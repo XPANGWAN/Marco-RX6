@@ -252,8 +252,11 @@ internal class AppUpdateChecker(
             startApkDownload(variant, version)
         }, android.widget.LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(12) })
         root.addView(actionButton(translate("تحميل من الموقع"), false) {
-            runCatching {
-                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_DOWNLOAD_PAGE)))
+            val officialPage = NativeSecurityConfig.officialDownloadPage()
+            if (officialPage.isNullOrBlank()) {
+                Toast.makeText(activity, translate("تعذر فتح موقع التحديث"), Toast.LENGTH_LONG).show()
+            } else runCatching {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(officialPage)))
             }.onFailure {
                 Toast.makeText(activity, translate("تعذر فتح موقع التحديث"), Toast.LENGTH_LONG).show()
             }
@@ -401,7 +404,9 @@ internal class AppUpdateChecker(
                         else -> "${translate("فشل تنزيل التحديث")} ($reason)"
                     }
                     Toast.makeText(activity, failure, Toast.LENGTH_LONG).show()
-                    runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_DOWNLOAD_PAGE))) }
+                    NativeSecurityConfig.officialDownloadPage()?.let { page ->
+                    runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
+                }
                 }
                 else -> handler.postDelayed(poll, POLL_INTERVAL_MS)
             }
