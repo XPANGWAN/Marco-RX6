@@ -73,7 +73,6 @@ internal class DownloadConfirmationPanel(
             GradientDrawable().apply {
                 setColor(fill)
                 cornerRadius = dp(radius).toFloat()
-                setStroke(dp(1), stroke)
             }
 
         fun label(value: String, size: Float, color: Int, bold: Boolean = false) =

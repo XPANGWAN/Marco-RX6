@@ -74,8 +74,6 @@ internal class DownloadMiniPanelDialog(
             setPadding(dp(13), dp(9), dp(13), dp(9))
             this.background = GradientDrawable().apply {
                 setColor(surface); cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), if (dark) AccentPalette.surface(Color.rgb(70, 77, 89), accent, 0.42f)
-                    else AccentPalette.surface(Color.rgb(205, 211, 220), accent, 0.36f))
             }
             setOnClickListener { dialog.dismiss() }
         })
@@ -138,8 +136,6 @@ internal class DownloadMiniPanelDialog(
             setPadding(dp(10), dp(7), dp(10), dp(7))
             this.background = GradientDrawable().apply {
                 setColor(surface); cornerRadius = dp(9).toFloat()
-                setStroke(dp(1), if (dark) AccentPalette.surface(Color.rgb(70, 77, 89), accent, 0.42f)
-                    else AccentPalette.surface(Color.rgb(205, 211, 220), accent, 0.36f))
             }
             setOnClickListener { onClick() }
         }

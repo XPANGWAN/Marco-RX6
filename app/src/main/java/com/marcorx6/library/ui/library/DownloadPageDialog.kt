@@ -516,7 +516,6 @@ internal class DownloadPageDialog(
                 this.background = GradientDrawable().apply {
                     setColor(surface)
                     cornerRadius = dp(11).toFloat()
-                    setStroke(dp(1), border)
                 }
                 isClickable = true
                 isFocusable = true
@@ -712,7 +711,7 @@ internal class DownloadPageDialog(
                 setSingleLine(true)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 setBackground(GradientDrawable().apply {
-                    setColor(surface); cornerRadius = dp(12).toFloat(); setStroke(dp(1), border)
+                    setColor(surface); cornerRadius = dp(12).toFloat()
                 })
             }
             content.addView(blockedSiteInput, LinearLayout.LayoutParams(-1, dp(46)))
@@ -821,8 +820,7 @@ internal class DownloadPageDialog(
                         settingsDialog.window?.setBackgroundDrawable(GradientDrawable().apply {
                             setColor(surface)
                             cornerRadius = dp(20).toFloat()
-                            setStroke(dp(1), border)
-                        })
+                                })
                         listOf(
                             android.app.AlertDialog.BUTTON_NEGATIVE,
                             android.app.AlertDialog.BUTTON_POSITIVE
@@ -860,7 +858,6 @@ internal class DownloadPageDialog(
             setBackground(GradientDrawable().apply {
                 setColor(Color.rgb(75, 82, 94))
                 cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), surface)
             })
         }
         val shieldContainer = android.widget.FrameLayout(activity).apply {
