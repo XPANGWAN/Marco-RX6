@@ -133,7 +133,7 @@ internal class MainLibraryInterfaceController(
             layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             textDirection = if (currentLanguage() == "ar") View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
             setPadding(dp(16), searchBaseTop, dp(16), searchBaseBottom)
-            background = Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -943,12 +943,12 @@ internal class MainLibraryInterfaceController(
                         }
                     )
                 }
-                surface.addView(coverFrame, LinearLayout.LayoutParams(dp(204), dp(258)))
+                surface.addView(coverFrame, LinearLayout.LayoutParams(dp(184), dp(236)))
                 surface.addView(makeText(game.name, 13f, silver, true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
                     setPadding(dp(5), dp(8), dp(5), dp(2))
-                }, LinearLayout.LayoutParams(dp(204), -2))
+                }, LinearLayout.LayoutParams(dp(184), -2))
                 surface.addView(makeText(GameLibraryManager.normalizePlatform(game.platform) ?: game.platform,
                     10f, muted, true).apply { gravity = Gravity.CENTER },
                     LinearLayout.LayoutParams(-1, -2))
@@ -1194,11 +1194,11 @@ internal class MainLibraryInterfaceController(
                 dp = dp,
                 darkMode = isDarkMode(),
                 accent = red,
-                cornerRadius = 23,
-                strength = 1.04f
+                cornerRadius = 24,
+                strength = 0.86f
             )
-            elevation = dp(14).toFloat()
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            elevation = dp(8).toFloat()
+            setPadding(dp(6), dp(6), dp(6), dp(6))
         }
         if (activeDockTab !in setOf("HOME", "SEARCH", "FAVORITES", "DOWNLOADS", "TOOLS", "MESSAGES", "PROFILE")) activeDockTab = "HOME"
         val dockItems = linkedMapOf<String, LinearLayout>()
@@ -1209,22 +1209,17 @@ internal class MainLibraryInterfaceController(
                 val active = tab == activeDockTab
                 item.isSelected = active
                 item.contentDescription = dockLabels[tab] ?: tab
-                item.background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    if (active) {
-                        if (isDarkMode()) intArrayOf(red, accentShade())
-                        else intArrayOf(red, accentShade())
-                    } else {
-                        if (isDarkMode()) intArrayOf(Color.argb(70, 34, 37, 44), Color.argb(45, 15, 17, 22))
-                        else intArrayOf(Color.argb(75, 255, 255, 255), Color.argb(45, 222, 226, 232))
-                    }
-                ).apply {
-                    cornerRadius = dp(16).toFloat()
-                }
+                item.background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                 val iconTint = if (active) AccentPalette.foregroundForColor(red)
                     else if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(91, 98, 110)
-                (item.getChildAt(0) as? ImageView)?.imageTintList =
-                    android.content.res.ColorStateList.valueOf(iconTint)
+                (item.getChildAt(0) as? ImageView)?.apply {
+                    imageTintList = android.content.res.ColorStateList.valueOf(iconTint)
+                    background = if (active) GradientDrawable().apply {
+                        setColor(Color.argb(if (isDarkMode()) 82 else 54,
+                            Color.red(red), Color.green(red), Color.blue(red)))
+                        cornerRadius = dp(18).toFloat()
+                    } else android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                }
                 (item.getChildAt(1) as? TextView)?.setTextColor(iconTint)
                 item.animate().cancel()
                 item.scaleX = 1f
@@ -1257,11 +1252,12 @@ internal class MainLibraryInterfaceController(
                     if (isDarkMode()) silver else Color.rgb(91, 98, 110)
                 )
                 scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(6), dp(4), dp(6), dp(4))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LinearLayout.LayoutParams(dp(21), dp(21)))
+            }, LinearLayout.LayoutParams(dp(34), dp(30)))
             val labelView = TextView(context).apply {
                 text = label
-                textSize = 8.5f
+                textSize = 9.5f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
@@ -1294,7 +1290,7 @@ internal class MainLibraryInterfaceController(
         // tabs so six destinations never collide or shrink into unreadable text.
         fun updateDockDensity() {
             dockItems.forEach { (key, item) ->
-                val compact = item.width < dp(49)
+                val compact = item.width < dp(52)
                 dockTextViews[key]?.visibility = if (compact) View.GONE else View.VISIBLE
                 item.contentDescription = dockLabels[key] ?: key
             }

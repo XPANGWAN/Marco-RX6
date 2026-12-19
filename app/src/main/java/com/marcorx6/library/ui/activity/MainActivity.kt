@@ -259,14 +259,14 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(14), 0, dp(12), 0)
-            layoutParams = LinearLayout.LayoutParams(-1, dp(58))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(62))
         }
         val title = TextView(this).apply {
-            text = "MARCO"
-            textSize = 19f
+            text = "MARCO RX6"
+            textSize = 18f
             setTextColor(foreground)
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-            letterSpacing = 0.10f
+            letterSpacing = 0.06f
             gravity = android.view.Gravity.CENTER_VERTICAL
             maxLines = 1
             contentDescription = "MARCO"
@@ -278,25 +278,24 @@ class MainActivity : ComponentActivity() {
                 setImageResource(icon)
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                 imageTintList = android.content.res.ColorStateList.valueOf(silver)
-                background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(
-                    ::dp, dark, red, 13, 0.82f
-                )
+                background = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
                 contentDescription = label
                 isClickable = true
                 isFocusable = true
                 setPadding(dp(8), dp(8), dp(8), dp(8))
-                minimumWidth = dp(36)
-                minimumHeight = dp(36)
+                minimumWidth = dp(44)
+                minimumHeight = dp(44)
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
-                    background = android.graphics.drawable.RippleDrawable(
+                    foreground = android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(
                             android.graphics.Color.argb(72, android.graphics.Color.red(red),
                             android.graphics.Color.green(red), android.graphics.Color.blue(red))
                         ),
-                        com.marcorx6.library.ui.MaterialGlassSurface.drawable(
-                            ::dp, dark, red, 13, 0.82f
-                        ),
-                        null
+                        null,
+                        android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(android.graphics.Color.WHITE)
+                        }
                     )
                 }
                 setOnClickListener {
@@ -308,7 +307,7 @@ class MainActivity : ComponentActivity() {
         row.addView(action(
             R.drawable.ic_action_notifications, tr("الإشعارات")
         ) { firebaseAccountController.openNotificationsFromLibrary() },
-            LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
+            LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(3) })
         row.addView(action(
             R.drawable.ic_action_community, tr("قنوات المجتمع")
         ) {
@@ -322,11 +321,11 @@ class MainActivity : ComponentActivity() {
                 showRootScreen = ::showRootScreen,
                 onBack = ::createInterface
             ).showDirectory()
-        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(3) })
         row.addView(action(
             R.drawable.ic_action_settings, tr("الإعدادات")
         ) { appearanceRuntimeFeature.showAppearanceSettings() },
-            LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
+            LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(3) })
         row.addView(action(
             if (dark) R.drawable.ic_action_sun else R.drawable.ic_action_moon,
             tr(if (dark) "الوضع الفاتح" else "الوضع الداكن")
@@ -337,12 +336,9 @@ class MainActivity : ComponentActivity() {
                 .putBoolean("dark_mode", !isDarkMode())
                 .apply()
             recreate()
-        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(3) })
 
         topBar.addView(row)
-        // The separator is a primary brand line, not a fixed neutral gray.
-        topBar.addView(View(this).apply { setBackgroundColor(red) },
-            LinearLayout.LayoutParams(-1, dp(1)))
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(topBar) { target, insets ->
             val statusTop = insets.getInsets(
                 androidx.core.view.WindowInsetsCompat.Type.statusBars() or
