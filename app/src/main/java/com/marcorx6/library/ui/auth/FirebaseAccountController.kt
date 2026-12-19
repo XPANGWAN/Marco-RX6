@@ -327,11 +327,13 @@ internal class FirebaseAccountController(
             val statsCard = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(17), dp(16), dp(17), dp(16))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(20).toFloat()
-                    setColor(profileSurface(dark))
-                    setStroke(dp(1), profileStroke(dark))
-                }
+                background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = dark,
+                    accent = selectedAccentColor(),
+                    cornerRadius = 20,
+                    strength = 0.94f
+                )
                 elevation = dp(2).toFloat()
             }
             statsCard.addView(TextView(activity).apply {
@@ -2509,11 +2511,13 @@ internal class FirebaseAccountController(
     private fun profileSectionCard(dark: Boolean): LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(15), dp(16), dp(14))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(20).toFloat()
-            setColor(profileSurface(dark))
-            setStroke(dp(1), profileStroke(dark))
-        }
+        background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(
+            dp = dp,
+            darkMode = dark,
+            accent = selectedAccentColor(),
+            cornerRadius = 20,
+            strength = 0.94f
+        )
         elevation = dp(2).toFloat()
     }
 
