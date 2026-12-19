@@ -3,6 +3,9 @@ package com.marcorx6.library.ui
 /** Centralized static translations for the app interface. */
 internal object LanguageTranslator {
     private val translations = mapOf(
+            "اتصل بالجهاز أولاً" to listOf("Connect to the console first", "Connectez-vous d’abord à la console", "Conéctate primero a la consola"),
+            "جارٍ تجهيز مهمة فك الضغط في الخلفية..." to listOf("Preparing background extraction task...", "Préparation de la tâche d’extraction en arrière-plan...", "Preparando la tarea de extracción en segundo plano..."),
+            "ملفات/أجزاء محددة" to listOf("files/parts selected", "fichiers/parties sélectionnés", "archivos/partes seleccionados"),
             "الأدوات" to listOf("Tools", "Outils", "Herramientas"),
             "مدير ملفات FTP" to listOf("FTP file manager", "Gestionnaire de fichiers FTP", "Administrador de archivos FTP"),
             "فك ضغط الملفات" to listOf("Archive extractor", "Extracteur d’archives", "Extractor de archivos"),
