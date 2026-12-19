@@ -834,12 +834,35 @@ internal class MainLibraryInterfaceController(
                 bottomMargin = dp(4)
             })
 
+            val popularBackdrop = ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                alpha = 0.48f
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                        dp(24).toFloat(), dp(24).toFloat(),
+                        android.graphics.Shader.TileMode.CLAMP
+                    ))
+                }
+            }
+            val popularBackdropScrim = View(context).apply {
+                setBackgroundColor(Color.argb(
+                    if (isDarkMode()) 142 else 112, 8, 11, 17
+                ))
+            }
+            val popularStage = FrameLayout(context).apply {
+                clipChildren = false
+                clipToPadding = false
+                background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
+                addView(popularBackdropScrim, FrameLayout.LayoutParams(-1, -1))
+            }
             val popularScroll = HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
                 clipChildren = false
                 clipToPadding = false
                 overScrollMode = View.OVER_SCROLL_NEVER
-                setPadding(dp(12), dp(8), dp(12), dp(12))
+                background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                setPadding(dp(12), dp(6), dp(12), dp(8))
             }
             val popularTrack = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -848,6 +871,7 @@ internal class MainLibraryInterfaceController(
                 clipToPadding = false
             }
             val popularCards = mutableListOf<View>()
+            var activePopularIndex = -1
 
             // Build a restrained 3D cover-flow: the centered game rises forward,
             // while neighboring covers turn away with perspective and softer depth.
@@ -855,11 +879,18 @@ internal class MainLibraryInterfaceController(
                 if (popularScroll.width <= 0) return
                 val viewportCenter = popularScroll.scrollX +
                     (popularScroll.width / 2f) - popularScroll.paddingLeft
-                popularCards.forEach { card ->
-                    if (card.width <= 0) return@forEach
+                var nearestIndex = -1
+                var nearestDistance = Float.MAX_VALUE
+                popularCards.forEachIndexed { index, card ->
+                    if (card.width <= 0) return@forEachIndexed
                     val cardCenter = card.left + card.width / 2f
                     val relative = ((cardCenter - viewportCenter) / card.width.toFloat())
                         .coerceIn(-1.35f, 1.35f)
+                    val distance = kotlin.math.abs(cardCenter - viewportCenter)
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance
+                        nearestIndex = index
+                    }
                     val depth = kotlin.math.abs(relative).coerceIn(0f, 1f)
                     card.pivotX = card.width / 2f
                     card.pivotY = card.height * 0.48f
@@ -872,6 +903,16 @@ internal class MainLibraryInterfaceController(
                     card.translationZ = (dp(4) * (1f - depth))
                     card.elevation = (dp(5) + dp(4) * (1f - depth)).toFloat()
                     card.alpha = 1f - depth * 0.08f
+                }
+                if (nearestIndex >= 0 && nearestIndex != activePopularIndex) {
+                    activePopularIndex = nearestIndex
+                    val selectedGame = popularByPlatform[nearestIndex]
+                    if (selectedGame.coverUrl.isNotBlank() || selectedGame.coverLocalPath.isNotBlank()) {
+                        loadCover(popularBackdrop, selectedGame.coverLocalPath, selectedGame.coverUrl)
+                    } else {
+                        popularBackdrop.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
+                        popularBackdrop.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    }
                 }
             }
 
@@ -888,15 +929,15 @@ internal class MainLibraryInterfaceController(
                 val surface = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(dp(5), dp(5), dp(5), dp(9))
+                    setPadding(dp(4), dp(4), dp(4), dp(7))
                     background = MaterialGlassSurface.drawable(
                         dp = dp,
                         darkMode = isDarkMode(),
                         accent = red,
-                        cornerRadius = 20,
-                        strength = 0.86f
+                        cornerRadius = 16,
+                        strength = 0.78f
                     )
-                    elevation = dp(12).toFloat()
+                    elevation = dp(7).toFloat()
                 }
                 card.addView(surface, FrameLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(6)
@@ -913,7 +954,7 @@ internal class MainLibraryInterfaceController(
                     cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
                 val coverFrame = FrameLayout(context).apply {
-                    background = rounded(ink, 15)
+                    background = rounded(ink, 12)
                     clipToOutline = true
                     addView(cover, FrameLayout.LayoutParams(-1, -1))
                 }
@@ -921,18 +962,18 @@ internal class MainLibraryInterfaceController(
                 if (languageLabel.isNotBlank()) {
                     val languageBadge = TextView(context).apply {
                         text = languageLabel
-                        textSize = 11f
+                        textSize = 9f
                         // Keep the language label readable against every selected
                         // primary accent, including light and saturated palettes.
                         setTextColor(AccentPalette.foregroundForColor(red))
                         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                         gravity = Gravity.CENTER
-                        setPadding(dp(12), dp(7), dp(12), dp(7))
+                        setPadding(dp(8), dp(5), dp(8), dp(5))
                         background = GradientDrawable(
                             GradientDrawable.Orientation.TL_BR,
                             intArrayOf(red, accentShade())
                         ).apply {
-                            cornerRadius = dp(10).toFloat()
+                            cornerRadius = dp(8).toFloat()
                                 }
                         elevation = dp(5).toFloat()
                     }
@@ -943,23 +984,24 @@ internal class MainLibraryInterfaceController(
                         }
                     )
                 }
-                surface.addView(coverFrame, LinearLayout.LayoutParams(dp(184), dp(236)))
+                surface.addView(coverFrame, LinearLayout.LayoutParams(dp(156), dp(200)))
                 surface.addView(makeText(game.name, 13f, silver, true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
-                    setPadding(dp(5), dp(8), dp(5), dp(2))
-                }, LinearLayout.LayoutParams(dp(184), -2))
+                    setPadding(dp(4), dp(6), dp(4), dp(1))
+                }, LinearLayout.LayoutParams(dp(156), -2))
                 surface.addView(makeText(GameLibraryManager.normalizePlatform(game.platform) ?: game.platform,
                     10f, muted, true).apply { gravity = Gravity.CENTER },
                     LinearLayout.LayoutParams(-1, -2))
-                popularTrack.addView(card, LinearLayout.LayoutParams(dp(224), -2).apply {
-                    // Keep cards separated; the centered card is the primary featured game.
-                    marginStart = dp(6)
-                    marginEnd = dp(6)
+                popularTrack.addView(card, LinearLayout.LayoutParams(dp(184), -2).apply {
+                    // Compact cards keep the centered cover prominent without oversized frames.
+                    marginStart = dp(5)
+                    marginEnd = dp(5)
                 })
                 popularCards.add(card)
             }
             popularScroll.addView(popularTrack)
+            popularStage.addView(popularScroll, FrameLayout.LayoutParams(-1, dp(274), Gravity.CENTER))
             var popularSnapRunnable: Runnable? = null
             var popularSnapInProgress = false
             fun snapPopularToNearest() {
@@ -997,7 +1039,7 @@ internal class MainLibraryInterfaceController(
                 // Wait for the user's fling to settle before centering the nearest cover.
                 mainHandler.postDelayed(pendingSnap, 180L)
             }
-            root.addView(popularScroll, LinearLayout.LayoutParams(-1, -2).apply {
+            root.addView(popularStage, LinearLayout.LayoutParams(-1, dp(274)).apply {
                 bottomMargin = dp(8)
             })
             popularScroll.post {
