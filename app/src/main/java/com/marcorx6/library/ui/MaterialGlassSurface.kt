@@ -24,13 +24,17 @@ internal object MaterialGlassSurface {
         val tint = if (darkMode) 0.13f else 0.075f
         val top = AccentPalette.surface(topBase, accent, tint * amount)
         val bottom = AccentPalette.surface(bottomBase, accent, tint * amount * 0.82f)
-        val topAlpha = if (darkMode) (190 * amount).toInt() else (212 * amount).toInt()
-        val bottomAlpha = if (darkMode) (168 * amount).toInt() else (190 * amount).toInt()
+        // Let strength control translucency across its full supported range.
+        // The old lower clamps forced subtle cards to remain almost opaque.
+        val topAlpha = if (darkMode) (190 * amount).toInt().coerceIn(120, 225)
+            else (212 * amount).toInt().coerceIn(140, 235)
+        val bottomAlpha = if (darkMode) (168 * amount).toInt().coerceIn(100, 205)
+            else (190 * amount).toInt().coerceIn(120, 220)
         return GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(
-                Color.argb(topAlpha.coerceIn(170, 245), Color.red(top), Color.green(top), Color.blue(top)),
-                Color.argb(bottomAlpha.coerceIn(160, 240), Color.red(bottom), Color.green(bottom), Color.blue(bottom))
+                Color.argb(topAlpha, Color.red(top), Color.green(top), Color.blue(top)),
+                Color.argb(bottomAlpha, Color.red(bottom), Color.green(bottom), Color.blue(bottom))
             )
         ).apply {
             this.cornerRadius = dp(cornerRadius).toFloat()
