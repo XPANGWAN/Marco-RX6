@@ -51,8 +51,7 @@ internal class CoverDisplayController(
             if (image.tag === state) {
                 if (bitmap != null) {
                     image.imageTintList = null
-                    if (image is SoftBlurImageView) image.setSourceBitmap(bitmap)
-                    else image.setImageBitmap(bitmap)
+                    image.setImageBitmap(bitmap)
                 } else {
                     // Permit a later render to retry a failed cover request.
                     image.tag = null
