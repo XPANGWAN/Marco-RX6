@@ -10,9 +10,9 @@ package com.marcorx6.library.data
 internal object FtpRemotePath {
     fun normalize(path: String): String {
         val input = path.trim().replace('\\', '/')
-        require(input.isNotEmpty()) { "FTP path cannot be empty" }
+        require(input.isNotEmpty()) { "مسار FTP فارغ" }
         require(input.none { it.code < 0x20 || it.code == 0x7f }) {
-            "FTP path contains control characters"
+            "مسار FTP يحتوي على محارف تحكم"
         }
 
         val absolute = input.startsWith("/")
@@ -21,7 +21,7 @@ internal object FtpRemotePath {
             when (segment) {
                 "", "." -> Unit
                 ".." -> {
-                    require(segments.isNotEmpty()) { "FTP path cannot escape the server root" }
+                    require(segments.isNotEmpty()) { "لا يمكن تجاوز جذر خادم FTP" }
                     segments.removeAt(segments.lastIndex)
                 }
                 else -> segments += segment
@@ -38,13 +38,13 @@ internal object FtpRemotePath {
 
     fun child(parent: String, name: String): String {
         val safeName = name.trim()
-        require(safeName.isNotEmpty()) { "FTP entry name cannot be empty" }
-        require(safeName != "." && safeName != "..") { "Invalid FTP entry name" }
+        require(safeName.isNotEmpty()) { "اسم عنصر FTP فارغ" }
+        require(safeName != "." && safeName != "..") { "اسم عنصر FTP غير صالح" }
         require('/' !in safeName && '\\' !in safeName) {
-            "FTP entry name must not contain path separators"
+            "اسم عنصر FTP يجب ألا يحتوي على فواصل مسار"
         }
         require(safeName.none { it.code < 0x20 || it.code == 0x7f }) {
-            "FTP entry name contains control characters"
+            "اسم عنصر FTP يحتوي على محارف تحكم"
         }
 
         val base = normalize(parent)
