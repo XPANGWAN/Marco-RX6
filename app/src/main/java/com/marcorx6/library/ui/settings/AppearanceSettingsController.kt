@@ -115,21 +115,13 @@ internal class AppearanceSettingsController(
         val colorCard = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = GradientDrawable().apply {
-                setColors(if (selectedAccentId == "black_silver" && dark) intArrayOf(
-                    Color.rgb(7, 8, 11),
-                    Color.rgb(52, 61, 74),
-                    Color.rgb(90, 100, 115)
-                ) else if (dark) intArrayOf(
-                    AccentPalette.surface(Color.rgb(35, 38, 45), silverAccent, 0.28f, selectedAccentId),
-                    AccentPalette.surface(Color.rgb(15, 17, 22), silverAccent, 0.22f, selectedAccentId)
-                ) else intArrayOf(
-                    AccentPalette.surface(Color.WHITE, silverAccent, 0.16f, selectedAccentId),
-                    panelSurface
-                ))
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.argb(175, Color.red(silverAccent), Color.green(silverAccent), Color.blue(silverAccent)))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = ::dp,
+                darkMode = dark,
+                accent = silverAccent,
+                cornerRadius = 20,
+                strength = 1.08f
+            )
         }
         // The palette card follows the selected appearance mode. Black & Silver
         // only uses a dark card in dark mode; its swatch remains black/silver in both.
@@ -225,11 +217,13 @@ internal class AppearanceSettingsController(
         val animations = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = GradientDrawable().apply {
-                setColors(if (dark) intArrayOf(Color.argb(225, 35, 38, 45), Color.argb(215, 15, 17, 22)) else intArrayOf(Color.argb(232, 255, 255, 255), Color.argb(216, 222, 226, 232)))
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), if (dark) Color.argb(165, 130, 138, 151) else Color.argb(175, 160, 168, 181))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = ::dp,
+                darkMode = dark,
+                accent = silverAccent,
+                cornerRadius = 20,
+                strength = 0.96f
+            )
         }
         animations.addView(TextView(activity).apply {
             text = translate("حركات وانتقالات الواجهة")
@@ -278,11 +272,13 @@ internal class AppearanceSettingsController(
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), dp(14), dp(16), dp(14))
-                background = GradientDrawable().apply {
-                    setColors(if (dark) intArrayOf(Color.argb(220, 35, 38, 45), Color.argb(207, 15, 17, 22)) else intArrayOf(Color.argb(232, 255, 255, 255), Color.argb(216, 222, 226, 232)))
-                    cornerRadius = dp(18).toFloat()
-                    setStroke(dp(1), if (dark) Color.argb(165, 130, 138, 151) else Color.argb(175, 160, 168, 181))
-                }
+                background = MaterialGlassSurface.drawable(
+                    dp = ::dp,
+                    darkMode = dark,
+                    accent = silverAccent,
+                    cornerRadius = 18,
+                    strength = 0.90f
+                )
                 isClickable = true
                 isFocusable = true
                 contentDescription = "$title. $description"
