@@ -45,6 +45,12 @@ internal class ConsoleFtpTransferService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val action = intent?.action
+        val isFileTransfer = action != null &&
+            action in setOf(ACTION_UPLOAD_FILE, ACTION_DOWNLOAD_FILE, ACTION_UPLOAD_TREE, ACTION_DOWNLOAD_TREE)
+        val isArchiveTransfer = action == ACTION_EXTRACT_ARCHIVE_TO_CONSOLE
+        if (isFileTransfer || isArchiveTransfer) beginTask()
+
         val initial = buildNotification("Preparing FTP transfer", 0, 0, true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, initial, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -52,9 +58,9 @@ internal class ConsoleFtpTransferService : Service() {
             startForeground(NOTIFICATION_ID, initial)
         }
 
-        if (intent != null && intent.action in setOf(ACTION_UPLOAD_FILE, ACTION_DOWNLOAD_FILE, ACTION_UPLOAD_TREE, ACTION_DOWNLOAD_TREE)) {
-            val transferIntent = intent
-            val transferAction = action
+        if (isFileTransfer) {
+            val transferIntent = intent ?: return START_NOT_STICKY
+            val transferAction = transferIntent.action.orEmpty()
             val config = ConsoleFtpConfig(
                 host = transferIntent.getStringExtra(EXTRA_HOST).orEmpty(),
                 port = transferIntent.getIntExtra(EXTRA_PORT, 2121),
@@ -109,6 +115,17 @@ internal class ConsoleFtpTransferService : Service() {
                     finishWithNotification("FTP transfer failed: " + (error.message ?: "Unknown error"))
                 } finally {
                     runCatching { client?.close() }
+                    completeTask(startId)
+                }
+            }
+            return START_NOT_STICKY
+        }
+
+        if (!isArchiveTransfer) {
+            finishWithNotification("Unsupported FTP task")
+            synchronized(taskLock) {
+                if (pendingTasks == 0) {
+                    releaseTransferLocks()
                     stopForeground(STOP_FOREGROUND_DETACH)
                     stopSelf(startId)
                 }
@@ -116,22 +133,17 @@ internal class ConsoleFtpTransferService : Service() {
             return START_NOT_STICKY
         }
 
-        if (intent?.action != ACTION_EXTRACT_ARCHIVE_TO_CONSOLE) {
-            finishWithNotification("Unsupported FTP task")
-            stopSelf(startId)
-            return START_NOT_STICKY
-        }
-
-        val archivePath = intent.getStringExtra(EXTRA_ARCHIVE_PATH).orEmpty()
-        val tempDirectory = intent.getStringExtra(EXTRA_TEMP_DIRECTORY).orEmpty()
-        val remoteDirectory = intent.getStringExtra(EXTRA_REMOTE_DIRECTORY).orEmpty()
+        val archiveIntent = intent ?: return START_NOT_STICKY
+        val archivePath = archiveIntent.getStringExtra(EXTRA_ARCHIVE_PATH).orEmpty()
+        val tempDirectory = archiveIntent.getStringExtra(EXTRA_TEMP_DIRECTORY).orEmpty()
+        val remoteDirectory = archiveIntent.getStringExtra(EXTRA_REMOTE_DIRECTORY).orEmpty()
         val config = ConsoleFtpConfig(
-            host = intent.getStringExtra(EXTRA_HOST).orEmpty(),
-            port = intent.getIntExtra(EXTRA_PORT, 2121),
-            username = intent.getStringExtra(EXTRA_USERNAME).orEmpty(),
-            password = intent.getStringExtra(EXTRA_FTP_PASSWORD).orEmpty()
+            host = archiveIntent.getStringExtra(EXTRA_HOST).orEmpty(),
+            port = archiveIntent.getIntExtra(EXTRA_PORT, 2121),
+            username = archiveIntent.getStringExtra(EXTRA_USERNAME).orEmpty(),
+            password = archiveIntent.getStringExtra(EXTRA_FTP_PASSWORD).orEmpty()
         )
-        val archivePassword = intent.getStringExtra(EXTRA_ARCHIVE_PASSWORD)
+        val archivePassword = archiveIntent.getStringExtra(EXTRA_ARCHIVE_PASSWORD)
 
         executor.execute {
             var client: ConsoleFtpClient? = null
@@ -147,15 +159,14 @@ internal class ConsoleFtpTransferService : Service() {
                     updateProgress(completed, total, current)
                 }
                 finishWithNotification(
-                    "Extraction sent to console • ${result.extractedFiles} files • ${formatSize(result.extractedBytes)}"
+                    "Extraction sent to console • " + result.extractedFiles + " files • " + formatSize(result.extractedBytes)
                 )
             } catch (error: Exception) {
-                finishWithNotification("FTP transfer failed: ${error.message ?: "Unknown error"}")
+                finishWithNotification("FTP transfer failed: " + (error.message ?: "Unknown error"))
             } finally {
                 runCatching { client?.close() }
                 if (tempDirectory.isNotBlank()) File(tempDirectory).deleteRecursively()
-                stopForeground(STOP_FOREGROUND_DETACH)
-                stopSelf(startId)
+                completeTask(startId)
             }
         }
         return START_NOT_STICKY
