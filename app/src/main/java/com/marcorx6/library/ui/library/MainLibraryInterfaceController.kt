@@ -802,17 +802,61 @@ internal class MainLibraryInterfaceController(
                 .take(3)
         }
         if (popularByPlatform.isNotEmpty()) {
+            // Featured content gets a clear Material 3 section header rather than a
+            // plain floating title. The glass panel, icon tile and accent edge make
+            // the redesigned hierarchy immediately visible without changing content.
             val popularHeader = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(2), dp(8), dp(2), dp(10))
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = red,
+                    cornerRadius = 22,
+                    strength = 1.08f
+                )
+                elevation = dp(3).toFloat()
             }
-            popularHeader.addView(makeText(tr("الألعاب الأكثر شعبية"), 20f, silver, true).apply {
-                gravity = Gravity.CENTER
-                textAlignment = View.TEXT_ALIGNMENT_CENTER
+            val featuredIcon = FrameLayout(context).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(red, accentShade())
+                ).apply { cornerRadius = dp(15).toFloat() }
+                addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_nav_home)
+                    imageTintList = android.content.res.ColorStateList.valueOf(AccentPalette.foregroundForColor(red))
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    contentDescription = null
+                }, FrameLayout.LayoutParams(dp(25), dp(25), Gravity.CENTER))
+            }
+            popularHeader.addView(featuredIcon, LinearLayout.LayoutParams(dp(44), dp(44)))
+            val featuredTitles = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(4), 0)
+            }
+            featuredTitles.addView(makeText("MARCO RX6", 10f, muted, true).apply {
+                letterSpacing = 0.12f
+                textDirection = View.TEXT_DIRECTION_LTR
             })
+            featuredTitles.addView(makeText(tr("الألعاب الأكثر شعبية"), 17f, silver, true).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(3), 0, 0)
+            })
+            popularHeader.addView(featuredTitles, LinearLayout.LayoutParams(0, -2, 1f))
+            val featuredAccent = View(context).apply {
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(red, accentShade())
+                ).apply { cornerRadius = dp(3).toFloat() }
+            }
+            popularHeader.addView(featuredAccent, LinearLayout.LayoutParams(dp(4), dp(36)))
             root.addView(popularHeader, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(2)
+                topMargin = dp(8)
+                bottomMargin = dp(4)
             })
 
             val popularScroll = HorizontalScrollView(context).apply {
