@@ -23,6 +23,8 @@ on:
       - "gradle.properties"
       - "gradlew"
       - "tools/fetch_offline_covers.py"
+      - "tools/**"
+      - "docs/SECURITY_HARDENING.md"
       - "README.md"
       - "docs/ARCHITECTURE.md"
       - "docs/RELEASE_QUALITY_CHECKLIST.md"
