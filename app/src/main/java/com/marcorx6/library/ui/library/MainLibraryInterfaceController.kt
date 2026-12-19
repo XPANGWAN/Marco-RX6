@@ -209,6 +209,7 @@ internal class MainLibraryInterfaceController(
                     loadCoverWhenVisible(cover, game.coverLocalPath, game.coverUrl)
                 } else {
                     cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
+                    cover.imageTintList = android.content.res.ColorStateList.valueOf(red)
                     cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
                 val coverFrame = FrameLayout(context).apply {

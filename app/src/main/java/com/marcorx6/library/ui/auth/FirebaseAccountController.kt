@@ -1383,6 +1383,7 @@ internal class FirebaseAccountController(
                                 loadCover(this, coverLocalPath, coverImageUrl)
                             } else {
                                 setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
+                                imageTintList = android.content.res.ColorStateList.valueOf(selectedAccentColor())
                                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                             }
                         }

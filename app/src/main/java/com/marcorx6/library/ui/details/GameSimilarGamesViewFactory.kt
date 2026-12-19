@@ -74,6 +74,7 @@ internal class GameSimilarGamesViewFactory(
                 loadCover(cover, item.coverLocalPath, item.coverUrl)
             } else {
                 cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
+                cover.imageTintList = android.content.res.ColorStateList.valueOf(accent)
                 cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
             }
             val coverFrame = FrameLayout(activity).apply {

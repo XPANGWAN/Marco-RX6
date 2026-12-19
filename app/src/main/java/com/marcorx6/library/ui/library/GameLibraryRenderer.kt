@@ -441,6 +441,7 @@ internal class GameLibraryRenderer(
                     }
                 } else {
                     image.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
+                    image.imageTintList = android.content.res.ColorStateList.valueOf(accentForeground())
                     image.scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
                 imageFrame.background = GradientDrawable().apply {
