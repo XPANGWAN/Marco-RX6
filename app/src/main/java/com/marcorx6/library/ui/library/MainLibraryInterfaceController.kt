@@ -917,10 +917,12 @@ internal class MainLibraryInterfaceController(
             // only along this page's content path.
             val backdropBleed = dp(72)
             fun backdropLayoutParams() = FrameLayout.LayoutParams(-1, dp(1)).apply {
+                // Bleed horizontally for seamless edge coverage, but stay inside
+                // the featured section vertically so Choose Platform is untouched.
                 leftMargin = -backdropBleed
                 rightMargin = -backdropBleed
-                topMargin = -backdropBleed
-                bottomMargin = -backdropBleed
+                topMargin = 0
+                bottomMargin = 0
             }
             popularSection.addView(popularBackdrop, backdropLayoutParams())
             popularSection.addView(popularBackdropScrim, backdropLayoutParams())
@@ -1115,7 +1117,8 @@ internal class MainLibraryInterfaceController(
             fun syncPopularBackdropBounds() {
                 val contentHeight = popularContent.height
                 if (contentHeight <= 0) return
-                val stableHeight = contentHeight + backdropBleed * 2
+                // The view itself no longer extends above or below this section.
+                val stableHeight = contentHeight
                 listOf(popularBackdrop, popularBackdropScrim).forEach { backdropLayer ->
                     val params = backdropLayer.layoutParams as? FrameLayout.LayoutParams ?: return@forEach
                     if (params.height != stableHeight) {
