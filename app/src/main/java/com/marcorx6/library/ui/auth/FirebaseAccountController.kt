@@ -1609,13 +1609,35 @@ internal class FirebaseAccountController(
             setPadding(dp(18), dp(16), dp(18), dp(24))
             background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 0, 0.98f)
         }
-        page.addView(TextView(activity).apply {
+        val inboxHeader = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        inboxHeader.addView(ImageView(activity).apply {
+            setImageResource(com.marcorx6.library.R.drawable.ic_action_back)
+            imageTintList = android.content.res.ColorStateList.valueOf(selectedAccentColor())
+            contentDescription = translate("رجوع")
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            minimumWidth = dp(44)
+            minimumHeight = dp(44)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                inboxListener?.remove()
+                inboxListener = null
+                onBack()
+            }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        inboxHeader.addView(TextView(activity).apply {
             text = translate("الرسائل الخاصة")
             textSize = 23f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(if (dark) Color.WHITE else Color.rgb(25, 29, 36))
-            setPadding(0, 0, 0, dp(3))
-        })
+            setPadding(dp(8), 0, 0, dp(3))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(inboxHeader)
         page.addView(TextView(activity).apply {
             text = translate("اضغط مطولاً على المحادثة لحذفها من قائمتك فقط")
             textSize = 11f
@@ -1641,17 +1663,6 @@ internal class FirebaseAccountController(
         }, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(10)
             bottomMargin = dp(6)
-        })
-        page.addView(TextView(activity).apply {
-            text = translate("العودة إلى القائمة الرئيسية")
-            textSize = 13f
-            setTextColor(accentTextColor(dark))
-            setPadding(dp(8), dp(14), dp(8), dp(14))
-            setOnClickListener {
-                inboxListener?.remove()
-                inboxListener = null
-                onBack()
-            }
         })
         showAccountPage(page)
         AppDiagnostics.log("INFO", "Messages", "Starting inbox listener")
