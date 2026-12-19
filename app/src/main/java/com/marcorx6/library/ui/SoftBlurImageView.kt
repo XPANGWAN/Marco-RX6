@@ -6,40 +6,100 @@ import android.util.AttributeSet
 import android.widget.ImageView
 
 /**
- * Lightweight bitmap blur fallback for Android 8–11.
- * The source is downsampled before a separable box blur to keep the work small.
+ * Blur-only artwork view used behind the featured carousel.
+ *
+ * The source cover is center-cropped to the view's fixed viewport before the
+ * Android 12+ RenderEffect is applied. This prevents switching between portrait
+ * and landscape source covers from changing the blur's apparent scale.
+ * Android 8–11 use the downsampled software blur fallback below.
  */
 internal class SoftBlurImageView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : ImageView(context, attrs) {
 
-    override fun setImageBitmap(bitmap: Bitmap?) {
-        showBlurredBitmap(bitmap)
-    }
+    private var sourceBitmap: Bitmap? = null
+    private var applyingViewportBitmap = false
 
-    // Image loaders commonly deliver covers through setImageDrawable rather than
-    // setImageBitmap. Handle both paths so Android 8–11 never silently shows a sharp
-    // rectangular image behind the featured carousel.
-    override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) {
-        if (drawable == null || android.os.Build.VERSION.SDK_INT >= 31) {
-            super.setImageDrawable(drawable)
+    override fun setImageBitmap(bitmap: Bitmap?) {
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            showBlurredBitmap(bitmap)
             return
         }
+        sourceBitmap = bitmap?.takeUnless { it.isRecycled }
+        applyViewportCrop()
+    }
+
+    override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) {
+        if (drawable == null) {
+            sourceBitmap = null
+            super.setImageDrawable(null)
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            val bitmapDrawable = drawable as? android.graphics.drawable.BitmapDrawable
+            val source = bitmapDrawable?.bitmap
+            if (source != null && !source.isRecycled) {
+                showBlurredBitmap(source)
+                return
+            }
+            val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 112
+            val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 112
+            val raster = Bitmap.createBitmap(width.coerceAtMost(512), height.coerceAtMost(512), Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(raster)
+            drawable.setBounds(0, 0, canvas.width, canvas.height)
+            drawable.draw(canvas)
+            showBlurredBitmap(raster)
+            if (!raster.isRecycled) raster.recycle()
+            return
+        }
+
         val bitmapDrawable = drawable as? android.graphics.drawable.BitmapDrawable
         val source = bitmapDrawable?.bitmap
         if (source != null && !source.isRecycled) {
-            showBlurredBitmap(source)
+            sourceBitmap = source
+            applyViewportCrop()
+        } else {
+            sourceBitmap = null
+            super.setImageDrawable(drawable)
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (android.os.Build.VERSION.SDK_INT >= 31 && (w != oldw || h != oldh)) {
+            applyViewportCrop()
+        }
+    }
+
+    private fun applyViewportCrop() {
+        if (applyingViewportBitmap) return
+        val source = sourceBitmap
+        if (source == null || source.isRecycled || width <= 0 || height <= 0) {
+            if (source == null) super.setImageBitmap(null)
             return
         }
-        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 112
-        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 112
-        val raster = Bitmap.createBitmap(width.coerceAtMost(512), height.coerceAtMost(512), Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(raster)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
-        showBlurredBitmap(raster)
-        if (!raster.isRecycled) raster.recycle()
+
+        val targetRatio = width.toFloat() / height.toFloat()
+        val sourceRatio = source.width.toFloat() / source.height.toFloat()
+        val crop = if (sourceRatio > targetRatio) {
+            val cropWidth = (source.height * targetRatio).toInt().coerceIn(1, source.width)
+            val left = (source.width - cropWidth) / 2
+            Bitmap.createBitmap(source, left, 0, cropWidth, source.height)
+        } else {
+            val cropHeight = (source.width / targetRatio).toInt().coerceIn(1, source.height)
+            val top = (source.height - cropHeight) / 2
+            Bitmap.createBitmap(source, 0, top, source.width, cropHeight)
+        }
+
+        applyingViewportBitmap = true
+        try {
+            // The cropped bitmap has exactly the viewport aspect ratio, so CENTER_CROP
+            // uses the same scale for every selected game and never stretches the blur.
+            super.setImageBitmap(crop)
+        } finally {
+            applyingViewportBitmap = false
+        }
     }
 
     private fun showBlurredBitmap(bitmap: Bitmap?) {
