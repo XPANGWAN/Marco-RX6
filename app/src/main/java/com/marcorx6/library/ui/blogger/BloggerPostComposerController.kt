@@ -383,7 +383,7 @@ internal class BloggerPostComposerController(
             layoutDirection = activity.resources.configuration.layoutDirection
             textDirection = View.TEXT_DIRECTION_LOCALE
             setPadding(dp(14), baseTop, dp(14), baseBottom)
-            setBackgroundColor(studioSurface(bg(), if (isNight) 0.08f else 0.06f))
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 0, 0.96f)
         }
         val toolbar = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -394,7 +394,7 @@ internal class BloggerPostComposerController(
             setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
             contentDescription = translate("الرجوع من استوديو النشر")
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = rounded(panel(), 14)
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 14, 0.78f)
             setOnClickListener { leaveStudio() }
         }
         toolbar.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
