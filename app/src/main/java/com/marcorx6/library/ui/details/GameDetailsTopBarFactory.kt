@@ -25,8 +25,15 @@ internal class GameDetailsTopBarFactory(
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             layoutDirection = activity.resources.configuration.layoutDirection
-            setPadding(0, 0, 0, 0)
-            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = isDarkMode(),
+                accent = red(),
+                cornerRadius = 18,
+                strength = 0.82f
+            )
+            elevation = dp(2).toFloat()
         }
         val close = android.widget.ImageView(activity).apply {
             setImageResource(com.marcorx6.library.R.drawable.ic_action_back)
