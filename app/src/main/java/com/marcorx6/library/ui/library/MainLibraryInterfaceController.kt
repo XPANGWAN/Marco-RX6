@@ -407,6 +407,7 @@ internal class MainLibraryInterfaceController(
 
 
     private fun showToolsHub() {
+        val titleColor = if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55)
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(6))
@@ -440,7 +441,7 @@ internal class MainLibraryInterfaceController(
             }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(13) })
             val labels = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(makeText(tr(title), 15f, silver, true))
+                addView(makeText(tr(title), 15f, titleColor, true))
                 addView(makeText(tr(description), 11f, gray, false).apply {
                     setPadding(0, dp(4), 0, 0)
                 })
