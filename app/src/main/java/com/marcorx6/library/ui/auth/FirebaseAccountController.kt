@@ -489,11 +489,7 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(dp(5), dp(5), dp(5), dp(5))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(17).toFloat()
-                    setColor(if (dark) Color.rgb(18, 20, 25) else Color.rgb(235, 238, 243))
-                    setStroke(dp(1), if (dark) Color.rgb(70, 77, 89) else Color.rgb(199, 207, 218))
-                }
+                background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 17, 0.80f)
             }
             val tabLabels = listOf("الكل", "المفضلة", "التقييمات")
             val tabViews = tabLabels.map { label ->
@@ -1166,11 +1162,7 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(dp(4), dp(4), dp(4), dp(4))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(16).toFloat()
-                    setColor(profileSurface(dark))
-                    setStroke(dp(1), profileStroke(dark))
-                }
+                background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 16, 0.82f)
             }
             val tabItems = mutableListOf<Pair<TextView, String>>()
             fun selectPublicTab(selected: String) {
@@ -2371,11 +2363,7 @@ internal class FirebaseAccountController(
             textSize = 14f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(dp(18), dp(14), dp(18), dp(14))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(if (dark) Color.rgb(35, 38, 45) else Color.WHITE)
-                setStroke(dp(1), if (dark) Color.rgb(105, 113, 126) else Color.rgb(199, 207, 218))
-            }
+            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 16, 0.82f)
             setTextColor(accentTextColor(dark))
             contentDescription = translate("جارٍ التحقق من حالة المتابعة")
             isEnabled = false
@@ -2411,15 +2399,12 @@ internal class FirebaseAccountController(
                     if (followingState) "أنت تتابع هذا المستخدم. اضغط لإلغاء المتابعة"
                     else "اضغط لمتابعة هذا المستخدم"
                 )
-                followButton.background = GradientDrawable().apply {
+                followButton.background = if (followingState) {
+                    MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 16, 0.82f)
+                } else GradientDrawable().apply {
                     cornerRadius = dp(16).toFloat()
-                    if (followingState) {
-                        setColor(if (dark) Color.rgb(30, 33, 40) else Color.rgb(235, 238, 243))
-                        setStroke(dp(1), selectedAccentColor())
-                    } else {
-                        setColor(selectedAccentColor())
-                        setStroke(dp(1), Color.rgb(145, 153, 166))
-                    }
+                    setColor(selectedAccentColor())
+                    setStroke(dp(1), Color.rgb(145, 153, 166))
                 }
                 followButton.setTextColor(
                     if (followingState) {
