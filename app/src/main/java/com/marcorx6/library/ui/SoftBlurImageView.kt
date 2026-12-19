@@ -2,54 +2,80 @@ package com.marcorx6.library.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.widget.ImageView
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Lightweight bitmap blur fallback for Android 8–11.
- * The source is downsampled before a separable box blur to keep the work small.
+ * Blurs the featured artwork off the main thread. ImageView callbacks are commonly
+ * delivered on the UI thread, so doing pixel processing directly here can freeze
+ * library startup and trigger an ANR.
  */
 internal class SoftBlurImageView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : ImageView(context, attrs) {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val requestGeneration = AtomicLong(0L)
+    @Volatile private var blurTask: Future<*>? = null
+
     override fun setImageBitmap(bitmap: Bitmap?) {
-        showBlurredBitmap(bitmap)
+        val generation = requestGeneration.incrementAndGet()
+        blurTask?.cancel(true)
+        if (bitmap == null || bitmap.isRecycled) {
+            mainHandler.post {
+                if (requestGeneration.get() == generation) super.setImageBitmap(bitmap)
+            }
+            return
+        }
+
+        // Keep the source bitmap owned by the image loader; only generated bitmaps
+        // are recycled by this view.
+        blurTask = blurExecutor.submit {
+            var result: Bitmap? = null
+            try {
+                if (!Thread.currentThread().isInterrupted && !bitmap.isRecycled) {
+                    result = createBlurredBitmap(bitmap)
+                }
+            } catch (_: Exception) {
+                // If a source is recycled while loading, keep the last valid image.
+            }
+            val completed = result
+            if (completed != null) {
+                mainHandler.post {
+                    if (requestGeneration.get() == generation && !completed.isRecycled) {
+                        super.setImageBitmap(completed)
+                    } else if (!completed.isRecycled) {
+                        completed.recycle()
+                    }
+                }
+            }
+        }
     }
 
-    // Image loaders commonly deliver covers through setImageDrawable rather than
-    // setImageBitmap. Handle both paths so Android 8–11 never silently shows a sharp
-    // rectangular image behind the featured carousel.
     override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) {
         if (drawable == null) {
-            super.setImageDrawable(null)
+            setImageBitmap(null)
             return
         }
-        val bitmapDrawable = drawable as? android.graphics.drawable.BitmapDrawable
-        val source = bitmapDrawable?.bitmap
-        if (source != null && !source.isRecycled) {
-            showBlurredBitmap(source)
-            return
+        val bitmap = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        if (bitmap != null && !bitmap.isRecycled) {
+            setImageBitmap(bitmap)
+        } else {
+            // Non-bitmap drawables (for example vector placeholders) are cheap to
+            // display directly and should not be rasterized on the UI thread.
+            requestGeneration.incrementAndGet()
+            blurTask?.cancel(true)
+            super.setImageDrawable(drawable)
         }
-        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 112
-        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 112
-        val raster = Bitmap.createBitmap(width.coerceAtMost(512), height.coerceAtMost(512), Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(raster)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
-        showBlurredBitmap(raster)
-        if (!raster.isRecycled) raster.recycle()
     }
 
-    private fun showBlurredBitmap(bitmap: Bitmap?) {
-        if (bitmap == null || bitmap.isRecycled) {
-            super.setImageBitmap(bitmap)
-            return
-        }
-        // Keep both dimensions bounded without distorting portrait or landscape covers.
-        // createScaledBitmap may return the source itself when dimensions already match,
-        // so never recycle it: image loaders can still own and reuse that bitmap.
+    private fun createBlurredBitmap(bitmap: Bitmap): Bitmap {
         val maxDimension = 256
         val sourceWidth = bitmap.width.coerceAtLeast(1)
         val sourceHeight = bitmap.height.coerceAtLeast(1)
@@ -64,14 +90,10 @@ internal class SoftBlurImageView @JvmOverloads constructor(
         if (small !== bitmap && !small.isRecycled) small.recycle()
         val feathered = featherEdges(blurred)
         if (feathered !== blurred && !blurred.isRecycled) blurred.recycle()
-        super.setImageBitmap(feathered)
+        return feathered
     }
 
-    /**
-     * Fade the actual blurred pixels to transparency on every edge. Because the
-     * alpha is part of the bitmap, no parent clipping rectangle or palette-colored
-     * overlay can leave visible horizontal/vertical seams.
-     */
+    /** Fade the blurred bitmap itself to transparency on all four edges. */
     private fun featherEdges(source: Bitmap): Bitmap {
         val width = source.width
         val height = source.height
@@ -148,5 +170,13 @@ internal class SoftBlurImageView @JvmOverloads constructor(
             }
         }
         return Bitmap.createBitmap(output, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    private companion object {
+        // A single worker bounds CPU and memory usage even when several covers load
+        // at once. Per-view generations discard outdated results after a swipe.
+        val blurExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "marco-popular-blur").apply { isDaemon = true }
+        }
     }
 }
