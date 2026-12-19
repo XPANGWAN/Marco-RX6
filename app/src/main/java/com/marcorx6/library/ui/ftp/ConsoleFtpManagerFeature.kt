@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.provider.OpenableColumns
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -16,6 +17,8 @@ import androidx.activity.ComponentActivity
 import com.marcorx6.library.data.ConsoleFtpClient
 import com.marcorx6.library.data.ConsoleFtpConfig
 import com.marcorx6.library.data.ConsoleFtpEntry
+import com.marcorx6.library.data.ConsoleFtpConfig
+import com.marcorx6.library.data.ConsoleFtpTransferService
 import com.marcorx6.library.data.FtpRemotePath
 import java.io.Closeable
 import java.util.concurrent.Executors
@@ -40,7 +43,9 @@ internal class ConsoleFtpManagerFeature(
     private val applyTypography: (View) -> Unit,
     private val applyUnifiedSkin: (View) -> Unit,
     private val applyMotionPreferences: (View) -> Unit,
-    private val onBack: () -> Unit
+    private val onBack: () -> Unit,
+    private val launchUploadPicker: () -> Unit,
+    private val launchDownloadPicker: (remotePath: String, suggestedName: String) -> Unit
 ) : Closeable {
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Marco-FTP").apply { isDaemon = true }
@@ -169,6 +174,7 @@ internal class ConsoleFtpManagerFeature(
             gravity = Gravity.CENTER_VERTICAL
         }
         tools.addView(button("مجلد جديد") { promptNewFolder() })
+        tools.addView(button("رفع ملف") { launchUploadPicker() }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         browserCard.addView(tools, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
         listContainer = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         browserCard.addView(listContainer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -183,6 +189,50 @@ internal class ConsoleFtpManagerFeature(
         applyUnifiedSkin(scroll)
         applyMotionPreferences(scroll)
         setContentView(scroll)
+    }
+
+
+    fun onUploadFilePicked(uri: Uri) {
+        val config = currentConfig() ?: return
+        val name = activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            ?.substringAfterLast('/')
+            ?.takeIf { it.isNotBlank() } ?: "upload.bin"
+        val remotePath = runCatching { FtpRemotePath.child(currentPath, name) }.getOrElse {
+            toast(it.message ?: "اسم الملف غير صالح")
+            return
+        }
+        runCatching {
+            ConsoleFtpTransferService.startUploadFile(activity, config, uri, remotePath)
+        }.onSuccess {
+            setStatus("بدأ رفع الملف في الخلفية: $name")
+        }.onFailure {
+            toast(it.message ?: "تعذر بدء رفع الملف")
+        }
+    }
+
+    fun onDownloadDestinationPicked(uri: Uri, remotePath: String) {
+        val config = currentConfig() ?: return
+        runCatching {
+            ConsoleFtpTransferService.startDownloadFile(activity, config, uri, remotePath)
+        }.onSuccess {
+            setStatus("بدأ تنزيل الملف في الخلفية: ${FtpRemotePath.name(remotePath)}")
+        }.onFailure {
+            toast(it.message ?: "تعذر بدء تنزيل الملف")
+        }
+    }
+
+    private fun currentConfig(): ConsoleFtpConfig? {
+        val config = ConsoleFtpConfig(
+            host = hostInput?.text?.toString()?.trim().orEmpty(),
+            port = portInput?.text?.toString()?.toIntOrNull() ?: 2121,
+            username = userInput?.text?.toString().orEmpty(),
+            password = passwordInput?.text?.toString().orEmpty()
+        )
+        return runCatching { config.validate(); config }.getOrElse {
+            toast(it.message ?: "بيانات الاتصال غير صحيحة")
+            null
+        }
     }
 
     private fun connect() {
@@ -331,7 +381,7 @@ internal class ConsoleFtpManagerFeature(
 
     private fun showEntryActions(entry: ConsoleFtpEntry) {
         val options = if (entry.isDirectory) arrayOf("فتح", "إعادة تسمية", "حذف المجلد ومحتوياته")
-            else arrayOf("إعادة تسمية", "حذف")
+            else arrayOf("تنزيل إلى الهاتف", "إعادة تسمية", "حذف")
         AlertDialog.Builder(activity)
             .setTitle(entry.name)
             .setItems(options) { _, which ->
@@ -339,8 +389,9 @@ internal class ConsoleFtpManagerFeature(
                     entry.isDirectory && which == 0 -> navigate(entry.path)
                     entry.isDirectory && which == 1 -> promptRename(entry)
                     entry.isDirectory && which == 2 -> confirmDelete(entry)
-                    !entry.isDirectory && which == 0 -> promptRename(entry)
-                    !entry.isDirectory && which == 1 -> confirmDelete(entry)
+                    !entry.isDirectory && which == 0 -> launchDownloadPicker(entry.path, entry.name)
+                    !entry.isDirectory && which == 1 -> promptRename(entry)
+                    !entry.isDirectory && which == 2 -> confirmDelete(entry)
                 }
             }
             .show()
