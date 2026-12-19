@@ -186,7 +186,7 @@ internal class ConsoleFtpManagerFeature(
         val scroll = ScrollView(activity).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
-            addView(root, ScrollView.LayoutParams(-1, -2))
+            addView(root, android.view.ViewGroup.LayoutParams(-1, -2))
         }
         applyTypography(scroll)
         applyUnifiedSkin(scroll)
