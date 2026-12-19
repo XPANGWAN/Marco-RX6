@@ -187,6 +187,22 @@ internal class GameLibraryRenderer(
             "PS1", "PS2", "PS3", "PS4", "PS5",
             "PS3_ARABIC", "PS2_ARABIC", "BLOG", "FAVORITES"
         ) || selected.startsWith("SECTION:")
+        // Keep box art at a consistent portrait ratio while adapting its height
+        // to the actual phone/tablet width. This avoids stretched-looking covers
+        // on narrow phones and overly short covers on wider devices.
+        val screenWidthDp = (
+            activity.resources.displayMetrics.widthPixels /
+                activity.resources.displayMetrics.density
+            ).toInt()
+        val coverCardWidthDp = if (gridMode) {
+            ((screenWidthDp - 32) / 2).coerceAtLeast(140)
+        } else {
+            170
+        }
+        val coverHeightDp = (coverCardWidthDp / 0.70f)
+            .toInt()
+            .coerceIn(190, 260)
+        val cardSlotMinHeightDp = coverHeightDp + 82
         val sectioned = selected == "ALL" || selected == "BLOG"
         val priority = listOf("PS1", "PS2", "PS3", "PS4", "PS5", "PS3_ARABIC", "BLOG")
         // Remove invisible bidi/zero-width marks before grouping so visually identical
@@ -299,7 +315,7 @@ internal class GameLibraryRenderer(
             sectionGames.forEach { game ->
                 // Keep only a lightweight slot in the layout until this card approaches the viewport.
                 val slot = FrameLayout(activity).apply {
-                    minimumHeight = dp(if (gridMode) 300 else 258)
+                    minimumHeight = dp(cardSlotMinHeightDp)
                 }
                 val buildCard = {
                 val card = LinearLayout(activity).apply {
@@ -432,7 +448,7 @@ internal class GameLibraryRenderer(
                 }
                 // Consistent portrait cover proportions in both the grid and rail.
                 // This gives box art room to read naturally instead of looking square.
-                card.addView(imageFrame, LinearLayout.LayoutParams(-1, dp(if (gridMode) 224 else 226)))
+                card.addView(imageFrame, LinearLayout.LayoutParams(-1, dp(coverHeightDp)))
 
                 card.addView(makeText(game.name, 14f, white, true).apply {
                     maxLines = 2
@@ -558,7 +574,7 @@ internal class GameLibraryRenderer(
                     View(activity).apply {
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
-                    LinearLayout.LayoutParams(0, dp(300), 1f).apply {
+                    LinearLayout.LayoutParams(0, dp(cardSlotMinHeightDp), 1f).apply {
                         marginStart = dp(4)
                         marginEnd = dp(4)
                         bottomMargin = dp(10)
