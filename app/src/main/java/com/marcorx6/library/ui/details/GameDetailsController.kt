@@ -100,11 +100,17 @@ internal class GameDetailsController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                background = GradientDrawable().apply {
-                    setColor(if (isDarkMode()) Color.rgb(25, 28, 34) else Color.rgb(242, 244, 247))
-                    cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), if (isDarkMode()) Color.rgb(75, 80, 90) else Color.rgb(190, 196, 205))
-                }
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = AccentPalette.color(
+                        AppearancePreferencesStore.appearance(activity).getString(
+                            AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID
+                        ) ?: AccentPalette.DEFAULT_ID
+                    ),
+                    cornerRadius = 16,
+                    strength = 0.90f
+                )
             }
             fun adminButton(label: String, action: () -> Unit): TextView =
                 TextView(activity).apply {
@@ -114,11 +120,17 @@ internal class GameDetailsController(
                     setTextColor(if (isDarkMode()) Color.rgb(244, 247, 252) else Color.rgb(25, 29, 36))
                     setTypeface(null, Typeface.BOLD)
                     setPadding(dp(12), dp(12), dp(12), dp(12))
-                    background = GradientDrawable().apply {
-                        setColor(if (isDarkMode()) Color.rgb(43, 47, 55) else Color.WHITE)
-                        cornerRadius = dp(12).toFloat()
-                        setStroke(dp(1), if (isDarkMode()) Color.rgb(105, 112, 123) else Color.rgb(190, 196, 205))
-                    }
+                    background = MaterialGlassSurface.drawable(
+                        dp = dp,
+                        darkMode = isDarkMode(),
+                        accent = AccentPalette.color(
+                            AppearancePreferencesStore.appearance(activity).getString(
+                                AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID
+                            ) ?: AccentPalette.DEFAULT_ID
+                        ),
+                        cornerRadius = 12,
+                        strength = 0.76f
+                    )
                     isClickable = true
                     isFocusable = true
                     setOnClickListener { action() }
