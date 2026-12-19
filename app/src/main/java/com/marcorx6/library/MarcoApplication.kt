@@ -10,6 +10,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.work.Configuration
 import com.marcorx6.library.data.DownloadWorkScheduler
+import com.marcorx6.library.security.AppSecurity
 import java.util.concurrent.Executors
 
 /** Gives WorkManager enough bounded worker threads for the user's download concurrency setting. */
