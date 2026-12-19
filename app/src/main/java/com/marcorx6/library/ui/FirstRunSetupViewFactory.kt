@@ -55,7 +55,7 @@ internal class FirstRunSetupViewFactory(
             optionHeader.addView(makeText(
                 label,
                 16f,
-                if (selected) accentForeground else android.graphics.Color.rgb(230, 233, 239),
+                if (selected) accentForeground else if (dark) android.graphics.Color.rgb(230, 233, 239) else android.graphics.Color.rgb(35, 40, 49),
                 true
             ), LinearLayout.LayoutParams(0, -2, 1f))
             if (selected) {
