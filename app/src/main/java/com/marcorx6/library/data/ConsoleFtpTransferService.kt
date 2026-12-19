@@ -29,6 +29,11 @@ internal class ConsoleFtpTransferService : Service() {
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Marco-FTP-Background").apply { isDaemon = false }
     }
+    private val taskLock = Any()
+    private var pendingTasks = 0
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var lastByteNotification = 0L
     private val engine = ArchiveExtractionEngine()
     private val notifications by lazy { getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
 
@@ -229,7 +234,7 @@ internal class ConsoleFtpTransferService : Service() {
                     val wifi = getSystemService(WIFI_SERVICE) as WifiManager
                     wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "$packageName:FTP").apply {
                         setReferenceCounted(false)
-                        acquire(6 * 60 * 60 * 1000L)
+                        acquire()
                     }
                 }
             }
