@@ -302,11 +302,7 @@ internal class DownloadPageDialog(
                 minWidth = dp(44)
                 minHeight = dp(44)
                 setPadding(dp(5), dp(5), dp(5), dp(5))
-                setBackground(GradientDrawable().apply {
-                    setColor(surface)
-                    cornerRadius = dp(13).toFloat()
-                    setStroke(dp(1), border)
-                })
+                setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 13, 0.72f))
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
                     compoundDrawableTintList = android.content.res.ColorStateList.valueOf(accentText)
                     foreground = android.graphics.drawable.RippleDrawable(
@@ -690,9 +686,7 @@ internal class DownloadPageDialog(
                 setHintTextColor(muted)
                 inputType = InputType.TYPE_CLASS_TEXT
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                setBackground(GradientDrawable().apply {
-                    setColor(surface); cornerRadius = dp(12).toFloat(); setStroke(dp(1), border)
-                })
+                setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 12, 0.68f))
             }
             content.addView(enabled)
             content.addView(TextView(activity).apply {
@@ -739,11 +733,7 @@ internal class DownloadPageDialog(
                             orientation = LinearLayout.HORIZONTAL
                             gravity = Gravity.CENTER_VERTICAL
                             setPadding(dp(8), dp(3), dp(4), dp(3))
-                            setBackground(GradientDrawable().apply {
-                                setColor(surface)
-                                cornerRadius = dp(10).toFloat()
-                                setStroke(dp(1), border)
-                            })
+                            setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 10, 0.68f))
                         }
                         item.addView(TextView(activity).apply {
                             text = host
@@ -854,11 +844,7 @@ internal class DownloadPageDialog(
             contentDescription = translate("إعدادات حجب الإعلانات")
             isClickable = true
             isFocusable = true
-            setBackground(GradientDrawable().apply {
-                setColor(surface)
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), border)
-            })
+            setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 14, 0.72f))
             setOnClickListener { showAdSettings() }
         }
         val blockedRequests = AtomicInteger(0)
