@@ -190,7 +190,7 @@ class MainActivity : ComponentActivity() {
             // Use the exact same computed surface as the rest of the app. This keeps
             // the page host, system-bar backing and cards visually coherent for every
             // selected accent instead of leaving a fixed neutral strip behind pages.
-            setBackgroundColor(bg)
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, isDarkMode(), red, 0, 0.98f)
         }
         screenHost.addView(createApplicationTopBar())
 
