@@ -142,16 +142,22 @@ internal class MainLibraryInterfaceController(
         val titleBlock = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         titleBlock.addView(makeText(tr("MARCO  /  البحث الذكي"), 9f, accentText, true))
         titleBlock.addView(makeText(tr("البحث الذكي"), 24f, white, true))
-        val back = TextView(context).apply {
-            text = tr("رجوع")
-            textSize = 12f
-            setTextColor(white)
-            gravity = Gravity.CENTER
-            setPadding(dp(15), dp(10), dp(15), dp(10))
-            background = rounded(panel, 16)
+        val back = android.widget.ImageView(context).apply {
+            setImageResource(R.drawable.ic_action_back)
+            imageTintList = android.content.res.ColorStateList.valueOf(accent)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            contentDescription = tr("رجوع")
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            isClickable = true
+            isFocusable = true
+            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(android.graphics.Color.argb(72, Color.red(accent), Color.green(accent), Color.blue(accent))),
+                null,
+                android.graphics.drawable.ColorDrawable(Color.WHITE)
+            )
             setOnClickListener { create() }
         }
-        header.addView(back)
+        header.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
         header.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
 
