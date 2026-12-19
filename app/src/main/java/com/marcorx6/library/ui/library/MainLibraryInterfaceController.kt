@@ -8,6 +8,7 @@ import com.marcorx6.library.data.LibrarySectionCatalog
 import com.marcorx6.library.ui.*
 
 import android.content.Context
+import android.app.AlertDialog
 
 import android.graphics.Color
 import android.graphics.Typeface
