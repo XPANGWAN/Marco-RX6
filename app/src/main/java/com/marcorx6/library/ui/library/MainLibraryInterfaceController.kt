@@ -839,23 +839,13 @@ internal class MainLibraryInterfaceController(
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
                     setPadding(dp(5), dp(5), dp(5), dp(9))
-                    background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                        if (isDarkMode()) {
-                            intArrayOf(
-                                AccentPalette.surface(Color.rgb(68, 76, 91), red, 0.24f),
-                                AccentPalette.surface(Color.rgb(30, 35, 45), red, 0.18f),
-                                AccentPalette.surface(Color.rgb(12, 15, 21), red, 0.12f)
-                            )
-                        } else {
-                            intArrayOf(
-                                AccentPalette.surface(Color.rgb(250, 251, 253), red, 0.10f),
-                                AccentPalette.surface(Color.rgb(220, 225, 232), red, 0.14f),
-                                AccentPalette.surface(Color.rgb(185, 193, 204), red, 0.16f)
-                            )
-                        }).apply {
-                        cornerRadius = dp(20).toFloat()
-                        setStroke(dp(1), red)
-                    }
+                    background = MaterialGlassSurface.drawable(
+                        dp = dp,
+                        darkMode = isDarkMode(),
+                        accent = red,
+                        cornerRadius = 20,
+                        strength = 1.08f
+                    )
                     elevation = dp(12).toFloat()
                 }
                 card.addView(surface, FrameLayout.LayoutParams(-1, -2).apply {
