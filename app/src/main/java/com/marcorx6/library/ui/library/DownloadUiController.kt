@@ -196,7 +196,7 @@ internal class DownloadUiController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = activity.resources.configuration.layoutDirection
             textDirection = View.TEXT_DIRECTION_LOCALE
-            setBackgroundColor(background)
+            background = MaterialGlassSurface.drawable(::dp, dark, primary, 0, 0.96f)
             setPadding(dp(18), dp(18), dp(18), dp(12))
         }
         val header = LinearLayout(activity).apply {
@@ -947,21 +947,7 @@ internal class DownloadUiController(
             val card = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(13), dp(12), dp(13), dp(12))
-                this.background = GradientDrawable().apply {
-                    setColors(if (dark)
-                        intArrayOf(
-                            AccentPalette.surface(Color.rgb(35, 38, 45), primary, 0.16f),
-                            AccentPalette.surface(Color.rgb(15, 17, 22), primary, 0.12f)
-                        )
-                    else intArrayOf(
-                        AccentPalette.surface(Color.WHITE, primary, 0.08f),
-                        AccentPalette.surface(Color.rgb(222, 226, 232), primary, 0.12f)
-                    ))
-                    cornerRadius = dp(17).toFloat()
-                    setStroke(dp(1), if (dark)
-                        AccentPalette.surface(Color.rgb(130, 138, 151), primary, 0.42f)
-                    else AccentPalette.surface(Color.rgb(160, 168, 181), primary, 0.36f))
-                }
+                this.background = MaterialGlassSurface.drawable(::dp, dark, primary, 17, 0.82f)
             }
             val titleView = TextView(activity).apply {
                 textSize = 14f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(heading)
