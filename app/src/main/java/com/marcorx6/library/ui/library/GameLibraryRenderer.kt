@@ -262,10 +262,7 @@ internal class GameLibraryRenderer(
                         AccentPalette.surface(Color.rgb(35, 38, 45), red, 0.16f)
                     else AccentPalette.surface(Color.rgb(222, 226, 232), red, 0.09f))
                     cornerRadius = dp(12).toFloat()
-                    setStroke(dp(1), if (isDarkMode())
-                        AccentPalette.surface(Color.rgb(130, 138, 151), red, 0.36f)
-                    else AccentPalette.surface(Color.rgb(160, 168, 181), red, 0.30f))
-                }
+                    }
             }
             if (selected == "ALL") {
                 val openSection = TextView(activity).apply {
@@ -282,10 +279,7 @@ internal class GameLibraryRenderer(
                             AccentPalette.surface(Color.rgb(35, 38, 45), red, 0.16f)
                         else AccentPalette.surface(Color.rgb(222, 226, 232), red, 0.09f))
                         cornerRadius = dp(11).toFloat()
-                        setStroke(dp(1), if (isDarkMode())
-                            AccentPalette.surface(Color.rgb(130, 138, 151), red, 0.40f)
-                        else AccentPalette.surface(Color.rgb(160, 168, 181), red, 0.34f))
-                    }
+                        }
                     isClickable = true
                     isFocusable = true
                     contentDescription = tr("فتح قسم") + " " + sectionTitle
@@ -408,9 +402,7 @@ internal class GameLibraryRenderer(
                             )
                         ).apply {
                             cornerRadius = dp(9).toFloat()
-                            setStroke(dp(1), if (isDarkMode()) Color.argb(210, 145, 153, 166)
-                                else Color.rgb(132, 143, 158))
-                        }
+                            }
                     }
                     imageFrame.addView(
                         languageBadge,
