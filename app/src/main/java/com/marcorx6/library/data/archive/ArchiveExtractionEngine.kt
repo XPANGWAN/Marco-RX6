@@ -1,6 +1,10 @@
 package com.marcorx6.library.data.archive
 
 import com.github.junrar.Junrar
+import com.github.junrar.Archive
+import com.marcorx6.library.data.ConsoleFtpClient
+import com.marcorx6.library.data.FtpRemotePath
+import java.io.InputStream
 import net.lingala.zip4j.ZipFile
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import java.io.File
@@ -155,6 +159,131 @@ internal class ArchiveExtractionEngine {
             output.delete()
             throw error
         }
+    }
+
+
+    /**
+     * Extracts archive entries straight into a console FTP directory.
+     * Decompressed file contents are streamed to FTP and are never written to phone storage.
+     */
+    fun extractToFtp(
+        archive: File,
+        ftp: ConsoleFtpClient,
+        remoteDirectory: String,
+        password: String? = null,
+        onProgress: (completed: Int, total: Int, currentName: String) -> Unit = { _, _, _ -> }
+    ): ArchiveExtractionResult {
+        val format = detectFormat(archive)
+        val remoteRoot = FtpRemotePath.normalize(remoteDirectory)
+        ftp.ensureDirectory(remoteRoot)
+        return when (format) {
+            ArchiveFormat.ZIP -> {
+                val zip = if (password.isNullOrEmpty()) ZipFile(archive) else ZipFile(archive, password.toCharArray())
+                val headers = zip.fileHeaders
+                headers.forEach { ArchiveEntryPath.resolve(File("/tmp/marco-archive-check"), it.fileName) }
+                if (zip.isEncrypted && password.isNullOrEmpty()) throw IOException("هذا الملف محمي بكلمة مرور")
+                val total = headers.size.coerceAtLeast(1)
+                var files = 0
+                var bytes = 0L
+                headers.forEachIndexed { index, header ->
+                    val target = remoteEntryPath(remoteRoot, header.fileName)
+                    if (header.isDirectory) {
+                        ftp.ensureDirectory(target)
+                    } else {
+                        ftp.ensureDirectory(FtpRemotePath.parent(target))
+                        zip.getInputStream(header).use { input ->
+                            ftp.uploadStream(target, input, header.uncompressedSize) { transferred, _ ->
+                                bytes += 0
+                                onProgress(index, total, header.fileName)
+                            }
+                        }
+                        files++
+                        bytes += header.uncompressedSize.coerceAtLeast(0L)
+                    }
+                    onProgress(index + 1, total, header.fileName)
+                }
+                ArchiveExtractionResult(format, files, bytes)
+            }
+            ArchiveFormat.SEVEN_ZIP -> {
+                val joined = if (archive.name.lowercase(Locale.ROOT).endsWith(".7z.001")) {
+                    joinSevenZipVolumes(archive)
+                } else archive
+                try {
+                    val builder = SevenZFile.builder().setFile(joined).setMaxMemoryLimitKb(512 * 1024)
+                    if (!password.isNullOrEmpty()) builder.setPassword(password)
+                    var files = 0
+                    var bytes = 0L
+                    builder.get().use { seven ->
+                        val total = seven.entries.count().coerceAtLeast(1)
+                        var completed = 0
+                        var entry = seven.nextEntry
+                        while (entry != null) {
+                            val entryName = entry.name ?: "unnamed-$completed"
+                            val target = remoteEntryPath(remoteRoot, entryName)
+                            if (entry.isDirectory) {
+                                ftp.ensureDirectory(target)
+                            } else {
+                                ftp.ensureDirectory(FtpRemotePath.parent(target))
+                                val entryStream = object : InputStream() {
+                                    override fun read(): Int = seven.read()
+                                    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                                        seven.read(buffer, offset, length)
+                                }
+                                entryStream.use {
+                                    ftp.uploadStream(target, it, entry.size) { _, _ ->
+                                        onProgress(completed, total, entryName)
+                                    }
+                                }
+                                files++
+                                bytes += entry.size.coerceAtLeast(0L)
+                            }
+                            completed++
+                            onProgress(completed, total, entryName)
+                            entry = seven.nextEntry
+                        }
+                    }
+                    ArchiveExtractionResult(format, files, bytes)
+                } finally {
+                    if (joined != archive) joined.delete()
+                }
+            }
+            ArchiveFormat.RAR -> {
+                Archive(archive, password).use { rar ->
+                    val headers = rar.fileHeaders
+                    val total = headers.size.coerceAtLeast(1)
+                    var files = 0
+                    var bytes = 0L
+                    headers.forEachIndexed { index, header ->
+                        val entryName = header.fileName
+                        val target = remoteEntryPath(remoteRoot, entryName)
+                        if (header.isDirectory) {
+                            ftp.ensureDirectory(target)
+                        } else {
+                            ftp.ensureDirectory(FtpRemotePath.parent(target))
+                            rar.getInputStream(header).use { input ->
+                                ftp.uploadStream(target, input, header.unpSize) { _, _ ->
+                                    onProgress(index, total, entryName)
+                                }
+                            }
+                            files++
+                            bytes += header.unpSize.coerceAtLeast(0L)
+                        }
+                        onProgress(index + 1, total, entryName)
+                    }
+                    ArchiveExtractionResult(format, files, bytes)
+                }
+            }
+        }
+    }
+
+    private fun remoteEntryPath(remoteRoot: String, entryName: String): String {
+        ArchiveEntryPath.resolve(File("/tmp/marco-archive-check"), entryName)
+        val relative = entryName.replace('\\', '/').trim('/')
+        require(relative.isNotBlank()) { "اسم عنصر الأرشيف فارغ" }
+        val combined = if (remoteRoot == "/") "/$relative"
+            else if (remoteRoot == ".") relative
+            else "$remoteRoot/$relative"
+        return FtpRemotePath.normalize(combined)
     }
 
     private fun summarize(format: ArchiveFormat, root: File): ArchiveExtractionResult {
