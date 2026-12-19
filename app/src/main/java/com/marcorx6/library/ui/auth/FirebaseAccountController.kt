@@ -113,10 +113,6 @@ internal class FirebaseAccountController(
             },
             if (raised) 0.20f else 0.12f
         )
-
-    private fun profileStroke(dark: Boolean): Int =
-        accentSurface(if (dark) Color.rgb(91, 101, 116) else Color.rgb(190, 199, 211), 0.48f)
-
     fun openNotificationsFromLibrary() = showNotifications()
 
     fun openMessagesFromLibrary() = showInbox()
@@ -257,7 +253,6 @@ internal class FirebaseAccountController(
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.rgb(35, 39, 46))
-                    setStroke(dp(1), Color.rgb(100, 108, 120))
                 }
                 setOnClickListener { showEditProfile() }
             }, LinearLayout.LayoutParams(dp(38), dp(38)).apply {
@@ -287,7 +282,6 @@ internal class FirebaseAccountController(
                 background = GradientDrawable().apply {
                     cornerRadius = dp(30).toFloat()
                     setColor(if (dark) Color.rgb(35, 39, 46) else Color.rgb(231, 236, 243))
-                    setStroke(dp(1), if (dark) Color.rgb(100, 108, 120) else Color.rgb(184, 194, 207))
                 }
             })
 
@@ -753,7 +747,6 @@ internal class FirebaseAccountController(
                 background = GradientDrawable().apply {
                     cornerRadius = dp(14).toFloat()
                     setColor(accentSurface(if (dark) Color.rgb(25, 28, 34) else Color.WHITE, if (dark) 0.24f else 0.12f))
-                    setStroke(dp(1), profileStroke(dark))
                 }
             }
             page.addView(bioInput, LinearLayout.LayoutParams(-1, dp(124)).apply { bottomMargin = dp(2) })
@@ -1414,7 +1407,6 @@ internal class FirebaseAccountController(
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.OVAL
                             setColor(if (dark) Color.rgb(55, 27, 30) else Color.rgb(255, 235, 235))
-                            setStroke(dp(1), if (dark) Color.rgb(110, 55, 60) else Color.rgb(235, 190, 190))
                         }
                         isClickable = true
                         isFocusable = true
@@ -1488,7 +1480,6 @@ internal class FirebaseAccountController(
             background = GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
                 setColor(if (dark) Color.rgb(55, 27, 30) else Color.rgb(255, 235, 235))
-                setStroke(dp(1), if (dark) Color.rgb(110, 55, 60) else Color.rgb(235, 190, 190))
             }
             isEnabled = false
             setOnClickListener {
@@ -1543,7 +1534,6 @@ internal class FirebaseAccountController(
                     setColor(if (selectedSection == key) {
                         if (dark) Color.rgb(55, 60, 70) else Color.rgb(218, 224, 232)
                     } else if (dark) Color.rgb(20, 22, 27) else Color.WHITE)
-                    setStroke(dp(1), if (dark) Color.rgb(90, 98, 111) else Color.rgb(199, 207, 218))
                 }
                 setOnClickListener {
                     selectedSection = key
@@ -1554,7 +1544,6 @@ internal class FirebaseAccountController(
                             setColor(if (child.tag == key) {
                                 if (dark) Color.rgb(55, 60, 70) else Color.rgb(218, 224, 232)
                             } else if (dark) Color.rgb(20, 22, 27) else Color.WHITE)
-                            setStroke(dp(1), if (dark) Color.rgb(90, 98, 111) else Color.rgb(199, 207, 218))
                         }
                     }
                     renderItems()
@@ -1664,7 +1653,6 @@ internal class FirebaseAccountController(
             background = GradientDrawable().apply {
                 cornerRadius = dp(16).toFloat()
                 setColor(profileSurface(dark, raised = true))
-                setStroke(dp(1), selectedAccentColor())
             }
             setOnClickListener { showFollowersForNewMessage() }
         }, LinearLayout.LayoutParams(-1, -2).apply {
@@ -1929,7 +1917,6 @@ internal class FirebaseAccountController(
                         background = GradientDrawable().apply {
                             cornerRadius = dp(16).toFloat()
                             setColor(accentSurface(if (dark) Color.rgb(24, 27, 33) else Color.WHITE, if (dark) 0.28f else 0.14f))
-                            setStroke(dp(1), accentSurface(if (dark) Color.rgb(112, 122, 138) else Color.rgb(160, 168, 181), 0.58f))
                         }
                     }
                     composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
@@ -1943,7 +1930,6 @@ internal class FirebaseAccountController(
                         background = GradientDrawable().apply {
                             cornerRadius = dp(15).toFloat()
                             setColor(selectedAccentColor())
-                            setStroke(dp(1), selectedAccentColor())
                         }
                     }
                     composer.addView(send, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(7) })
@@ -2172,7 +2158,6 @@ internal class FirebaseAccountController(
                             background = GradientDrawable().apply {
                                 shape = GradientDrawable.OVAL
                                 setColor(profileSurface(dark, raised = true))
-                                setStroke(dp(1), profileStroke(dark))
                             }
                             clipToOutline = true
                             contentDescription = translate("صورة الحساب")
@@ -2350,7 +2335,6 @@ internal class FirebaseAccountController(
                 counter.background = GradientDrawable().apply {
                     cornerRadius = dp(12).toFloat()
                     setColor(profileSurface(dark, raised = true))
-                    setStroke(dp(1), profileStroke(dark))
                 }
                 counter.setOnClickListener {
                     showSocialConnections(targetUid, counter === followers)
@@ -2421,7 +2405,6 @@ internal class FirebaseAccountController(
             background = GradientDrawable().apply {
                 cornerRadius = dp(15).toFloat()
                 setColor(selectedAccentColor())
-                setStroke(dp(1), Color.rgb(145, 153, 166))
             }
             visibility = View.GONE
             setOnClickListener { openConversation(targetUid) }
@@ -2445,7 +2428,6 @@ internal class FirebaseAccountController(
                 } else GradientDrawable().apply {
                     cornerRadius = dp(16).toFloat()
                     setColor(selectedAccentColor())
-                    setStroke(dp(1), Color.rgb(145, 153, 166))
                 }
                 followButton.setTextColor(
                     if (followingState) {
@@ -2671,7 +2653,6 @@ internal class FirebaseAccountController(
                 intArrayOf(selectedAccentColor(), Color.rgb((Color.red(selectedAccentColor()) * 0.95f).toInt(), (Color.green(selectedAccentColor()) * 0.95f).toInt(), (Color.blue(selectedAccentColor()) * 0.95f).toInt()))
             ).apply {
                 cornerRadius = dp(19).toFloat()
-                setStroke(dp(1), selectedAccentColor())
             } else MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 19, 0.86f)
             elevation = dp(1).toFloat()
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
@@ -2919,7 +2900,6 @@ internal class FirebaseAccountController(
             background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
                 setColor(accentSurface(if (dark) Color.rgb(25, 28, 34) else Color.WHITE, if (dark) 0.24f else 0.12f))
-                setStroke(dp(1), profileStroke(dark))
             }
         }
     }
@@ -2940,7 +2920,6 @@ internal class FirebaseAccountController(
                 intArrayOf(selectedAccentColor(), Color.rgb((Color.red(selectedAccentColor()) * 0.95f).toInt(), (Color.green(selectedAccentColor()) * 0.95f).toInt(), (Color.blue(selectedAccentColor()) * 0.95f).toInt()))
             ).apply {
                 cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), selectedAccentColor())
             }
             isClickable = true
             isFocusable = true
