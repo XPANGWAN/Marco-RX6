@@ -328,24 +328,22 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val back = TextView(context).apply {
-            text = tr("رجوع")
-            textSize = 13f
-            setTextColor(silver)
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(11), dp(16), dp(11))
-            background = MaterialGlassSurface.drawable(
-                dp = dp,
-                darkMode = isDarkMode(),
-                accent = red,
-                cornerRadius = 14,
-                strength = 0.82f
-            )
+        val back = ImageView(context).apply {
+            setImageResource(R.drawable.ic_action_back)
+            imageTintList = android.content.res.ColorStateList.valueOf(red)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            contentDescription = tr("رجوع")
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             isClickable = true
             isFocusable = true
+            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(android.graphics.Color.argb(72, Color.red(red), Color.green(red), Color.blue(red))),
+                null,
+                android.graphics.drawable.ColorDrawable(Color.WHITE)
+            )
             setOnClickListener { create() }
         }
-        header.addView(back)
+        header.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
         header.addView(makeText(tr("المنصات"), 23f, silver, true), LinearLayout.LayoutParams(0, -2, 1f).apply {
             marginStart = dp(14)
         })
@@ -524,17 +522,21 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(TextView(context).apply {
-            text = tr("رجوع")
-            textSize = 12f
-            setTextColor(accentText)
-            gravity = Gravity.CENTER
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(panel, 14)
+        header.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_action_back)
+            imageTintList = android.content.res.ColorStateList.valueOf(red)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            contentDescription = tr("رجوع")
+            setPadding(dp(12), dp(12), dp(12), dp(12))
             isClickable = true
             isFocusable = true
+            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(android.graphics.Color.argb(72, Color.red(red), Color.green(red), Color.blue(red))),
+                null,
+                android.graphics.drawable.ColorDrawable(Color.WHITE)
+            )
             setOnClickListener { create() }
-        })
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
         header.addView(makeText(title, 21f, if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55), true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
