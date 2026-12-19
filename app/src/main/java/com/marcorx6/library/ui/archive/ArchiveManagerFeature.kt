@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import com.marcorx6.library.data.archive.ArchiveExtractionEngine
 import com.marcorx6.library.data.ConsoleFtpConfig
 import com.marcorx6.library.data.ConsoleFtpTransferService
+import com.marcorx6.library.ui.MaterialGlassSurface
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -93,7 +94,7 @@ internal class ArchiveManagerFeature(
         val intro = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = rounded(panel(), 18)
+            background = MaterialGlassSurface.drawable(dp, isDarkMode(), accent(), 18, 0.96f)
         }
         intro.addView(text("ZIP • 7Z • RAR", 18f, foreground(), true))
         intro.addView(text("يدعم كلمات المرور والأرشيفات المقسّمة. عند اختيار الأجزاء، حدّد جميع ملفات الأرشيف الواحد معاً.", 12f, muted()),
@@ -115,7 +116,7 @@ internal class ArchiveManagerFeature(
             setHintTextColor(muted())
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setPadding(dp(14), dp(9), dp(14), dp(9))
-            background = rounded(panel(), 14)
+            background = MaterialGlassSurface.drawable(dp, isDarkMode(), accent(), 14, 0.84f)
         }
         root.addView(passwordInput, LinearLayout.LayoutParams(-1, dp(52)).apply {
             bottomMargin = dp(12)
@@ -183,7 +184,7 @@ internal class ArchiveManagerFeature(
                 else -> android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             }
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = rounded(bg(), 12)
+            background = MaterialGlassSurface.drawable(dp, isDarkMode(), accent(), 12, 0.76f)
         }
 
     private fun extractOnPhone() {
