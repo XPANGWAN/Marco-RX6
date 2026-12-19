@@ -181,11 +181,7 @@ internal class CommunityChannelsController(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(24), dp(20), dp(24))
-            background = GradientDrawable().apply {
-                setColor(cardColor)
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), borderColor)
-            }
+            background = MaterialGlassSurface.drawable(dp, dark, accent, 20, 0.98f)
         }
         thanks.addView(makeText("MARCO", 11f, accent, true).apply {
             gravity = Gravity.CENTER
@@ -225,11 +221,7 @@ internal class CommunityChannelsController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(14), dp(13), dp(14), dp(13))
-                background = GradientDrawable().apply {
-                    setColor(cardColor)
-                    cornerRadius = dp(16).toFloat()
-                    setStroke(dp(1), borderColor)
-                }
+                background = MaterialGlassSurface.drawable(dp, dark, accent, 16, 0.92f)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { openChannel(url) }
