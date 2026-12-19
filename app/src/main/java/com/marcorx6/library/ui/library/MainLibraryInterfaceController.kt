@@ -497,7 +497,8 @@ internal class MainLibraryInterfaceController(
             isClickable = true
             isFocusable = true
             setOnClickListener { create() }
-        })        header.addView(makeText(title, 21f, if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55), true),
+        })
+        header.addView(makeText(title, 21f, if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55), true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         root.addView(makeText(tr("اختر المنصة"), 12f, gray, false),
