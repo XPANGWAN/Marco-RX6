@@ -190,12 +190,13 @@ internal class MainLibraryInterfaceController(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(10), dp(10), dp(10), dp(10))
-                    background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                        if (isDarkMode()) intArrayOf(Color.argb(225, 35, 38, 45), Color.argb(210, 15, 17, 22))
-                        else intArrayOf(Color.argb(245, 255, 255, 255), Color.argb(230, 222, 226, 232))).apply {
-                        cornerRadius = dp(17).toFloat()
-                        setStroke(dp(1), if (isDarkMode()) Color.argb(150, 130, 138, 151) else Color.argb(160, 160, 168, 181))
-                    }
+                    background = MaterialGlassSurface.drawable(
+                        dp = dp,
+                        darkMode = isDarkMode(),
+                        accent = red,
+                        cornerRadius = 17,
+                        strength = 0.92f
+                    )
                     isClickable = true
                     isFocusable = true
                     setOnClickListener { showDetails(game) }
@@ -1008,25 +1009,13 @@ internal class MainLibraryInterfaceController(
                 minimumHeight = dp(48)
                 contentDescription = text.toString()
                 setPadding(dp(14), dp(9), dp(14), dp(9))
-                val chipBaseStart = if (isDarkMode()) Color.rgb(35, 38, 45) else Color.rgb(255, 255, 255)
-                val chipBaseEnd = if (isDarkMode()) Color.rgb(15, 17, 22) else Color.rgb(222, 226, 232)
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(
-                        AccentPalette.surface(chipBaseStart, red, if (isDarkMode()) 0.24f else 0.13f),
-                        AccentPalette.surface(chipBaseEnd, red, if (isDarkMode()) 0.20f else 0.17f)
-                    )
-                ).apply {
-                    cornerRadius = dp(18).toFloat()
-                    setStroke(
-                        dp(1),
-                        AccentPalette.surface(
-                            if (isDarkMode()) Color.rgb(130, 138, 151) else Color.rgb(160, 168, 181),
-                            red,
-                            if (isDarkMode()) 0.48f else 0.42f
-                        )
-                    )
-                }
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = red,
+                    cornerRadius = 18,
+                    strength = 0.78f
+                )
                 setTextColor(muted)
                 isClickable = true
                 isFocusable = true
@@ -1059,7 +1048,7 @@ internal class MainLibraryInterfaceController(
             setTextColor(silver)
             gravity = Gravity.CENTER
             setPadding(dp(11), dp(8), dp(11), dp(8))
-            background = rounded(panel, 12)
+            background = MaterialGlassSurface.drawable(dp, isDarkMode(), red, 12, 0.82f)
             isClickable = true
             isFocusable = true
             contentDescription = tr("تصفح أقسام المنصات")
@@ -1073,14 +1062,13 @@ internal class MainLibraryInterfaceController(
             imageTintList = android.content.res.ColorStateList.valueOf(silver)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (isDarkMode()) intArrayOf(Color.argb(210, 35, 38, 45), Color.argb(192, 15, 17, 22))
-                else intArrayOf(Color.argb(228, 255, 255, 255), Color.argb(211, 222, 226, 232))
-            ).apply {
-                cornerRadius = dp(13).toFloat()
-                setStroke(dp(1), if (isDarkMode()) Color.argb(145, 130, 138, 151) else Color.argb(155, 160, 168, 181))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = isDarkMode(),
+                accent = red,
+                cornerRadius = 13,
+                strength = 0.82f
+            )
             isClickable = true
             isFocusable = true
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
@@ -1108,14 +1096,13 @@ internal class MainLibraryInterfaceController(
             imageTintList = android.content.res.ColorStateList.valueOf(silver)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (isDarkMode()) intArrayOf(Color.argb(210, 35, 38, 45), Color.argb(192, 15, 17, 22))
-                else intArrayOf(Color.argb(228, 255, 255, 255), Color.argb(211, 222, 226, 232))
-            ).apply {
-                cornerRadius = dp(13).toFloat()
-                setStroke(dp(1), if (isDarkMode()) Color.argb(145, 130, 138, 151) else Color.argb(155, 160, 168, 181))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = isDarkMode(),
+                accent = red,
+                cornerRadius = 13,
+                strength = 0.82f
+            )
             isClickable = true
             isFocusable = true
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
