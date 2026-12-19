@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.documentfile.provider.DocumentFile
 import com.marcorx6.library.R
 import com.marcorx6.library.data.archive.ArchiveExtractionEngine
 import com.marcorx6.library.ui.activity.MainActivity
@@ -49,9 +50,9 @@ internal class ConsoleFtpTransferService : Service() {
             startForeground(NOTIFICATION_ID, initial)
         }
 
-        if (intent != null && (intent.action == ACTION_UPLOAD_FILE || intent.action == ACTION_DOWNLOAD_FILE)) {
+        if (intent != null && intent.action in setOf(ACTION_UPLOAD_FILE, ACTION_DOWNLOAD_FILE, ACTION_UPLOAD_TREE, ACTION_DOWNLOAD_TREE)) {
             val transferIntent = intent
-            val isUpload = transferIntent.action == ACTION_UPLOAD_FILE
+            val action = transferIntent.action
             val config = ConsoleFtpConfig(
                 host = transferIntent.getStringExtra(EXTRA_HOST).orEmpty(),
                 port = transferIntent.getIntExtra(EXTRA_PORT, 2121),
@@ -68,22 +69,39 @@ internal class ConsoleFtpTransferService : Service() {
                     val ftpClient = ConsoleFtpClient.connect(config)
                     client = ftpClient
                     val uri = Uri.parse(destinationUri)
-                    if (isUpload) {
-                        contentResolver.openInputStream(uri).use { input ->
-                            if (input == null) throw IllegalStateException("Could not read selected phone file")
-                            ftpClient.uploadStream(remotePath, input) { transferred, total ->
-                                updateByteProgress(transferred, total, remotePath)
+                    when (action) {
+                        ACTION_UPLOAD_FILE -> {
+                            contentResolver.openInputStream(uri).use { input ->
+                                if (input == null) throw IllegalStateException("Could not read selected phone file")
+                                ftpClient.uploadStream(remotePath, input) { transferred, total ->
+                                    updateByteProgress(transferred, total, remotePath)
+                                }
                             }
+                            finishWithNotification("Uploaded to console: " + remotePath)
                         }
-                        finishWithNotification("Uploaded to console: " + remotePath)
-                    } else {
-                        contentResolver.openOutputStream(uri, "w").use { output ->
-                            if (output == null) throw IllegalStateException("Could not write selected phone destination")
-                            ftpClient.downloadStream(remotePath, output) { transferred, total ->
-                                updateByteProgress(transferred, total, remotePath)
+                        ACTION_DOWNLOAD_FILE -> {
+                            contentResolver.openOutputStream(uri, "w").use { output ->
+                                if (output == null) throw IllegalStateException("Could not write selected phone destination")
+                                ftpClient.downloadStream(remotePath, output) { transferred, total ->
+                                    updateByteProgress(transferred, total, remotePath)
+                                }
                             }
+                            finishWithNotification("Downloaded from console: " + remotePath)
                         }
-                        finishWithNotification("Downloaded from console: " + remotePath)
+                        ACTION_UPLOAD_TREE -> {
+                            val tree = DocumentFile.fromTreeUri(this, uri)
+                                ?: throw IllegalStateException("Could not open selected phone folder")
+                            require(tree.isDirectory) { "Selected item is not a folder" }
+                            uploadTree(ftpClient, tree, remotePath)
+                            finishWithNotification("Uploaded folder contents to console: " + remotePath)
+                        }
+                        ACTION_DOWNLOAD_TREE -> {
+                            val tree = DocumentFile.fromTreeUri(this, uri)
+                                ?: throw IllegalStateException("Could not open selected phone folder")
+                            require(tree.isDirectory) { "Selected item is not a folder" }
+                            downloadTree(ftpClient, remotePath, tree)
+                            finishWithNotification("Downloaded console folder: " + remotePath)
+                        }
                     }
                 } catch (error: Exception) {
                     finishWithNotification("FTP transfer failed: " + (error.message ?: "Unknown error"))
@@ -138,6 +156,47 @@ internal class ConsoleFtpTransferService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+
+    private fun uploadTree(client: ConsoleFtpClient, localDirectory: DocumentFile, remoteDirectory: String) {
+        client.ensureDirectory(remoteDirectory)
+        localDirectory.listFiles().forEach { child ->
+            val name = child.name?.takeIf { it.isNotBlank() } ?: return@forEach
+            val remoteChild = FtpRemotePath.child(remoteDirectory, name)
+            if (child.isDirectory) {
+                client.ensureDirectory(remoteChild)
+                uploadTree(client, child, remoteChild)
+            } else if (child.isFile) {
+                contentResolver.openInputStream(child.uri).use { input ->
+                    if (input == null) throw IllegalStateException("Could not read phone file: $name")
+                    client.uploadStream(remoteChild, input, child.length()) { transferred, total ->
+                        updateByteProgress(transferred, total, name)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun downloadTree(client: ConsoleFtpClient, remoteDirectory: String, localDirectory: DocumentFile) {
+        client.list(remoteDirectory).forEach { entry ->
+            if (entry.isDirectory) {
+                val directory = localDirectory.findFile(entry.name)?.takeIf { it.isDirectory }
+                    ?: localDirectory.createDirectory(entry.name)
+                    ?: throw IllegalStateException("Could not create phone folder: ${entry.name}")
+                downloadTree(client, entry.path, directory)
+            } else {
+                val file = localDirectory.findFile(entry.name)?.takeIf { it.isFile }
+                    ?: localDirectory.createFile("application/octet-stream", entry.name)
+                    ?: throw IllegalStateException("Could not create phone file: ${entry.name}")
+                contentResolver.openOutputStream(file.uri, "w").use { output ->
+                    if (output == null) throw IllegalStateException("Could not write phone file: ${entry.name}")
+                    client.downloadStream(entry.path, output, entry.sizeBytes) { transferred, total ->
+                        updateByteProgress(transferred, total, entry.name)
+                    }
+                }
+            }
+        }
     }
 
     private fun updateByteProgress(transferred: Long, total: Long, current: String) {
@@ -209,6 +268,8 @@ internal class ConsoleFtpTransferService : Service() {
         private const val ACTION_EXTRACT_ARCHIVE_TO_CONSOLE = "com.marcorx6.library.FTP_EXTRACT_ARCHIVE"
         private const val ACTION_UPLOAD_FILE = "com.marcorx6.library.FTP_UPLOAD_FILE"
         private const val ACTION_DOWNLOAD_FILE = "com.marcorx6.library.FTP_DOWNLOAD_FILE"
+        private const val ACTION_UPLOAD_TREE = "com.marcorx6.library.FTP_UPLOAD_TREE"
+        private const val ACTION_DOWNLOAD_TREE = "com.marcorx6.library.FTP_DOWNLOAD_TREE"
         private const val EXTRA_FILE_URI = "file_uri"
         private const val EXTRA_REMOTE_PATH = "remote_path"
         private const val EXTRA_ARCHIVE_PATH = "archive_path"
@@ -229,6 +290,34 @@ internal class ConsoleFtpTransferService : Service() {
         }
 
         private fun startFileTransfer(
+            context: Context,
+            action: String,
+            config: ConsoleFtpConfig,
+            uri: Uri,
+            remotePath: String
+        ) {
+            val intent = Intent(context, ConsoleFtpTransferService::class.java).apply {
+                this.action = action
+                putExtra(EXTRA_HOST, config.host)
+                putExtra(EXTRA_PORT, config.port)
+                putExtra(EXTRA_USERNAME, config.username)
+                putExtra(EXTRA_FTP_PASSWORD, config.password)
+                putExtra(EXTRA_FILE_URI, uri.toString())
+                putExtra(EXTRA_REMOTE_PATH, remotePath)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+
+        fun startUploadTree(context: Context, config: ConsoleFtpConfig, uri: Uri, remotePath: String) {
+            startTreeTransfer(context, ACTION_UPLOAD_TREE, config, uri, remotePath)
+        }
+
+        fun startDownloadTree(context: Context, config: ConsoleFtpConfig, uri: Uri, remotePath: String) {
+            startTreeTransfer(context, ACTION_DOWNLOAD_TREE, config, uri, remotePath)
+        }
+
+        private fun startTreeTransfer(
             context: Context,
             action: String,
             config: ConsoleFtpConfig,
