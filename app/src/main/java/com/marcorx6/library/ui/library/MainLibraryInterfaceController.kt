@@ -476,7 +476,7 @@ internal class MainLibraryInterfaceController(
             })
         }
 
-        addDestination(R.drawable.ic_nav_tools, "الأدوات", showToolsHub)
+        addDestination(R.drawable.ic_nav_tools, "الأدوات", ::showToolsHub)
         addDestination(R.drawable.ic_action_notifications, "الإشعارات", showNotifications)
         addDestination(R.drawable.ic_nav_messages, "الرسائل", showMessages)
         addDestination(R.drawable.ic_nav_profile, "حسابي", showProfile)
