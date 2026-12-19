@@ -405,6 +405,72 @@ internal class MainLibraryInterfaceController(
     }
 
 
+
+    private fun showToolsHub() {
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(6))
+        }
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(tr("الأدوات"))
+            .setView(content)
+            .setNegativeButton(tr("إغلاق"), null)
+            .create()
+
+        fun addTool(iconRes: Int, title: String, description: String, action: () -> Unit) {
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = rounded(panel, 16).apply {
+                    setStroke(dp(1), Color.argb(85, Color.red(red), Color.green(red), Color.blue(red)))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    dialog.dismiss()
+                    action()
+                }
+            }
+            card.addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(red)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = tr(title)
+            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(13) })
+            val labels = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(makeText(tr(title), 15f, silver, true))
+                addView(makeText(tr(description), 11f, gray, false).apply {
+                    setPadding(0, dp(4), 0, 0)
+                })
+            }
+            card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_action_chevron)
+                imageTintList = android.content.res.ColorStateList.valueOf(red)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = tr("فتح")
+            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(8) })
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+
+        addTool(
+            R.drawable.ic_ftp_folder,
+            "مدير ملفات FTP",
+            "تصفح وانقل ملفات PS4 وPS5",
+            showFtpManager
+        )
+        addTool(
+            R.drawable.ic_archive_box,
+            "فك ضغط الملفات",
+            "ZIP و7Z وRAR والملفات المقسمة",
+            showArchiveExtractor
+        )
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(rounded(panel, 20))
+    }
+
     private fun showCategoryPlatforms(sectionId: String, title: String) {
         val snapshot = games()
         val available = LibrarySectionCatalog.platforms.filter { platform ->
@@ -1251,14 +1317,7 @@ internal class MainLibraryInterfaceController(
             selected = "FAVORITES"; renderGames(); pageScroll.smoothScrollTo(0, 0)
         }
         dockItem("DOWNLOADS", R.drawable.ic_nav_downloads, tr("التنزيلات")) { showDownloads() }
-        dockItem("TOOLS", R.drawable.ic_nav_tools, tr("الأدوات")) {
-            AlertDialog.Builder(context)
-                .setTitle(tr("الأدوات"))
-                .setItems(arrayOf(tr("مدير ملفات FTP"), tr("فك ضغط الملفات"))) { _, which ->
-                    if (which == 0) showFtpManager() else showArchiveExtractor()
-                }
-                .show()
-        }
+        dockItem("TOOLS", R.drawable.ic_nav_tools, tr("الأدوات")) { showToolsHub() }
         dockItem("MESSAGES", R.drawable.ic_nav_messages, tr("الرسائل")) { showMessages() }
         dockItem("PROFILE", R.drawable.ic_nav_profile, tr("حسابي")) { showProfile() }
         renderDockSelection()
