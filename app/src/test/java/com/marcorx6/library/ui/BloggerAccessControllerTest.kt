@@ -78,6 +78,49 @@ class BloggerAccessControllerTest {
     }
 
     @Test
+    fun preservesExistingGrantWhenGoogleAccountIsTemporarilyUnavailable() {
+        var admin = true
+        var refreshed = 0
+        val controller = BloggerAccessController(
+            executor = directExecutor,
+            checkAccess = { true },
+            currentAccountId = { null },
+            currentBlogId = { "blog-1" },
+            setAdmin = { admin = it },
+            postToUi = { it() },
+            refreshUi = { refreshed++ },
+            onDenied = {}
+        )
+
+        controller.refresh("blog-1", null, false)
+
+        assertEquals(true, admin)
+        assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun preservesExistingGrantWhenAccessCheckFailsTemporarily() {
+        var admin = true
+        var errorMessage: String? = null
+        val controller = BloggerAccessController(
+            executor = directExecutor,
+            checkAccess = { throw IllegalStateException("network unavailable") },
+            currentAccountId = { "account-1" },
+            currentBlogId = { "blog-1" },
+            setAdmin = { admin = it },
+            postToUi = { it() },
+            refreshUi = {},
+            onDenied = {},
+            onError = { errorMessage = it }
+        )
+
+        controller.refresh("blog-1", "account-1", true)
+
+        assertEquals(true, admin)
+        assertEquals("network unavailable", errorMessage)
+    }
+
+    @Test
     fun rejectsAccessResultWhenAccountChangesDuringCheck() {
         var admin = true
         var refreshed = 0
@@ -99,7 +142,7 @@ class BloggerAccessControllerTest {
         currentAccount = "account-2"
         uiAction?.invoke()
 
-        assertEquals(false, admin)
+        assertEquals(true, admin)
         assertEquals(0, refreshed)
         assertEquals(0, denied)
     }
@@ -179,7 +222,7 @@ class BloggerAccessControllerTest {
     }
 
     @Test
-    fun clearsAdminWhenAccountOrBlogIsMissing() {
+    fun doesNotErasePersistedAdminGrantWhenAccountOrBlogIsNotReadyYet() {
         var admin = true
         var checks = 0
         val controller = BloggerAccessController(
@@ -195,7 +238,7 @@ class BloggerAccessControllerTest {
 
         controller.refresh("blog-1", null, false)
 
-        assertEquals(false, admin)
+        assertEquals(true, admin)
         assertEquals(0, checks)
     }
 }
