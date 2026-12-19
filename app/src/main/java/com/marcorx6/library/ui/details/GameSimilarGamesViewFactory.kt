@@ -32,6 +32,12 @@ internal class GameSimilarGamesViewFactory(
         if (similar.isEmpty()) return null
 
         val dark = isDarkMode()
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val selectedAccentId = appearance.getString(
+            AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID
+        )?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
+        val accent = AccentPalette.color(selectedAccentId)
+        val accentForeground = AccentPalette.foregroundForColor(accent)
         val similarBox = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(5), dp(14), dp(9))
@@ -40,7 +46,7 @@ internal class GameSimilarGamesViewFactory(
             makeText(
                 translate("اكتشف المزيد  •  قد يعجبك أيضاً"),
                 12f,
-                red(),
+                accent,
                 true
             ).apply { setPadding(0, 0, 0, dp(9)) }
         )
@@ -49,21 +55,7 @@ internal class GameSimilarGamesViewFactory(
             val card = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(7), dp(7), dp(7), dp(8))
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    if (dark) intArrayOf(
-                        AccentPalette.surface(Color.rgb(35, 38, 45), red(), 0.13f),
-                        AccentPalette.surface(Color.rgb(15, 17, 22), red(), 0.10f)
-                    ) else intArrayOf(
-                        AccentPalette.surface(Color.WHITE, red(), 0.07f),
-                        AccentPalette.surface(Color.rgb(242, 244, 247), red(), 0.10f)
-                    )
-                ).apply {
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), if (dark)
-                        AccentPalette.surface(Color.rgb(130, 138, 151), red(), 0.38f)
-                    else AccentPalette.surface(Color.rgb(160, 168, 181), red(), 0.32f))
-                }
+                background = MaterialGlassSurface.drawable(::dp, dark, accent, 14, 0.82f)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { onSelect(item) }
@@ -97,16 +89,16 @@ internal class GameSimilarGamesViewFactory(
                 val languageBadge = TextView(activity).apply {
                     text = languageLabel
                     textSize = 8.5f
-                    setTextColor(AccentPalette.foregroundForColor(red()))
+                    setTextColor(accentForeground)
                     typeface = android.graphics.Typeface.create(
                         "sans-serif-medium", android.graphics.Typeface.BOLD
                     )
                     gravity = Gravity.CENTER
                     setPadding(dp(7), dp(4), dp(7), dp(4))
                     background = GradientDrawable().apply {
-                        setColor(red())
+                        setColor(accent)
                         cornerRadius = dp(8).toFloat()
-                        setStroke(dp(1), red())
+                        setStroke(dp(1), accent)
                     }
                 }
                 coverFrame.addView(
