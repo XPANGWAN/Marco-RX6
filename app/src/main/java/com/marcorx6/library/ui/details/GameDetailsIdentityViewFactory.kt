@@ -103,15 +103,13 @@ internal class GameDetailsIdentityViewFactory(
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(7), dp(11), dp(7))
-            background = GradientDrawable().apply {
-                setColor(if (dark)
-                    AccentPalette.surface(Color.rgb(35, 38, 45), red(), 0.16f)
-                else AccentPalette.surface(Color.rgb(232, 234, 238), red(), 0.10f))
-                cornerRadius = dp(13).toFloat()
-                setStroke(dp(1), if (dark)
-                    AccentPalette.surface(Color.rgb(105, 113, 126), red(), 0.34f)
-                else AccentPalette.surface(Color.rgb(190, 198, 210), red(), 0.30f))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = dark,
+                accent = red(),
+                cornerRadius = 13,
+                strength = 0.84f
+            )
             contentDescription = translate("عدد التنزيلات")
         }
         val downloadIcon = ImageView(activity).apply {
@@ -173,10 +171,13 @@ internal class GameDetailsIdentityViewFactory(
                         gravity = android.view.Gravity.CENTER_VERTICAL
                         layoutDirection = android.view.View.LAYOUT_DIRECTION_LOCALE
                         setPadding(dp(9), dp(10), dp(9), dp(10))
-                        background = GradientDrawable().apply {
-                            setColor(if (dark) Color.rgb(43, 47, 55) else Color.WHITE)
-                            cornerRadius = dp(11).toFloat()
-                        }
+                        background = MaterialGlassSurface.drawable(
+                            dp = dp,
+                            darkMode = dark,
+                            accent = red(),
+                            cornerRadius = 11,
+                            strength = 0.72f
+                        )
                     }
                     val iconResource = when (item.first) {
                         "الحجم" -> com.marcorx6.library.R.drawable.ic_game_info_size
