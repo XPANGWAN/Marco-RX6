@@ -1,6 +1,7 @@
 package com.marcorx6.library.network
 
 import android.graphics.BitmapFactory
+import com.marcorx6.library.security.AppSecurity
 import org.json.JSONObject
 import java.io.BufferedOutputStream
 import java.io.File
@@ -13,6 +14,7 @@ import java.util.Locale
 internal class GoogleDriveClient : DriveCoverUploader {
 
     override fun uploadCover(file: File, accessToken: String): String {
+        AppSecurity.requireTrustedForSensitiveNetwork()
         require(accessToken.isNotBlank()) { "رمز الوصول إلى Google Drive غير متاح" }
         if (!file.exists() || file.length() == 0L) {
             throw IllegalStateException("ملف الصورة فارغ أو غير موجود")

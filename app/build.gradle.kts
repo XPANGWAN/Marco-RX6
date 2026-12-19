@@ -9,6 +9,7 @@ val playDistributionEnabled = providers.gradleProperty("marcoPlayDistribution").
 android {
     namespace = "com.marcorx6.library"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
 
     buildFeatures { buildConfig = true }
 
@@ -30,6 +31,16 @@ android {
         versionCode = 90
         versionName = "8.73"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
+        externalNativeBuild {
+            cmake { cppFlags += listOf("-std=c++17", "-fstack-protector-strong") }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {

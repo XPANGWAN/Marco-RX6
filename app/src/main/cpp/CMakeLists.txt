@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(marco_security LANGUAGES CXX)
+add_library(marco_security SHARED security.cpp)
+target_compile_features(marco_security PRIVATE cxx_std_17)
+target_compile_options(marco_security PRIVATE -fvisibility=hidden -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wall -Wextra)
+target_link_options(marco_security PRIVATE -Wl,-z,relro -Wl,-z,now)

@@ -128,6 +128,21 @@ jobs:
           echo "Firebase Android release SHA-1: $RELEASE_CERT_SHA1"
           echo "Firebase Android release SHA-256: $RELEASE_CERT"
 
+      - name: Verify native security fingerprint matches the release signing key
+        shell: bash
+        run: |
+          EXPECTED_CERT="$(grep '^#define MARCO_EXPECTED_CERT_SHA256' app/src/main/cpp/security_config.h | cut -d '"' -f 2)"
+          test -n "$EXPECTED_CERT"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n 1)"
+          RELEASE_CERT=""
+          for APK in app/build/outputs/apk/release/*.apk; do
+            if [ -s "$APK" ]; then
+              RELEASE_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}')"
+              break
+            fi
+          done
+          test -n "$RELEASE_CERT"
+          test "$EXPECTED_CERT" = "$RELEASE_CERT"
       # The primary release artifact is the smaller ARM64 build for modern phones.
       - name: Upload ARM64 Release APK
         uses: actions/upload-artifact@v7

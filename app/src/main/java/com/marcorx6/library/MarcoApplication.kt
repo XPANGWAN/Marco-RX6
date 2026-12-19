@@ -21,17 +21,13 @@ class MarcoApplication : Application(), Configuration.Provider {
         super.onCreate()
         createPushNotificationChannel()
         AppDiagnostics.install(this)
+        AppSecurity.initialize(this)
         AppDiagnostics.log("INFO", "Application", "Process started")
         registerDownloadNetworkCallback()
         // Do not initialize WebView/WorkManager filter components during process startup.
         // The browser initializes the filter lazily when the user actually opens it.
     }
 
-    /**
-     * Create the FCM channel before any background delivery can arrive.
-     * Android notification messages are displayed by Google Play services while
-     * the app process is backgrounded, so this must not depend on MainActivity.
-     */
     private fun createPushNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(NotificationManager::class.java) ?: return
@@ -47,15 +43,12 @@ class MarcoApplication : Application(), Configuration.Provider {
     }
 
     private fun registerDownloadNetworkCallback() {
-        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return
+        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
                     capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                ) {
-                    DownloadWorkScheduler.schedule(this@MarcoApplication)
-                }
+                ) DownloadWorkScheduler.schedule(this@MarcoApplication)
             }
         }
         runCatching {
@@ -67,8 +60,5 @@ class MarcoApplication : Application(), Configuration.Provider {
     }
 
     override val workManagerConfiguration: Configuration
-        get() = Configuration.Builder()
-            .setExecutor(workExecutor)
-            .setMaxSchedulerLimit(20)
-            .build()
+        get() = Configuration.Builder().setExecutor(workExecutor).setMaxSchedulerLimit(20).build()
 }

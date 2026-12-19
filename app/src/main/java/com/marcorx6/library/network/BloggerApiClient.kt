@@ -1,6 +1,7 @@
 package com.marcorx6.library.network
 
 import org.json.JSONObject
+import com.marcorx6.library.security.AppSecurity
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -13,6 +14,7 @@ internal class BloggerApiClient(
     private val tokenProvider: () -> String
 ) : BloggerApi {
     override fun request(method: String, path: String, payload: JSONObject?): JSONObject {
+        AppSecurity.requireTrustedForSensitiveNetwork()
         val connection = URL("https://www.googleapis.com/blogger/v3/$path")
             .openConnection() as HttpURLConnection
         try {

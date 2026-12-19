@@ -19,3 +19,10 @@
 # Junrar 7.5.x discovers the SLF4J 1.7 binding by class name at runtime.
 -keep class org.slf4j.impl.StaticLoggerBinder { *; }
 -keep class org.slf4j.impl.NOPLoggerFactory { *; }
+
+# Keep JNI entry points with their exact native symbol names.
+-keep class com.marcorx6.library.security.NativeSecurityConfig { *; }
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
+-keepattributes RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,AnnotationDefault

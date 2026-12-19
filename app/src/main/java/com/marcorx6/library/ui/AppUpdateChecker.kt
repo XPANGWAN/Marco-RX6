@@ -14,6 +14,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import com.marcorx6.library.BuildConfig
+import com.marcorx6.library.security.NativeSecurityConfig
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -77,7 +78,8 @@ internal class AppUpdateChecker(
             var connection: HttpURLConnection? = null
             var mandatoryUpdateFound = false
             try {
-                connection = (URL("$UPDATE_API?_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                val updateApiUrl = NativeSecurityConfig.updateApiUrl() ?: return@Thread
+                connection = (URL("$updateApiUrl?_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 12000
                     readTimeout = 12000
@@ -93,8 +95,10 @@ internal class AppUpdateChecker(
                     .removePrefix("v").removePrefix("V")
                 if (latestVersion.isBlank()) return@Thread
 
-                val downloadPage = update.optString("downloadPageUrl").ifBlank { OFFICIAL_DOWNLOAD_PAGE }
-                if (!downloadPage.startsWith(OFFICIAL_DOWNLOAD_PREFIX)) return@Thread
+                val officialDownloadPage = NativeSecurityConfig.officialDownloadPage() ?: return@Thread
+                val officialDownloadPrefix = NativeSecurityConfig.officialDownloadPrefix() ?: return@Thread
+                val downloadPage = update.optString("downloadPageUrl").ifBlank { officialDownloadPage }
+                if (!downloadPage.startsWith(officialDownloadPrefix)) return@Thread
 
                 // Cache the exact APK URLs published for each ABI. This avoids relying
                 // on an intermediate Pages redirect during DownloadManager transfers.
@@ -276,7 +280,9 @@ internal class AppUpdateChecker(
             val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
             val directUrl = preferences.getString(DOWNLOAD_URL_PREFIX + variant, null)
                 ?.takeIf { it.startsWith(GITHUB_RELEASE_ASSET_PREFIX) }
-            val downloadUrl = directUrl ?: "$OFFICIAL_DOWNLOAD_PREFIX" + "download/$variant"
+            val officialDownloadPrefix = NativeSecurityConfig.officialDownloadPrefix()
+                ?: throw IllegalStateException("Native update configuration is unavailable")
+            val downloadUrl = directUrl ?: "${officialDownloadPrefix}download/$variant"
             // Unique names let users retry after a partial or previously completed download.
             val safeVersion = version.replace(Regex("[^A-Za-z0-9._-]"), "_")
             val fileName = "MARCO-RX6-$safeVersion-${System.currentTimeMillis()}.apk"
@@ -337,7 +343,9 @@ internal class AppUpdateChecker(
                 activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
                     .edit().remove(PENDING_DOWNLOAD_ID).apply()
                 Toast.makeText(activity, translate("انتهت مهلة التنزيل. افتح صفحة الموقع وحاول مجدداً."), Toast.LENGTH_LONG).show()
-                runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_DOWNLOAD_PAGE))) }
+                NativeSecurityConfig.officialDownloadPage()?.let { page ->
+                    runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
+                }
                 return@Runnable
             }
 
@@ -436,9 +444,6 @@ internal class AppUpdateChecker(
     }
 
     companion object {
-        private const val UPDATE_API = "https://marcorx6app.dpdns.org/api/update"
-        private const val OFFICIAL_DOWNLOAD_PAGE = "https://marcorx6app.dpdns.org/#download"
-        private const val OFFICIAL_DOWNLOAD_PREFIX = "https://marcorx6app.dpdns.org/"
         private const val PREFERENCES = "app_settings"
         private const val LAST_CHECK_KEY = "last_automatic_update_check"
         private const val REQUIRED_UPDATE_VERSION = "mandatory_update_version"
