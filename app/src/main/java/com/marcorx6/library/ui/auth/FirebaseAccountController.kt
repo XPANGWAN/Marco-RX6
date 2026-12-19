@@ -185,19 +185,13 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(20), dp(22), dp(20), dp(20))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                if (dark) intArrayOf(
-                    accentSurface(Color.rgb(34, 38, 46), 0.24f),
-                    accentSurface(Color.rgb(15, 17, 22), 0.18f)
-                ) else intArrayOf(
-                    accentSurface(Color.WHITE, 0.10f),
-                    accentSurface(Color.rgb(229, 233, 239), 0.16f)
-                )
-            ).apply {
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), profileStroke(dark))
-            }
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = dark,
+                accent = selectedAccentColor(),
+                cornerRadius = 24,
+                strength = 1.08f
+            )
         }
         if (user != null && !user.isAnonymous) {
             identityCard.addView(photoView, LinearLayout.LayoutParams(dp(100), dp(100)).apply {
