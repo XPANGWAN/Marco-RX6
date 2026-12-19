@@ -329,8 +329,13 @@ internal class GameLibraryRenderer(
                 }
 
                 val imageFrame = FrameLayout(activity).apply {
+                    // The cover itself is the visual surface: keep only an invisible
+                    // clipping outline so no tinted panel or frame appears around it.
                     clipToOutline = true
-                    background = rounded(bg, 12)
+                    background = GradientDrawable().apply {
+                        setColor(Color.TRANSPARENT)
+                        cornerRadius = dp(12).toFloat()
+                    }
                 }
                 val image = ImageView(activity).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
@@ -425,22 +430,18 @@ internal class GameLibraryRenderer(
                     image.imageTintList = android.content.res.ColorStateList.valueOf(accentForeground())
                     image.scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
-                imageFrame.background = GradientDrawable().apply {
-                    setColor(
-                        if (isDarkMode()) AccentPalette.surface(Color.rgb(8, 9, 12), red, 0.08f)
-                        else AccentPalette.surface(Color.rgb(242, 244, 247), red, 0.05f)
-                    )
-                    cornerRadius = dp(13).toFloat()
-                }
-                card.addView(imageFrame, LinearLayout.LayoutParams(-1, dp(if (gridMode) 220 else 178)))
+                // Consistent portrait cover proportions in both the grid and rail.
+                // This gives box art room to read naturally instead of looking square.
+                card.addView(imageFrame, LinearLayout.LayoutParams(-1, dp(if (gridMode) 224 else 226)))
 
-                card.addView(makeText(game.name, 13f, white, true).apply {
+                card.addView(makeText(game.name, 14f, white, true).apply {
                     maxLines = 2
                     minLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     gravity = Gravity.CENTER_VERTICAL
                     textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                    setPadding(0, dp(8), 0, dp(3))
+                    setLineSpacing(dp(1).toFloat(), 1f)
+                    setPadding(0, dp(9), 0, dp(4))
                 })
 
                 // Place the link-update badge inside the cover, opposite the platform
@@ -472,11 +473,11 @@ internal class GameLibraryRenderer(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     layoutDirection = activity.resources.configuration.layoutDirection
-                    setPadding(0, dp(3), 0, dp(5))
+                    setPadding(0, dp(4), 0, dp(7))
                     background = null
                 }
-                val ratingValue = makeText("—", 9f, gray, true)
-                val viewsValue = makeText("0", 9f, gray, true)
+                val ratingValue = makeText("—", 10f, gray, true)
+                val viewsValue = makeText("0", 10f, gray, true)
                 fun metricItem(iconRes: Int, description: String, valueView: TextView, tint: Int): LinearLayout =
                     LinearLayout(activity).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -486,7 +487,7 @@ internal class GameLibraryRenderer(
                             setImageResource(iconRes)
                             imageTintList = android.content.res.ColorStateList.valueOf(tint)
                             contentDescription = null
-                        }, LinearLayout.LayoutParams(dp(13), dp(13)))
+                        }, LinearLayout.LayoutParams(dp(14), dp(14)))
                         addView(valueView.apply { setPadding(dp(4), 0, 0, 0) })
                     }
                 engagement.addView(
