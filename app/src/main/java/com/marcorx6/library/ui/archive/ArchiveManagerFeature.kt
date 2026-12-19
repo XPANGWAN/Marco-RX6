@@ -132,7 +132,7 @@ internal class ArchiveManagerFeature(
             background = rounded(panel(), 18)
         }
         directCard.addView(text("فك الضغط مباشرة إلى PS4 أو PS5", 16f, foreground(), true))
-        directCard.addView(text("سيتم إرسال الملفات المفكوكة عبر FTP مباشرة إلى الجهاز دون حفظها على الهاتف.", 11f, muted()),
+        directCard.addView(text("لن تُحفظ الملفات الناتجة على الهاتف؛ قد يحتاج التطبيق إلى تخزين مؤقت للأرشيف الأصلي ثم يحذفه بعد الانتهاء.", 11f, muted()),
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         ftpHostInput = field("عنوان IP للجهاز", "192.168.1.100")
         ftpPortInput = field("منفذ FTP", "2121", numeric = true)
