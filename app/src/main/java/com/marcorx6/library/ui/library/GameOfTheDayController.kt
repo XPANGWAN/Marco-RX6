@@ -40,13 +40,7 @@ internal class GameOfTheDayController(
         }
         val cover = ImageView(activity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = MaterialGlassSurface.drawable(
-                dp,
-                true,
-                red(),
-                14,
-                0.92f
-            )
+            background = rounded(panel(), 14)
             contentDescription = game.name
         }
         if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
