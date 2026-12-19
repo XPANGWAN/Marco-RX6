@@ -165,7 +165,7 @@ internal class ArchiveManagerFeature(
         selectedUris = uris
         selectedNames = uris.mapIndexed { index, uri -> queryDisplayName(uri) ?: "archive-$index.bin" }
         val summary = selectedNames.joinToString("\n")
-        selectionLabel?.text = translate("${uris.size} ملف/أجزاء محددة") + "\n" + summary
+        selectionLabel?.text = "${uris.size} " + translate("ملفات/أجزاء محددة") + "\n" + summary
         statusLabel?.text = translate("جاهز لفك الضغط")
     }
 
