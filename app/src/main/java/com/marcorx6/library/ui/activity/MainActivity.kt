@@ -35,6 +35,7 @@ import com.marcorx6.library.ui.auth.GoogleAccountRuntimeFeature
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.net.Uri
 import android.view.View
