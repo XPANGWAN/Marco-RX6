@@ -37,7 +37,7 @@ class FtpRemotePathTest {
 
     @Test
     fun resolvesParentAndName() {
-        assertEquals("/data", FtpRemotePath.parent("/data/games/Game.pkg"))
+        assertEquals("/data/games", FtpRemotePath.parent("/data/games/Game.pkg"))
         assertEquals("Game.pkg", FtpRemotePath.name("/data/games/Game.pkg"))
         assertEquals("/", FtpRemotePath.parent("/Game.pkg"))
     }
