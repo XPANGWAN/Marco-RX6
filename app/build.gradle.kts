@@ -12,7 +12,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.70: persistent Blogger admin session, smoother navigation and localization fixes.
+    // MARCO 8.71: redesigned library navigation, console FTP tools and archive extraction.
     splits {
         abi {
             isEnable = true
@@ -27,8 +27,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 87
-        versionName = "8.70"
+        versionCode = 88
+        versionName = "8.71"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 

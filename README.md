@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/github/v/release/XPANGWAN/Marco-RX6?style=flat-square&label=Latest%20release&color=777777" alt="Latest release">
   <img src="https://img.shields.io/badge/Android-8.0%2B-777777?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later">
-  <img src="https://img.shields.io/badge/Stable-8.70-777777?style=flat-square" alt="Latest stable version 8.70">
+  <img src="https://img.shields.io/badge/Stable-8.71-777777?style=flat-square" alt="Latest stable version 8.71">
   <img src="https://img.shields.io/badge/Languages-4-777777?style=flat-square" alt="Four languages">
 </p>
 
@@ -50,6 +50,10 @@ Whether you are browsing the catalog as a guest or using an account, MARCO helps
 | **Notifications** | Receive supported app alerts, including game-related notifications and update announcements. |
 | **Accounts** | Use guest access or sign in with Google or email, where available. |
 | **Google Drive tools** | Use the integrated Drive features for supported file upload and download workflows. |
+| **FTP file manager** | Connect to a compatible FTP server on PS4/PS5 to browse, upload, download, rename, move, and delete files and folders. Background transfers use a foreground service. |
+| **Archive extraction** | Extract ZIP, 7z, and RAR archives, including split and password-protected archives, locally or to a console over FTP. The source archive may be staged temporarily in app cache. |
+| **Direct PS4 transfer** | Send supported PKG links to PS4 through BinLoader on TCP 9090, with package-header and transfer-completeness checks. |
+| **Appearance** | Preserve the existing accent palettes and light/dark modes; redesigned screens use vector icons. |
 | **Blogger tools** | Authorized administrators can create, edit, and publish game posts. |
 | **Personalization** | Choose a supported language and adjust the available appearance and display settings. |
 
@@ -84,7 +88,7 @@ The app also provides supported light and dark appearance options. The exact set
 
 ### Get the latest version
 
-**Current stable release: 8.70** · Version code **87** · [Release notes](docs/RELEASE_NOTES_V8.70.md) · [GitHub release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.70)
+**Current stable release: 8.71** · Version code **88** · [Release notes](docs/RELEASE_NOTES_V8.71.md) · [GitHub release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.71)
 
 <a href="https://marcorx6app.dpdns.org/#download"><strong>Download from the official MARCO website</strong></a>
 
@@ -116,7 +120,11 @@ To update an existing installation, install the newer official APK over the curr
 
 ## PS4 BinLoader (port 9090)
 
-On supported setups, MARCO RX6 can send a compatible PKG download directly to a PS4 through BinLoader on TCP port **9090**. The phone and PS4 must be able to communicate over the same reachable network, and the PS4 must be prepared to receive the transfer. Large packages are served through a temporary range-based HTTP bridge; exact compatibility depends on the package source, network, and PS4 environment. This feature is intended for user-owned or otherwise lawfully obtained packages.
+On supported setups, MARCO RX6 can send a compatible PKG download directly to a PS4 through BinLoader on TCP port **9090**. The phone and PS4 must be able to communicate over the same reachable network, and the PS4 must be prepared to receive the transfer. The app validates the package header and tracks transferred byte ranges before reporting completion. If a source does not support range requests, a temporary cache fallback may be used. Exact compatibility depends on the package source, network, and PS4 environment. This feature is intended for user-owned or otherwise lawfully obtained packages.
+
+## FTP file manager and archive extraction
+
+The FTP manager requires a compatible FTP server to be enabled on the PS4 or PS5 and reachable from the phone. Standard FTP is not encrypted, so use it only on a trusted local network. Direct-to-console archive extraction streams the extracted files over FTP; the original archive may be staged temporarily in app cache and is cleaned up after processing.
 
 ## Mandatory app updates
 
@@ -147,8 +155,8 @@ When reporting a problem, include your app version, Android version, device mode
 |---|---|
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
-| Latest stable app version | **8.70** ([GitHub stable release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.70)) |
-| Version configured in the current source | **8.70** (current release) |
+| Latest stable app version | **8.71** ([GitHub stable release](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.71)) |
+| Version configured in the current source | **8.71** (current release) |
 | Version code | **87** |
 | Release channel | **Stable** |
 | Minimum Android | 8.0 (API 26) |
@@ -218,6 +226,10 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 | **الإشعارات** | استقبل التنبيهات المدعومة، بما فيها إشعارات الألعاب وإعلانات تحديث التطبيق. |
 | **الحسابات** | استخدم التطبيق كزائر أو سجّل الدخول عبر Google أو البريد الإلكتروني، حسب الخيارات المتاحة. |
 | **أدوات Google Drive** | استخدم ميزات Drive المدعومة لرفع الملفات وتنزيلها. |
+| **مدير ملفات FTP** | الاتصال بخادم FTP مفعّل على PS4/PS5 لتصفح ورفع وتنزيل ونقل وإعادة تسمية وحذف الملفات والمجلدات، مع استمرار النقل بالخلفية. |
+| **فك ضغط الملفات** | ZIP و7Z وRAR، بما فيها الأرشيفات المقسمة والمحمية بكلمة مرور، على الهاتف أو عبر FTP إلى الجهاز. قد يُخزّن الأرشيف الأصلي مؤقتًا في ذاكرة التطبيق أثناء المعالجة. |
+| **التحميل المباشر إلى PS4** | إرسال ملفات PKG المدعومة إلى PS4 عبر BinLoader على TCP 9090 مع التحقق من بيانات الحزمة واكتمال النقل. |
+| **الألوان والمظهر** | الحفاظ على لوحات الألوان الحالية والوضعين الفاتح والداكن مع استخدام أيقونات متجهية. |
 | **أدوات Blogger** | يستطيع المشرفون المخوّلون إنشاء منشورات الألعاب وتعديلها ونشرها. |
 | **التخصيص** | اختر لغة التطبيق واضبط خيارات المظهر والعرض المتاحة. |
 
@@ -305,9 +317,9 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 |---|---|
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
-| أحدث إصدار مستقر | **8.70** ([تحميل الإصدار](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.70)) |
-| إصدار المصدر الحالي | **8.70** (الإصدار الحالي) |
-| رمز الإصدار | **78** |
+| أحدث إصدار مستقر | **8.71** ([تحميل الإصدار](https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.71)) |
+| إصدار المصدر الحالي | **8.71** (الإصدار الحالي) |
+| رمز الإصدار | **88** |
 | قناة الإصدار | **Stable — مستقر** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
 | Compile / Target SDK | 36 |
@@ -324,6 +336,10 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 - [سير عمل بناء Android](.github/workflows/build-apk.yml)
 - [سياسة الخصوصية](docs/privacy-policy.html)
 - [معلومات حذف الحساب](docs/delete-account.html)
+
+## مدير FTP وفك ضغط الملفات
+
+يتطلب مدير FTP تشغيل خادم FTP متوافق على جهاز PS4 أو PS5 وإمكانية الوصول إليه من الهاتف. اتصال FTP القياسي غير مشفر، لذلك استخدمه على شبكة محلية موثوقة فقط. عند فك الضغط مباشرة إلى الجهاز، تُرسل الملفات الناتجة عبر FTP؛ وقد يُخزّن الأرشيف الأصلي مؤقتًا في ذاكرة التطبيق ثم يُحذف بعد المعالجة.
 
 ## الخصوصية والأمان
 
