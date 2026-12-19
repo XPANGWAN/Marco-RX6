@@ -12,6 +12,7 @@ import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.FilterOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.Locale
 
 internal data class ConsoleFtpConfig(
@@ -76,8 +77,55 @@ internal class ConsoleFtpClient private constructor(
 
     fun makeDirectory(path: String) {
         val target = FtpRemotePath.normalize(path)
-        if (!client.makeDirectory(target) && !client.changeWorkingDirectory(target)) {
-            throw IOException("تعذر إنشاء المجلد: " + client.replyString + "")
+        if (target == "/" || target == ".") return
+        if (!client.makeDirectory(target)) {
+            val previous = runCatching { client.printWorkingDirectory() }.getOrNull()
+            if (!client.changeWorkingDirectory(target)) {
+                throw IOException("تعذر إنشاء المجلد: " + client.replyString)
+            }
+            if (!previous.isNullOrBlank()) client.changeWorkingDirectory(previous)
+        }
+    }
+
+    fun ensureDirectory(path: String) {
+        val target = FtpRemotePath.normalize(path)
+        if (target == "/" || target == ".") return
+        val absolute = target.startsWith("/")
+        var current = if (absolute) "/" else "."
+        target.split('/').filter { it.isNotBlank() }.forEach { segment ->
+            current = FtpRemotePath.child(current, segment)
+            makeDirectory(current)
+        }
+    }
+
+    fun uploadStream(
+        remotePath: String,
+        input: InputStream,
+        expectedSize: Long = -1L,
+        onProgress: (transferred: Long, total: Long) -> Unit = { _, _ -> }
+    ) {
+        val target = FtpRemotePath.normalize(remotePath)
+        var transferred = 0L
+        val tracked = object : FilterInputStream(BufferedInputStream(input)) {
+            override fun read(): Int {
+                val value = super.read()
+                if (value >= 0) {
+                    transferred++
+                    onProgress(transferred, expectedSize)
+                }
+                return value
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                val count = super.read(buffer, offset, length)
+                if (count > 0) {
+                    transferred += count
+                    onProgress(transferred, expectedSize)
+                }
+                return count
+            }
+        }
+        if (!client.storeFile(target, tracked)) {
+            throw IOException("فشل إرسال الملف إلى الجهاز: " + client.replyString)
         }
     }
 
