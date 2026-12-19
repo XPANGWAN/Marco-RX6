@@ -32,8 +32,12 @@ spki_pin() {
     openssl base64 -A
 }
 
-PRIMARY_PIN="$(spki_pin "$CERT_DIR/cert-1.pem")"
-BACKUP_PIN="$(spki_pin "$CERT_DIR/cert-2.pem")"
+if ! PRIMARY_PIN="$(spki_pin "$CERT_DIR/cert-1.pem" 2>"$CERT_DIR/leaf-pin.log")" ||
+   ! BACKUP_PIN="$(spki_pin "$CERT_DIR/cert-2.pem" 2>"$CERT_DIR/backup-pin.log")"; then
+  cat "$CERT_DIR/leaf-pin.log" "$CERT_DIR/backup-pin.log" >&2 || true
+  echo "::warning::Could not derive primary and backup SPKI pins; building without certificate pins."
+  exit 0
+fi
 if [ -z "$PRIMARY_PIN" ] || [ -z "$BACKUP_PIN" ] || [ "$PRIMARY_PIN" = "$BACKUP_PIN" ]; then
   echo "::warning::Could not derive distinct primary and backup SPKI pins; building without certificate pins."
   exit 0
