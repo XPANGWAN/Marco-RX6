@@ -26,38 +26,37 @@ internal class GameDetailsBottomBarFactory(
         onEdit: () -> Unit,
         onDelete: () -> Unit
     ): LinearLayout {
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val selectedAccentId = appearance.getString(
+            AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID
+        )?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
+        val dark = isDarkMode()
+        val accent = AccentPalette.color(selectedAccentId)
+        val accentText = AccentPalette.readableAccentText(selectedAccentId, dark)
+
         val bottom = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                if (isDarkMode()) intArrayOf(Color.argb(225, 35, 38, 45), Color.argb(211, 15, 17, 22))
-                else intArrayOf(Color.argb(232, 255, 255, 255), Color.argb(216, 222, 226, 232))
-            ).apply {
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), if (isDarkMode()) Color.argb(155, 130, 138, 151) else Color.argb(165, 160, 168, 181))
-            }
+            background = MaterialGlassSurface.drawable(::dp, dark, accent, 18, 0.96f)
         }
         fun readerAction(label: String, action: () -> Unit, primary: Boolean = false) = TextView(activity).apply {
             text = label
             contentDescription = label
             textSize = 12f
-            setTextColor(if (primary) Color.rgb(20, 23, 29) else if (isDarkMode()) Color.WHITE else Color.rgb(25, 29, 36))
+            setTextColor(if (primary) AccentPalette.foregroundForColor(accent) else if (dark) Color.WHITE else Color.rgb(25, 29, 36))
             gravity = android.view.Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
-            background = if (primary) android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.argb(232, 190, 198, 210), Color.argb(215, 105, 113, 126))
-            ).apply { cornerRadius = dp(11).toFloat() } else rounded(
-                if (isDarkMode()) Color.argb(205, 35, 38, 45) else Color.argb(210, 222, 226, 232),
-                11
-            )
+            background = if (primary) android.graphics.drawable.GradientDrawable().apply {
+                setColor(accent)
+                cornerRadius = dp(11).toFloat()
+                setStroke(dp(1), AccentPalette.surface(accent, Color.WHITE, 0.22f))
+            } else MaterialGlassSurface.drawable(::dp, dark, accent, 11, 0.72f)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             minHeight = dp(48)
             if (android.os.Build.VERSION.SDK_INT >= 23) {
                 foreground = android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Color.argb(78, 190, 198, 210)),
+                    android.content.res.ColorStateList.valueOf(Color.argb(78, Color.red(accent), Color.green(accent), Color.blue(accent))),
                     null,
                     android.graphics.drawable.ColorDrawable(Color.WHITE)
                 )
