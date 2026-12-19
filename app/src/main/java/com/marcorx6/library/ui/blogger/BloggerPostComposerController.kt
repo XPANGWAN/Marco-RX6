@@ -250,7 +250,7 @@ internal class BloggerPostComposerController(
         addField(box, version)
         addField(box, format)
         val languageBadge = android.widget.TextView(activity).apply {
-            text = "🌐  " + translate("لغة المحتوى")
+            text = translate("لغة المحتوى")
             textSize = 12f
             typeface = android.graphics.Typeface.create(
                 "sans-serif-medium", android.graphics.Typeface.BOLD
