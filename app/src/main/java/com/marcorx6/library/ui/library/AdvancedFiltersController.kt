@@ -23,19 +23,24 @@ internal class AdvancedFiltersController(
         selectedGenre: String,
         selectedYear: String
     ) {
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val accentId = appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?: AccentPalette.DEFAULT_ID
+        val darkMode = AppearancePreferencesStore.isDarkMode(appearance)
+        val accentText = AccentPalette.readableAccentText(accentId, darkMode)
         val genreValues = listOf(translate("كل الأنواع")) + genres
         val yearValues = listOf(translate("كل السنوات")) + years
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(4))
         }
-        box.addView(makeText(translate("نوع اللعبة"), 12f, red, true))
+        box.addView(makeText(translate("نوع اللعبة"), 12f, accentText, true))
         val genreSpinner = Spinner(activity).apply {
             adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, genreValues)
             setSelection(genreValues.indexOf(selectedGenre.takeIf { it.isNotBlank() } ?: translate("كل الأنواع")).coerceAtLeast(0))
         }
         box.addView(genreSpinner)
-        box.addView(makeText(translate("سنة الإصدار"), 12f, red, true).apply { setPadding(0, dp(12), 0, 0) })
+        box.addView(makeText(translate("سنة الإصدار"), 12f, accentText, true).apply { setPadding(0, dp(12), 0, 0) })
         val yearSpinner = Spinner(activity).apply {
             adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, yearValues)
             setSelection(yearValues.indexOf(selectedYear.takeIf { it.isNotBlank() } ?: translate("كل السنوات")).coerceAtLeast(0))
