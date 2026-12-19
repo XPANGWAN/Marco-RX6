@@ -812,32 +812,21 @@ internal class MainLibraryInterfaceController(
                 background = null
                 elevation = 0f
             }
-            val featuredIcon = FrameLayout(context).apply {
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(red, accentShade())
-                ).apply { cornerRadius = dp(15).toFloat() }
-                addView(ImageView(context).apply {
-                    setImageResource(R.drawable.ic_nav_home)
-                    imageTintList = android.content.res.ColorStateList.valueOf(AccentPalette.foregroundForColor(red))
-                    scaleType = ImageView.ScaleType.CENTER_INSIDE
-                    contentDescription = null
-                }, FrameLayout.LayoutParams(dp(25), dp(25), Gravity.CENTER))
+            val featuredIcon = ImageView(context).apply {
+                setImageResource(R.drawable.ic_nav_home)
+                imageTintList = android.content.res.ColorStateList.valueOf(red)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = null
             }
-            popularHeader.addView(featuredIcon, LinearLayout.LayoutParams(dp(44), dp(44)))
+            popularHeader.addView(featuredIcon, LinearLayout.LayoutParams(dp(26), dp(26)))
             val featuredTitles = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), 0, dp(4), 0)
             }
-            featuredTitles.addView(makeText("MARCO RX6", 10f, muted, true).apply {
-                letterSpacing = 0.12f
-                textDirection = View.TEXT_DIRECTION_LTR
-            })
-            featuredTitles.addView(makeText(tr("الألعاب الأكثر شعبية"), 17f, silver, true).apply {
+            featuredTitles.addView(makeText(tr("الألعاب الأكثر شعبية"), 20f, silver, true).apply {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, dp(3), 0, 0)
             })
             popularHeader.addView(featuredTitles, LinearLayout.LayoutParams(0, -2, 1f))
             root.addView(popularHeader, LinearLayout.LayoutParams(-1, -2).apply {
@@ -875,14 +864,14 @@ internal class MainLibraryInterfaceController(
                     card.pivotX = card.width / 2f
                     card.pivotY = card.height * 0.48f
                     card.cameraDistance = dp(1400).toFloat()
-                    card.rotationY = -relative * 22f
-                    card.rotationX = depth * 2.5f
-                    card.scaleX = 1f - depth * 0.105f
-                    card.scaleY = 1f - depth * 0.105f
-                    card.translationY = depth * dp(9).toFloat() - (1f - depth) * dp(3).toFloat()
-                    card.translationZ = (dp(10) * (1f - depth))
-                    card.elevation = (dp(7) + dp(9) * (1f - depth)).toFloat()
-                    card.alpha = 1f - depth * 0.16f
+                    card.rotationY = 0f
+                    card.rotationX = 0f
+                    card.scaleX = 1f - depth * 0.045f
+                    card.scaleY = 1f - depth * 0.045f
+                    card.translationY = depth * dp(4).toFloat() - (1f - depth) * dp(2).toFloat()
+                    card.translationZ = (dp(4) * (1f - depth))
+                    card.elevation = (dp(5) + dp(4) * (1f - depth)).toFloat()
+                    card.alpha = 1f - depth * 0.08f
                 }
             }
 
