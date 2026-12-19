@@ -54,7 +54,7 @@ internal class ConsoleFtpClient private constructor(
         val remotePath = FtpRemotePath.normalize(path)
         val entries = client.listFiles(remotePath)
         if (entries.isEmpty() && !FTPReply.isPositiveCompletion(client.replyCode)) {
-            throw IOException("تعذر قراءة المجلد: \${client.replyString}")
+            throw IOException("تعذر قراءة المجلد: " + client.replyString + "")
         }
         return entries.asSequence()
             .filterNot { it.name == "." || it.name == ".." }
@@ -77,25 +77,25 @@ internal class ConsoleFtpClient private constructor(
     fun makeDirectory(path: String) {
         val target = FtpRemotePath.normalize(path)
         if (!client.makeDirectory(target) && !client.changeWorkingDirectory(target)) {
-            throw IOException("تعذر إنشاء المجلد: \${client.replyString}")
+            throw IOException("تعذر إنشاء المجلد: " + client.replyString + "")
         }
     }
 
     fun deleteFile(path: String) {
         val target = FtpRemotePath.normalize(path)
-        if (!client.deleteFile(target)) throw IOException("تعذر حذف الملف: \${client.replyString}")
+        if (!client.deleteFile(target)) throw IOException("تعذر حذف الملف: " + client.replyString + "")
     }
 
     fun deleteEmptyDirectory(path: String) {
         val target = FtpRemotePath.normalize(path)
         require(target != "/" && target != ".") { "لا يمكن حذف جذر خادم FTP" }
-        if (!client.removeDirectory(target)) throw IOException("تعذر حذف المجلد: \${client.replyString}")
+        if (!client.removeDirectory(target)) throw IOException("تعذر حذف المجلد: " + client.replyString + "")
     }
 
     fun rename(source: String, destination: String) {
         val from = FtpRemotePath.normalize(source)
         val to = FtpRemotePath.normalize(destination)
-        if (!client.rename(from, to)) throw IOException("تعذر إعادة تسمية العنصر: \${client.replyString}")
+        if (!client.rename(from, to)) throw IOException("تعذر إعادة تسمية العنصر: " + client.replyString + "")
     }
 
     fun uploadFile(
@@ -126,7 +126,7 @@ internal class ConsoleFtpClient private constructor(
                     return count
                 }
             }
-            if (!client.storeFile(target, tracked)) throw IOException("فشل رفع الملف: \${client.replyString}")
+            if (!client.storeFile(target, tracked)) throw IOException("فشل رفع الملف: " + client.replyString + "")
         }
     }
 
@@ -156,7 +156,7 @@ internal class ConsoleFtpClient private constructor(
             }
             if (!client.retrieveFile(source, tracked)) {
                 localFile.delete()
-                throw IOException("فشل تنزيل الملف من الجهاز: \${client.replyString}")
+                throw IOException("فشل تنزيل الملف من الجهاز: " + client.replyString + "")
             }
         }
     }
@@ -179,10 +179,10 @@ internal class ConsoleFtpClient private constructor(
             try {
                 ftp.connect(config.host.trim(), config.port)
                 if (!FTPReply.isPositiveCompletion(ftp.replyCode)) {
-                    throw IOException("رفض خادم FTP الاتصال: \${ftp.replyString}")
+                    throw IOException("رفض خادم FTP الاتصال: " + ftp.replyString + "")
                 }
                 if (!ftp.login(config.username, config.password)) {
-                    throw IOException("فشل تسجيل الدخول إلى FTP: \${ftp.replyString}")
+                    throw IOException("فشل تسجيل الدخول إلى FTP: " + ftp.replyString + "")
                 }
                 if (config.passiveMode) ftp.enterLocalPassiveMode() else ftp.enterLocalActiveMode()
                 if (!ftp.setFileType(FTP.BINARY_FILE_TYPE)) {
