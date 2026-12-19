@@ -29,7 +29,7 @@ internal class SoftBlurImageView @JvmOverloads constructor(
         blurTask?.cancel(true)
         if (bitmap == null || bitmap.isRecycled) {
             mainHandler.post {
-                if (requestGeneration.get() == generation) super.setImageBitmap(bitmap)
+                if (requestGeneration.get() == generation) displayBitmap(bitmap)
             }
             return
         }
@@ -49,7 +49,7 @@ internal class SoftBlurImageView @JvmOverloads constructor(
             if (completed != null) {
                 mainHandler.post {
                     if (requestGeneration.get() == generation && !completed.isRecycled) {
-                        super.setImageBitmap(completed)
+                        displayBitmap(completed)
                     } else if (!completed.isRecycled) {
                         completed.recycle()
                     }
@@ -75,7 +75,7 @@ internal class SoftBlurImageView @JvmOverloads constructor(
         }
     }
 
-    private fun createBlurredBitmap(bitmap: Bitmap): Bitmap {
+    private fun displayBitmap(bitmap: Bitmap?) {\n        super.setImageBitmap(bitmap)\n    }\n\n    private fun createBlurredBitmap(bitmap: Bitmap): Bitmap {
         val maxDimension = 256
         val sourceWidth = bitmap.width.coerceAtLeast(1)
         val sourceHeight = bitmap.height.coerceAtLeast(1)
