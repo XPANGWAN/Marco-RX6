@@ -197,7 +197,6 @@ internal class AppearanceUiFactory(
         button.background = if (primary) {
             GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, primaryStops).apply {
                 cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.argb(220, Color.red(red()), Color.green(red()), Color.blue(red())))
             }
         } else {
             MaterialGlassSurface.drawable(dp, isDarkMode(), red(), 16, 0.78f)

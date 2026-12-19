@@ -232,7 +232,6 @@ internal class BloggerPostComposerController(
                         android.graphics.Color.blue(color)
                     )
                 })
-                setStroke(dp(1), red())
             }
             contentDescription = translate("شارة لغة المحتوى")
         }
