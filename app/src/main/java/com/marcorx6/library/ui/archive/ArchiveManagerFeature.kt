@@ -87,7 +87,21 @@ internal class ArchiveManagerFeature(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(button("رجوع") { onBack() })
+        header.addView(android.widget.ImageView(activity).apply {
+            setImageResource(com.marcorx6.library.R.drawable.ic_action_back)
+            imageTintList = android.content.res.ColorStateList.valueOf(accent())
+            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            contentDescription = translate("رجوع")
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            isClickable = true
+            isFocusable = true
+            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(android.graphics.Color.argb(72, android.graphics.Color.red(accent()), android.graphics.Color.green(accent()), android.graphics.Color.blue(accent()))),
+                null,
+                android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE)
+            )
+            setOnClickListener { onBack() }
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
         header.addView(text("فك ضغط الملفات", 21f, foreground(), true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
