@@ -501,6 +501,10 @@ internal class MainLibraryInterfaceController(
     }
 
     private fun showCategoryPlatforms(sectionId: String, title: String) {
+        val appearance = AppearancePreferencesStore.appearance(context)
+        val selectedAccentId = appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
+        val accentText = AccentPalette.readableAccentText(selectedAccentId, isDarkMode())
         val snapshot = games()
         val available = LibrarySectionCatalog.platforms.filter { platform ->
             platform.sections.any { it.id == sectionId }
@@ -518,7 +522,7 @@ internal class MainLibraryInterfaceController(
         header.addView(TextView(context).apply {
             text = tr("رجوع")
             textSize = 12f
-            setTextColor(red)
+            setTextColor(accentText)
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = rounded(panel, 14)
