@@ -108,7 +108,7 @@ internal class StorageSettingsController(
                 darkMode = dark,
                 accent = silverAccent,
                 cornerRadius = 20,
-                strength = 0.94f
+                strength = 0.78f
             )
         }
         val total = TextView(activity).apply {
@@ -140,7 +140,7 @@ internal class StorageSettingsController(
                 darkMode = dark,
                 accent = silverAccent,
                 cornerRadius = 20,
-                strength = 0.94f
+                strength = 0.78f
             )
         }
         downloadLocationCard.addView(TextView(activity).apply {
@@ -179,7 +179,7 @@ internal class StorageSettingsController(
                 darkMode = dark,
                 accent = silverAccent,
                 cornerRadius = 20,
-                strength = 0.94f
+                strength = 0.78f
             )
         }
         cacheCard.addView(TextView(activity).apply {

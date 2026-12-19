@@ -95,7 +95,7 @@ internal class ArchiveManagerFeature(
         val intro = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 18, 0.96f)
+            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 18, 0.78f)
         }
         intro.addView(text("ZIP • 7Z • RAR", 18f, foreground(), true))
         intro.addView(text("يدعم كلمات المرور والأرشيفات المقسّمة. عند اختيار الأجزاء، حدّد جميع ملفات الأرشيف الواحد معاً.", 12f, muted()),
@@ -131,7 +131,7 @@ internal class ArchiveManagerFeature(
         val directCard = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(13), dp(13), dp(13))
-            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 18, 0.94f)
+            background = MaterialGlassSurface.drawable(dp, Color.luminance(bg()) < 0.5f, accent(), 18, 0.78f)
         }
         directCard.addView(text("فك الضغط مباشرة إلى PS4 أو PS5", 16f, foreground(), true))
         directCard.addView(text("لن تُحفظ الملفات الناتجة على الهاتف؛ قد يحتاج التطبيق إلى تخزين مؤقت للأرشيف الأصلي ثم يحذفه بعد الانتهاء.", 11f, muted()),

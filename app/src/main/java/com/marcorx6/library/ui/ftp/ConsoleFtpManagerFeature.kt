@@ -76,7 +76,7 @@ internal class ConsoleFtpManagerFeature(
         darkMode = isDarkMode(),
         accent = accent(),
         cornerRadius = 17,
-        strength = 0.96f
+        strength = 0.78f
     )
 
     private fun button(label: String, action: () -> Unit): TextView =
