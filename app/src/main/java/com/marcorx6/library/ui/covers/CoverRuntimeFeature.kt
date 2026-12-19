@@ -4,6 +4,8 @@ import com.marcorx6.library.ui.*
 
 import android.content.Context
 import android.widget.ImageView
+import android.view.View
+import android.view.ViewGroup
 import com.marcorx6.library.data.CoverRepository
 import com.marcorx6.library.data.Game
 import com.marcorx6.library.network.BloggerFeedParser
@@ -38,6 +40,18 @@ internal class CoverRuntimeFeature(
         displayController.load(image, localPath, imageUrl)
 
     fun stableCacheName(value: String): String = repository.stableCacheName(value)
+
+    fun restoreAttachedCovers(root: View) {
+        fun visit(view: View) {
+            if (!view.isAttachedToWindow || !view.isShown) return
+            if (view is ImageView) {
+                displayController.restore(view)
+            } else if (view is ViewGroup) {
+                for (index in 0 until view.childCount) visit(view.getChildAt(index))
+            }
+        }
+        visit(root)
+    }
 
     fun trimMemory(level: Int) = repository.trimMemory(level)
 
