@@ -3,6 +3,14 @@ package com.marcorx6.library.ui
 /** Centralized static translations for the app interface. */
 internal object LanguageTranslator {
     private val translations = mapOf(
+            "نقل إلى مسار" to listOf("Move to path", "Déplacer vers un chemin", "Mover a una ruta"),
+            "مسار الوجهة الكامل" to listOf("Full destination path", "Chemin de destination complet", "Ruta de destino completa"),
+            "أدخل مسار الوجهة الكامل على الجهاز" to listOf("Enter the full destination path on the console", "Saisissez le chemin de destination complet sur la console", "Introduce la ruta de destino completa en la consola"),
+            "نقل" to listOf("Move", "Déplacer", "Mover"),
+            "تم نقل العنصر" to listOf("Item moved", "Élément déplacé", "Elemento movido"),
+            "مسار الوجهة غير صالح" to listOf("Destination path is invalid", "Le chemin de destination est invalide", "La ruta de destino no es válida"),
+            "لا يمكن نقل مجلد إلى داخل نفسه" to listOf("A folder cannot be moved inside itself", "Un dossier ne peut pas être déplacé dans lui-même", "No se puede mover una carpeta dentro de sí misma"),
+            "تعذر نقل العنصر" to listOf("Could not move item", "Impossible de déplacer l’élément", "No se pudo mover el elemento"),
             "اسم الملف غير صالح" to listOf("Invalid file name", "Nom de fichier invalide", "Nombre de archivo no válido"),
             "تعذر بدء رفع الملف" to listOf("Could not start file upload", "Impossible de démarrer l’envoi du fichier", "No se pudo iniciar la carga del archivo"),
             "تعذر بدء رفع المجلد" to listOf("Could not start folder upload", "Impossible de démarrer l’envoi du dossier", "No se pudo iniciar la carga de la carpeta"),
