@@ -3,6 +3,7 @@ package com.marcorx6.library.ui.ftp
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
+import android.net.Uri
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -45,7 +46,9 @@ internal class ConsoleFtpManagerFeature(
     private val applyMotionPreferences: (View) -> Unit,
     private val onBack: () -> Unit,
     private val launchUploadPicker: () -> Unit,
-    private val launchDownloadPicker: (remotePath: String, suggestedName: String) -> Unit
+    private val launchDownloadPicker: (remotePath: String, suggestedName: String) -> Unit,
+    private val launchUploadFolderPicker: () -> Unit,
+    private val launchDownloadFolderPicker: (remotePath: String, suggestedName: String) -> Unit
 ) : Closeable {
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Marco-FTP").apply { isDaemon = true }
@@ -175,6 +178,7 @@ internal class ConsoleFtpManagerFeature(
         }
         tools.addView(button("مجلد جديد") { promptNewFolder() })
         tools.addView(button("رفع ملف") { launchUploadPicker() }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+        tools.addView(button("رفع مجلد") { launchUploadFolderPicker() }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         browserCard.addView(tools, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
         listContainer = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         browserCard.addView(listContainer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -219,6 +223,29 @@ internal class ConsoleFtpManagerFeature(
             setStatus("بدأ تنزيل الملف في الخلفية: ${FtpRemotePath.name(remotePath)}")
         }.onFailure {
             toast(it.message ?: "تعذر بدء تنزيل الملف")
+        }
+    }
+
+
+    fun onUploadFolderPicked(uri: Uri) {
+        val config = currentConfig() ?: return
+        runCatching {
+            ConsoleFtpTransferService.startUploadTree(activity, config, uri, currentPath)
+        }.onSuccess {
+            setStatus("بدأ رفع المجلد في الخلفية إلى $currentPath")
+        }.onFailure {
+            toast(it.message ?: "تعذر بدء رفع المجلد")
+        }
+    }
+
+    fun onDownloadFolderDestinationPicked(uri: Uri, remotePath: String) {
+        val config = currentConfig() ?: return
+        runCatching {
+            ConsoleFtpTransferService.startDownloadTree(activity, config, uri, remotePath)
+        }.onSuccess {
+            setStatus("بدأ تنزيل المجلد في الخلفية: ${FtpRemotePath.name(remotePath)}")
+        }.onFailure {
+            toast(it.message ?: "تعذر بدء تنزيل المجلد")
         }
     }
 
@@ -380,15 +407,16 @@ internal class ConsoleFtpManagerFeature(
     }
 
     private fun showEntryActions(entry: ConsoleFtpEntry) {
-        val options = if (entry.isDirectory) arrayOf("فتح", "إعادة تسمية", "حذف المجلد ومحتوياته")
+        val options = if (entry.isDirectory) arrayOf("فتح", "تنزيل المجلد إلى الهاتف", "إعادة تسمية", "حذف المجلد ومحتوياته")
             else arrayOf("تنزيل إلى الهاتف", "إعادة تسمية", "حذف")
         AlertDialog.Builder(activity)
             .setTitle(entry.name)
             .setItems(options) { _, which ->
                 when {
                     entry.isDirectory && which == 0 -> navigate(entry.path)
-                    entry.isDirectory && which == 1 -> promptRename(entry)
-                    entry.isDirectory && which == 2 -> confirmDelete(entry)
+                    entry.isDirectory && which == 1 -> launchDownloadFolderPicker(entry.path, entry.name)
+                    entry.isDirectory && which == 2 -> promptRename(entry)
+                    entry.isDirectory && which == 3 -> confirmDelete(entry)
                     !entry.isDirectory && which == 0 -> launchDownloadPicker(entry.path, entry.name)
                     !entry.isDirectory && which == 1 -> promptRename(entry)
                     !entry.isDirectory && which == 2 -> confirmDelete(entry)
