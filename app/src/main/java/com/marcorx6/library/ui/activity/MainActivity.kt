@@ -2,6 +2,7 @@
 package com.marcorx6.library.ui.activity
 
 import com.marcorx6.library.BuildConfig
+import com.marcorx6.library.security.NativeSecurityConfig
 import com.marcorx6.library.R
 
 import com.marcorx6.library.ui.appearance.AppearanceRuntimeFeature
@@ -813,13 +814,13 @@ class MainActivity : ComponentActivity() {
         }
         if (pushType == "app_update") {
             val releaseUrl = pushValue("releaseUrl")
-                ?: "https://marcorx6app.dpdns.org/#download"
+                ?: NativeSecurityConfig.officialDownloadPage().orEmpty()
             intent.removeExtra("push_type")
             intent.removeExtra("type")
             intent.removeExtra("push_releaseUrl")
             intent.removeExtra("releaseUrl")
             val uri = android.net.Uri.parse(releaseUrl)
-            if (uri.scheme == "https" && uri.host == "marcorx6app.dpdns.org") {
+            if (uri.scheme == "https" && uri.host == NativeSecurityConfig.officialHost()) {
                 window.decorView.post {
                     if (!isFinishing && !isDestroyed) {
                         try {

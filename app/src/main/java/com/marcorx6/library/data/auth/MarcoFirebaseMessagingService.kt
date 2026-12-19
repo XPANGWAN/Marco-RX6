@@ -18,6 +18,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import com.marcorx6.library.ui.LanguageTranslator
+import com.marcorx6.library.security.NativeSecurityConfig
 import com.marcorx6.library.ui.activity.MainActivity
 import com.marcorx6.library.R
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -287,7 +288,8 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
 
     private companion object {
         const val MAX_NOTIFICATION_IMAGE_BYTES = 12L * 1024L * 1024L
-        const val OFFICIAL_DOWNLOAD_URL = "https://marcorx6app.dpdns.org/#download"
+        val OFFICIAL_DOWNLOAD_URL: String
+            get() = NativeSecurityConfig.officialDownloadPage().orEmpty()
     }
 
     private fun ensureChannel(channelId: String) {

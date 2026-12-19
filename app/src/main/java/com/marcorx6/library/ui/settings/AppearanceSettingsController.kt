@@ -1,5 +1,6 @@
 package com.marcorx6.library.ui
 
+import com.marcorx6.library.security.NativeSecurityConfig
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -349,9 +350,9 @@ internal class AppearanceSettingsController(
             translate("افتح الموقع الرسمي لـ MARCO RX6 لمشاهدة أحدث إصدار وتحميله")
         ) {
             runCatching {
-                activity.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://marcorx6app.dpdns.org/"))
-                )
+                val officialSite = NativeSecurityConfig.officialSiteRoot()
+                    ?: throw IllegalStateException("Official site address is unavailable")
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(officialSite)))
             }.onFailure {
                 Toast.makeText(activity, translate("تعذر فتح الرابط"), Toast.LENGTH_SHORT).show()
             }

@@ -2,6 +2,7 @@ package com.marcorx6.library.notification
 
 import com.marcorx6.library.ui.activity.MainActivity
 import com.marcorx6.library.ui.LanguageTranslator
+import com.marcorx6.library.security.NativeSecurityConfig
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -31,7 +32,8 @@ open class BlogNotificationWorker(context: Context, params: WorkerParameters) : 
             PackageManager.PERMISSION_GRANTED
         ) return Result.success()
         return try {
-            val connection = URL(FEED_URL).openConnection() as HttpURLConnection
+            val feedUrl = NativeSecurityConfig.blogNotificationFeedUrl() ?: return Result.retry()
+            val connection = URL(feedUrl).openConnection() as HttpURLConnection
             connection.requestMethod = "GET"
             connection.connectTimeout = 15000
             connection.readTimeout = 20000
@@ -129,6 +131,5 @@ open class BlogNotificationWorker(context: Context, params: WorkerParameters) : 
     companion object {
         const val WORK_NAME = "marcorx6_blog_post_notifications"
         const val CHANNEL_ID = "marcorx6_new_posts"
-        private const val FEED_URL = "https://marcorx6app.dpdns.org/api/games?alt=json&max-results=50"
     }
 }

@@ -172,6 +172,12 @@ jobs:
               exit 1
             fi
           done
+          for DEX in $(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex$'); do
+            if unzip -p "$APK" "$DEX" | strings | grep -Fq "marcorx6app.dpdns.org"; then
+              echo "Plaintext first-party endpoint found in DEX ($DEX)" >&2
+              exit 1
+            fi
+          done
 
       - name: Verify runtime payload integrity manifest
         run: python3 tools/generate_native_integrity.py --verify

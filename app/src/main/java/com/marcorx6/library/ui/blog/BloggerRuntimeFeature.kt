@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.marcorx6.library.data.Game
 import com.marcorx6.library.network.BloggerFeedClient
+import com.marcorx6.library.security.NativeSecurityConfig
 import com.marcorx6.library.data.GameLibraryStore
 import java.util.concurrent.ExecutorService
 
@@ -23,7 +24,7 @@ internal class BloggerRuntimeFeature(
     currentBlogId: () -> String,
     setAdmin: (Boolean) -> Unit,
     isAdminSession: () -> Boolean,
-    private val feedUrl: String = "https://marcorx6app.dpdns.org/api/games?alt=json&max-results=100",
+    private val feedUrl: String = NativeSecurityConfig.bloggerFeedUrl().orEmpty(),
     private val postToUi: (() -> Unit) -> Unit,
     refreshUi: () -> Unit,
     private val merge: (List<Game>) -> Pair<Int, Int>,

@@ -1,6 +1,7 @@
 package com.marcorx6.library.ui.auth
 
 import com.marcorx6.library.AppDiagnostics
+import com.marcorx6.library.security.NativeSecurityConfig
 
 import android.app.Activity
 import android.content.Intent
@@ -1458,7 +1459,7 @@ internal class FirebaseAccountController(
                             }
                             "app_update" -> {
                                 val releaseUrl = item.getString("releaseUrl").orEmpty()
-                                if (releaseUrl == "https://marcorx6app.dpdns.org/#download") {
+                                if (releaseUrl == NativeSecurityConfig.officialDownloadPage()) {
                                     try {
                                         activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(releaseUrl)))
                                     } catch (_: Exception) {

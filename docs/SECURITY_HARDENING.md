@@ -8,7 +8,7 @@ This document describes the security controls added to the Android application a
 - Additional keep rules preserve the existing WorkManager worker entry points and the JNI bridge required by the native security library.
 - The Android NDK builds `libmarco_security.so` for the app's supported ARM ABIs.
 - The release signing certificate's SHA-256 digest is embedded in native code. CI verifies that the configured digest matches the APK signing certificate before accepting the build.
-- The official update API URL and website URL are stored as XOR-obfuscated native byte arrays and decoded only when requested at runtime. These are public endpoints, not secret credentials.
+- The official update API, public Blogger feed proxy, notification feed, website URL and official host validation value are stored as XOR-obfuscated native byte arrays and decoded only when requested at runtime. CI checks that these first-party host strings do not remain in DEX or native-library plaintext. These are public endpoints, not secret credentials.
 
 ## Runtime checks
 
