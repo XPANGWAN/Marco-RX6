@@ -777,6 +777,9 @@ internal class MainLibraryInterfaceController(
             textDirection = if (currentLanguage() == "ar") View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
             setPadding(dp(12), dp(8), dp(12), dp(104))
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            // Allow the featured backdrop to bleed beyond the content padding.
+            clipChildren = false
+            clipToPadding = false
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val safeTop = insets.getInsets(
@@ -870,50 +873,54 @@ internal class MainLibraryInterfaceController(
                     ))
                 }
             }
-            fun blendBackdropColor(alpha: Int): Int = Color.argb(
-                alpha.coerceIn(0, 255),
-                Color.red(bg),
-                Color.green(bg),
-                Color.blue(bg)
-            )
-            val popularBackdropScrim = View(context).apply {
-                // Fade into the ACTUAL active page color on every edge. The horizontal
-                // layer removes the visible side seams; the vertical layer blends the
-                // lower edge into the content below instead of ending as a dark panel.
-                val verticalFade = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(
-                        Color.TRANSPARENT,
-                        blendBackdropColor(34),
-                        blendBackdropColor(92),
-                        blendBackdropColor(156),
-                        bg
+            val popularBackdropScrim = object : View(context) {
+                private val fadePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                private val edgeFade = dp(72).toFloat()
+
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    super.onDraw(canvas)
+                    val w = width.toFloat()
+                    val h = height.toFloat()
+                    if (w <= 0f || h <= 0f) return
+
+                    // Four independent edge fades avoid seams caused by stacking
+                    // full-size horizontal and vertical gradient rectangles.
+                    fadePaint.shader = android.graphics.LinearGradient(
+                        0f, 0f, 0f, edgeFade,
+                        bg, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP
                     )
-                )
-                val horizontalFade = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(
-                        bg,
-                        blendBackdropColor(150),
-                        Color.TRANSPARENT,
-                        Color.TRANSPARENT,
-                        blendBackdropColor(150),
-                        bg
+                    canvas.drawRect(0f, 0f, w, edgeFade.coerceAtMost(h), fadePaint)
+
+                    fadePaint.shader = android.graphics.LinearGradient(
+                        0f, h - edgeFade, 0f, h,
+                        Color.TRANSPARENT, bg, android.graphics.Shader.TileMode.CLAMP
                     )
-                )
-                background = android.graphics.drawable.LayerDrawable(
-                    arrayOf(verticalFade, horizontalFade)
-                )
+                    canvas.drawRect(0f, (h - edgeFade).coerceAtLeast(0f), w, h, fadePaint)
+
+                    fadePaint.shader = android.graphics.LinearGradient(
+                        0f, 0f, edgeFade, 0f,
+                        bg, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect(0f, 0f, edgeFade.coerceAtMost(w), h, fadePaint)
+
+                    fadePaint.shader = android.graphics.LinearGradient(
+                        w - edgeFade, 0f, w, 0f,
+                        Color.TRANSPARENT, bg, android.graphics.Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect((w - edgeFade).coerceAtLeast(0f), 0f, w, h, fadePaint)
+                    fadePaint.shader = null
+                }
+            }.apply {
+                setWillNotDraw(false)
             }
-            // Give the backdrop a fixed, content-driven height. Image loaders can swap
-            // covers with different intrinsic dimensions without resizing the section.
-            // Negative margins provide a small bleed so the blur reaches the page edges.
-            val backdropBleedY = dp(18)
+            // Extend the artwork beyond all four edges; parent clipping is disabled
+            // only along this page's content path.
+            val backdropBleed = dp(72)
             fun backdropLayoutParams() = FrameLayout.LayoutParams(-1, dp(1)).apply {
-                leftMargin = -dp(16)
-                rightMargin = -dp(16)
-                topMargin = -backdropBleedY
-                bottomMargin = -backdropBleedY
+                leftMargin = -backdropBleed
+                rightMargin = -backdropBleed
+                topMargin = -backdropBleed
+                bottomMargin = -backdropBleed
             }
             popularSection.addView(popularBackdrop, backdropLayoutParams())
             popularSection.addView(popularBackdropScrim, backdropLayoutParams())
@@ -1108,7 +1115,7 @@ internal class MainLibraryInterfaceController(
             fun syncPopularBackdropBounds() {
                 val contentHeight = popularContent.height
                 if (contentHeight <= 0) return
-                val stableHeight = contentHeight + backdropBleedY * 2
+                val stableHeight = contentHeight + backdropBleed * 2
                 listOf(popularBackdrop, popularBackdropScrim).forEach { backdropLayer ->
                     val params = backdropLayer.layoutParams as? FrameLayout.LayoutParams ?: return@forEach
                     if (params.height != stableHeight) {
@@ -1303,6 +1310,7 @@ internal class MainLibraryInterfaceController(
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             clipToPadding = false
+            clipChildren = false
             // Reserve room for the floating dock so the final game card and actions
             // remain reachable instead of being hidden underneath it.
             setPadding(0, 0, 0, dp(84))
