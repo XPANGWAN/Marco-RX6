@@ -80,6 +80,8 @@ internal class MainLibraryFeature(
         showGameDialog = showGameDialog,
         showProfile = showProfile,
         showDownloads = showDownloads,
+        showFtpManager = showFtpManager,
+        showArchiveExtractor = showArchiveExtractor,
         loadCover = loadCover,
         showDetails = showDetails,
         applyTypography = applyTypography,
