@@ -317,23 +317,13 @@ internal class GameLibraryRenderer(
                 val buildCard = {
                 val card = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
-                    val surface = GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        if (isDarkMode()) intArrayOf(
-                            AccentPalette.surface(Color.rgb(35, 38, 45), red, 0.13f),
-                            AccentPalette.surface(Color.rgb(15, 17, 22), red, 0.10f)
-                        ) else intArrayOf(
-                            AccentPalette.surface(Color.rgb(250, 251, 253), red, 0.07f),
-                            AccentPalette.surface(Color.rgb(238, 241, 246), red, 0.10f)
-                        )
-                    ).apply {
-                        cornerRadius = dp(18).toFloat()
-                        setStroke(
-                            dp(1),
-                            if (isDarkMode()) AccentPalette.surface(Color.rgb(130, 138, 151), red, 0.38f)
-                            else AccentPalette.surface(Color.rgb(160, 168, 181), red, 0.34f)
-                        )
-                    }
+                    val surface = MaterialGlassSurface.drawable(
+                        dp = dp,
+                        darkMode = isDarkMode(),
+                        accent = red,
+                        cornerRadius = 18,
+                        strength = 1f
+                    )
                     background = android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(
                             Color.argb(if (isDarkMode()) 86 else 62, Color.red(red), Color.green(red), Color.blue(red))
