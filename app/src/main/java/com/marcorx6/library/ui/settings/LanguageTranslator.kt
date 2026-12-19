@@ -3,6 +3,10 @@ package com.marcorx6.library.ui
 /** Centralized static translations for the app interface. */
 internal object LanguageTranslator {
     private val translations = mapOf(
+            "استكشف المكتبة" to listOf("Explore the library", "Explorer la bibliothèque", "Explorar la biblioteca"),
+            "اختر المنصة" to listOf("Choose a platform", "Choisir une plateforme", "Elegir una plataforma"),
+            "تحميل اللعبة الآن" to listOf("Download game now", "Télécharger le jeu", "Descargar el juego"),
+            "روابط بديلة" to listOf("Alternative links", "Liens alternatifs", "Enlaces alternativos"),
             "بيانات الحفظ" to listOf("Save Data", "Données de sauvegarde", "Datos guardados"),
             "ملفات الحفظ" to listOf("Save files", "Fichiers de sauvegarde", "Archivos guardados"),
             "التطبيقات والأدوات" to listOf("Apps & Tools", "Applications et outils", "Aplicaciones y herramientas"),
