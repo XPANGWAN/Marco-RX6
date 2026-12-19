@@ -49,26 +49,29 @@ internal class ConsoleFtpTransferService : Service() {
             startForeground(NOTIFICATION_ID, initial)
         }
 
-        if (intent?.action == ACTION_UPLOAD_FILE || intent?.action == ACTION_DOWNLOAD_FILE) {
+        if (intent != null && (intent.action == ACTION_UPLOAD_FILE || intent.action == ACTION_DOWNLOAD_FILE)) {
+            val transferIntent = intent
+            val isUpload = transferIntent.action == ACTION_UPLOAD_FILE
             val config = ConsoleFtpConfig(
-                host = intent.getStringExtra(EXTRA_HOST).orEmpty(),
-                port = intent.getIntExtra(EXTRA_PORT, 2121),
-                username = intent.getStringExtra(EXTRA_USERNAME).orEmpty(),
-                password = intent.getStringExtra(EXTRA_FTP_PASSWORD).orEmpty()
+                host = transferIntent.getStringExtra(EXTRA_HOST).orEmpty(),
+                port = transferIntent.getIntExtra(EXTRA_PORT, 2121),
+                username = transferIntent.getStringExtra(EXTRA_USERNAME).orEmpty(),
+                password = transferIntent.getStringExtra(EXTRA_FTP_PASSWORD).orEmpty()
             )
-            val remotePath = intent.getStringExtra(EXTRA_REMOTE_PATH).orEmpty()
-            val destinationUri = intent.getStringExtra(EXTRA_FILE_URI).orEmpty()
+            val remotePath = transferIntent.getStringExtra(EXTRA_REMOTE_PATH).orEmpty()
+            val destinationUri = transferIntent.getStringExtra(EXTRA_FILE_URI).orEmpty()
             executor.execute {
                 var client: ConsoleFtpClient? = null
                 try {
                     require(destinationUri.isNotBlank() && remotePath.isNotBlank()) { "Missing file transfer details" }
                     config.validate()
-                    client = ConsoleFtpClient.connect(config)
+                    val ftpClient = ConsoleFtpClient.connect(config)
+                    client = ftpClient
                     val uri = Uri.parse(destinationUri)
-                    if (intent.action == ACTION_UPLOAD_FILE) {
+                    if (isUpload) {
                         contentResolver.openInputStream(uri).use { input ->
                             if (input == null) throw IllegalStateException("Could not read selected phone file")
-                            client.uploadStream(remotePath, input) { transferred, total ->
+                            ftpClient.uploadStream(remotePath, input) { transferred, total ->
                                 updateByteProgress(transferred, total, remotePath)
                             }
                         }
@@ -76,7 +79,7 @@ internal class ConsoleFtpTransferService : Service() {
                     } else {
                         contentResolver.openOutputStream(uri, "w").use { output ->
                             if (output == null) throw IllegalStateException("Could not write selected phone destination")
-                            client.downloadStream(remotePath, output) { transferred, total ->
+                            ftpClient.downloadStream(remotePath, output) { transferred, total ->
                                 updateByteProgress(transferred, total, remotePath)
                             }
                         }
@@ -117,8 +120,9 @@ internal class ConsoleFtpTransferService : Service() {
                 val temp = File(tempDirectory)
                 require(archive.isFile && archive.canRead()) { "Archive file is not accessible" }
                 config.validate()
-                client = ConsoleFtpClient.connect(config)
-                val result = engine.extractToFtp(archive, client, remoteDirectory, archivePassword) { completed, total, current ->
+                val ftpClient = ConsoleFtpClient.connect(config)
+                client = ftpClient
+                val result = engine.extractToFtp(archive, ftpClient, remoteDirectory, archivePassword) { completed, total, current ->
                     updateProgress(completed, total, current)
                 }
                 finishWithNotification(
