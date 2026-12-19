@@ -31,6 +31,12 @@ internal class SoftBlurImageView @JvmOverloads constructor(
     }
 
     override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) {
+        // ImageView.setImageBitmap delegates to setImageDrawable internally.
+        // Let that final cropped bitmap reach the platform implementation directly.
+        if (applyingViewportBitmap) {
+            super.setImageDrawable(drawable)
+            return
+        }
         if (drawable == null) {
             sourceBitmap = null
             super.setImageDrawable(null)
