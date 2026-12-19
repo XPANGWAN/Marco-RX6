@@ -50,7 +50,13 @@ internal object AccentPalette {
     /** Return an accent-hued foreground that meets WCAG AA against the app's neutral surface. */
     fun readableAccentText(id: String = DEFAULT_ID, darkMode: Boolean): Int {
         val accent = color(id)
-        val referenceSurface = if (darkMode) Color.rgb(48, 54, 65) else Color.rgb(246, 248, 251)
+        val referenceSurface = if (darkMode) {
+            // Compare against the brightest possible shared glass layer so accent
+            // labels remain readable across every card strength and Android mode.
+            surface(Color.rgb(48, 54, 65), accent, 0.15f, id)
+        } else {
+            surface(Color.WHITE, accent, 0.09f, id)
+        }
         fun channel(value: Int): Double {
             val normalized = value / 255.0
             return if (normalized <= 0.04045) normalized / 12.92
