@@ -821,7 +821,7 @@ internal class MainLibraryInterfaceController(
                 elevation = 0f
             }
             val featuredIcon = ImageView(context).apply {
-                setImageResource(R.drawable.ic_nav_home)
+                setImageResource(R.drawable.ic_section_games)
                 imageTintList = android.content.res.ColorStateList.valueOf(red)
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                 contentDescription = null
