@@ -110,8 +110,7 @@ internal class GameDownloadLinksViewFactory(
                     setTypeface(null, Typeface.BOLD)
                     background = MaterialGlassSurface.drawable(
                         dp = dp,
-                        darkMode = activity.getSharedPreferences("app_settings", Activity.MODE_PRIVATE)
-                            .getBoolean("dark_mode", true),
+                        darkMode = Color.luminance(panel()) < 0.5f,
                         accent = red(),
                         cornerRadius = 12,
                         strength = 0.78f
