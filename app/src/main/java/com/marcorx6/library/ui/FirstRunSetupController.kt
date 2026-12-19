@@ -75,7 +75,7 @@ internal class FirstRunSetupController(
             gravity = Gravity.CENTER_VERTICAL
         }
         val brand = makeText("MARCO", 13f, if (darkMode) Color.WHITE else Color.rgb(25, 29, 36), true).apply { letterSpacing = 0.12f }
-        val stepCount = makeText("1 / ${steps.size}", 11f, activeAccent, true)
+        val stepCount = makeText("1 / ${steps.size}", 11f, AccentPalette.readableAccentText(accentKey, darkMode), true)
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(stepCount)
         root.addView(top)
