@@ -25,7 +25,7 @@ internal class CoverDisplayController(
             image.imageTintList = android.content.res.ColorStateList.valueOf(
                 android.graphics.Color.rgb(145, 153, 166)
             )
-            image.setImageResource(android.R.drawable.ic_menu_gallery)
+            image.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
             return
         }
 
@@ -46,7 +46,7 @@ internal class CoverDisplayController(
         // Clearing it here causes a visible gallery-icon flash whenever the user
         // swipes between images in the full-screen article viewer.
         if (image.drawable == null) {
-            image.setImageResource(android.R.drawable.ic_menu_gallery)
+            image.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
         }
         loadBitmap(localPath, resolvedImageUrl) { bitmap ->
             if (image.tag === state) {

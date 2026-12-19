@@ -60,7 +60,7 @@ internal class GameDetailsIdentityViewFactory(
         if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
             loadCover(cover, game.coverLocalPath, game.coverUrl)
         } else {
-            cover.setImageResource(android.R.drawable.ic_menu_gallery)
+            cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
         }
         gameCard.addView(cover, LinearLayout.LayoutParams(dp(112), dp(168)))
 

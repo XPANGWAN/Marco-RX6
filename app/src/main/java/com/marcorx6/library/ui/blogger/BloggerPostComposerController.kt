@@ -391,7 +391,7 @@ internal class BloggerPostComposerController(
             setPadding(dp(4), dp(4), dp(4), dp(10))
         }
         val back = ImageView(activity).apply {
-            setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+            setImageResource(com.marcorx6.library.R.drawable.ic_action_close)
             contentDescription = translate("الرجوع من استوديو النشر")
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = MaterialGlassSurface.drawable(dp, isNight, red(), 14, 0.78f)
@@ -408,10 +408,10 @@ internal class BloggerPostComposerController(
             setPadding(0, dp(10), 0, 0)
         }
         val previewButton = makeAction("معاينة").apply {
-            setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_view, 0, 0, 0)
+            setCompoundDrawablesWithIntrinsicBounds(com.marcorx6.library.R.drawable.ic_action_eye, 0, 0, 0)
         }
         val publishButton = makeAction(if (existing == null) "نشر المقال" else "حفظ التعديلات", primary = true).apply {
-            setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_save, 0, 0, 0)
+            setCompoundDrawablesWithIntrinsicBounds(com.marcorx6.library.R.drawable.ic_action_save, 0, 0, 0)
         }
         actions.addView(previewButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(6) })
         actions.addView(publishButton, LinearLayout.LayoutParams(0, dp(52), 1.25f))

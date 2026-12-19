@@ -241,7 +241,7 @@ internal class FirebaseAccountController(
                 setPadding(0, dp(7), 0, dp(4))
             })
             accountNameRow.addView(ImageView(activity).apply {
-                setImageResource(android.R.drawable.ic_menu_edit)
+                setImageResource(com.marcorx6.library.R.drawable.ic_action_edit)
                 imageTintList = android.content.res.ColorStateList.valueOf(selectedAccentColor())
                 contentDescription = translate("تعديل الملف الشخصي")
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -1382,7 +1382,7 @@ internal class FirebaseAccountController(
                             if (coverLocalPath.isNotBlank() || coverImageUrl.startsWith("https://", ignoreCase = true)) {
                                 loadCover(this, coverLocalPath, coverImageUrl)
                             } else {
-                                setImageResource(android.R.drawable.ic_menu_gallery)
+                                setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
                                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                             }
                         }
@@ -2548,7 +2548,7 @@ internal class FirebaseAccountController(
         if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
             loadCover(cover, game.coverLocalPath, game.coverUrl)
         } else {
-            cover.setImageResource(android.R.drawable.ic_menu_gallery)
+            cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
             cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
         }
         card.addView(cover, LinearLayout.LayoutParams(dp(112), dp(132)))

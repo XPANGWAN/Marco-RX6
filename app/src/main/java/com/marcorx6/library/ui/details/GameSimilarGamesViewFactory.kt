@@ -73,7 +73,7 @@ internal class GameSimilarGamesViewFactory(
             if (item.coverLocalPath.isNotBlank() || item.coverUrl.isNotBlank()) {
                 loadCover(cover, item.coverLocalPath, item.coverUrl)
             } else {
-                cover.setImageResource(android.R.drawable.ic_menu_gallery)
+                cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
                 cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
             }
             val coverFrame = FrameLayout(activity).apply {

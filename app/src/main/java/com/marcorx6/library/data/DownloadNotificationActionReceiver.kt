@@ -72,12 +72,12 @@ internal class DownloadNotificationActionReceiver : BroadcastReceiver() {
             .setOnlyAlertOnce(true)
             .setContentIntent(openApp(context, id))
             .addAction(
-                android.R.drawable.ic_media_play,
+                R.drawable.ic_download_play,
                 localized(context, "استئناف"),
                 action(context, id, ACTION_RESUME)
             )
             .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
+                R.drawable.ic_download_close,
                 localized(context, "إلغاء"),
                 action(context, id, ACTION_CANCEL)
             )

@@ -46,7 +46,7 @@ internal class GameOfTheDayController(
         if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
             loadCover(cover, game.coverLocalPath, game.coverUrl)
         } else {
-            cover.setImageResource(android.R.drawable.ic_menu_gallery)
+            cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
             cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
         }
         box.addView(cover, LinearLayout.LayoutParams(-1, dp(190)))

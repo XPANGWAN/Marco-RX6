@@ -273,12 +273,12 @@ internal class ResumableDownloadWorker(
             .setProgress(100, percent, total <= 0L)
             .setContentIntent(openAppPendingIntent(applicationContext, downloadId))
             .addAction(
-                android.R.drawable.ic_media_pause,
+                R.drawable.ic_download_pause,
                 localize("إيقاف مؤقت"),
                 actionPendingIntent(applicationContext, downloadId, DownloadNotificationActionReceiver.ACTION_PAUSE)
             )
             .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
+                R.drawable.ic_download_close,
                 localize("إلغاء"),
                 actionPendingIntent(applicationContext, downloadId, DownloadNotificationActionReceiver.ACTION_CANCEL)
             )
@@ -310,12 +310,12 @@ internal class ResumableDownloadWorker(
             .setProgress(0, 0, true)
             .setContentIntent(openAppPendingIntent(applicationContext, downloadId))
             .addAction(
-                android.R.drawable.ic_media_pause,
+                R.drawable.ic_download_pause,
                 localize("إيقاف مؤقت"),
                 actionPendingIntent(applicationContext, downloadId, DownloadNotificationActionReceiver.ACTION_PAUSE)
             )
             .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
+                R.drawable.ic_download_close,
                 localize("إلغاء"),
                 actionPendingIntent(applicationContext, downloadId, DownloadNotificationActionReceiver.ACTION_CANCEL)
             )

@@ -208,7 +208,7 @@ internal class MainLibraryInterfaceController(
                 if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
                     loadCoverWhenVisible(cover, game.coverLocalPath, game.coverUrl)
                 } else {
-                    cover.setImageResource(android.R.drawable.ic_menu_gallery)
+                    cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
                     cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
                 val coverFrame = FrameLayout(context).apply {
@@ -890,7 +890,7 @@ internal class MainLibraryInterfaceController(
                 if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
                     loadCover(cover, game.coverLocalPath, game.coverUrl)
                 } else {
-                    cover.setImageResource(android.R.drawable.ic_menu_gallery)
+                    cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
                     cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
                 val coverFrame = FrameLayout(context).apply {

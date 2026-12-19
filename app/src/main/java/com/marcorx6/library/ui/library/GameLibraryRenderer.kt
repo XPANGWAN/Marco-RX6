@@ -440,7 +440,7 @@ internal class GameLibraryRenderer(
                         loadCover(image, game.coverLocalPath, game.coverUrl)
                     }
                 } else {
-                    image.setImageResource(android.R.drawable.ic_menu_gallery)
+                    image.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
                     image.scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
                 imageFrame.background = GradientDrawable().apply {
