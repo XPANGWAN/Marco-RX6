@@ -104,13 +104,7 @@ internal class GameDetailsIdentityViewFactory(
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(7), dp(11), dp(7))
-            background = MaterialGlassSurface.drawable(
-                dp = dp,
-                darkMode = dark,
-                accent = red(),
-                cornerRadius = 13,
-                strength = 0.84f
-            )
+            background = android.graphics.Color.TRANSPARENT
             contentDescription = translate("عدد التنزيلات")
         }
         val downloadIcon = ImageView(activity).apply {
@@ -155,7 +149,7 @@ internal class GameDetailsIdentityViewFactory(
                     cornerRadius = 18,
                     strength = 0.88f
                 )
-                elevation = dp(2).toFloat()
+                elevation = 0f
             }
             infoCard.addView(makeText(translate("معلومات اللعبة"), 16f, primary, true).apply {
                 setPadding(0, 0, 0, dp(10))
@@ -171,14 +165,8 @@ internal class GameDetailsIdentityViewFactory(
                         orientation = LinearLayout.HORIZONTAL
                         gravity = android.view.Gravity.CENTER_VERTICAL
                         layoutDirection = android.view.View.LAYOUT_DIRECTION_LOCALE
-                        setPadding(dp(9), dp(10), dp(9), dp(10))
-                        background = MaterialGlassSurface.drawable(
-                            dp = dp,
-                            darkMode = dark,
-                            accent = red(),
-                            cornerRadius = 11,
-                            strength = 0.72f
-                        )
+                        setPadding(dp(5), dp(8), dp(5), dp(8))
+                        background = android.graphics.Color.TRANSPARENT
                     }
                     val iconResource = when (item.first) {
                         "الحجم" -> com.marcorx6.library.R.drawable.ic_game_info_size

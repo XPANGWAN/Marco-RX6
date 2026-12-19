@@ -80,7 +80,6 @@ internal class GameDownloadLinksViewFactory(
                 ))
             ).apply {
                 cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), red())
             }
             minHeight = dp(56)
             setPadding(dp(16), dp(14), dp(16), dp(14))

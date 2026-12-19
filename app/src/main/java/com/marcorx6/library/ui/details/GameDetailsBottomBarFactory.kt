@@ -50,7 +50,6 @@ internal class GameDetailsBottomBarFactory(
             background = if (primary) android.graphics.drawable.GradientDrawable().apply {
                 setColor(accent)
                 cornerRadius = dp(11).toFloat()
-                setStroke(dp(1), AccentPalette.surface(accent, Color.WHITE, 0.22f))
             } else MaterialGlassSurface.drawable(dp, dark, accent, 11, 0.72f)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             minHeight = dp(48)
