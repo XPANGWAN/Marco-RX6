@@ -846,9 +846,11 @@ internal class MainLibraryInterfaceController(
                 // The featured backdrop must blend into the page instead of looking
                 // like artwork trapped inside a rounded rectangular panel.
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                // Keep the backdrop strictly inside this section's bounds.
+                // This also clips Android RenderEffect blur expansion at the bottom.
                 clipToOutline = false
-                clipChildren = false
-                clipToPadding = false
+                clipChildren = true
+                clipToPadding = true
             }
             val popularContent = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -913,14 +915,11 @@ internal class MainLibraryInterfaceController(
             }.apply {
                 setWillNotDraw(false)
             }
-            // Extend the artwork beyond all four edges; parent clipping is disabled
-            // only along this page's content path.
-            val backdropBleed = dp(72)
+            // Keep both backdrop layers exactly within the featured section.
+            // Edge fades provide the seamless blend without allowing blur spillover.
             fun backdropLayoutParams() = FrameLayout.LayoutParams(-1, dp(1)).apply {
-                // Bleed horizontally for seamless edge coverage, but stay inside
-                // the featured section vertically so Choose Platform is untouched.
-                leftMargin = -backdropBleed
-                rightMargin = -backdropBleed
+                leftMargin = 0
+                rightMargin = 0
                 topMargin = 0
                 bottomMargin = 0
             }
