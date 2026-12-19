@@ -36,7 +36,14 @@ internal class GameOfTheDayController(
         val game = GameOfDaySelector.select(library, Calendar.getInstance()) ?: return
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(6), dp(18), dp(4))
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = android.graphics.Color.luminance(panel()) < 0.5f,
+                accent = red(),
+                cornerRadius = 18,
+                strength = 0.92f
+            )
         }
         val cover = ImageView(activity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
