@@ -100,13 +100,11 @@ internal class GameDetailsController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                background = MaterialGlassSurface.drawable(
-                    dp = dp,
-                    darkMode = isDarkMode(),
-                    accent = identityViewFactory.run { 0 },
-                    cornerRadius = 16,
-                    strength = 0.92f
-                )
+                background = GradientDrawable().apply {
+                    setColor(if (isDarkMode()) Color.rgb(25, 28, 34) else Color.rgb(242, 244, 247))
+                    cornerRadius = dp(16).toFloat()
+                    setStroke(dp(1), if (isDarkMode()) Color.rgb(75, 80, 90) else Color.rgb(190, 196, 205))
+                }
             }
             fun adminButton(label: String, action: () -> Unit): TextView =
                 TextView(activity).apply {
