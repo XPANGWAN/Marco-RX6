@@ -24,7 +24,10 @@ internal class SoftBlurImageView @JvmOverloads constructor(
     private val requestGeneration = AtomicLong(0L)
     @Volatile private var blurTask: Future<*>? = null
 
-    override fun setImageBitmap(bitmap: Bitmap?) {
+    override fun setImageBitmap(bitmap: Bitmap?) = setSourceBitmap(bitmap)
+
+    /** Explicit entry point for the cover pipeline; avoids drawable callback ambiguity. */
+    fun setSourceBitmap(bitmap: Bitmap?) {
         val generation = requestGeneration.incrementAndGet()
         blurTask?.cancel(true)
         if (bitmap == null || bitmap.isRecycled) {
@@ -75,7 +78,7 @@ internal class SoftBlurImageView @JvmOverloads constructor(
         }
     }
 
-    private fun displayBitmap(bitmap: Bitmap?) {\n        super.setImageBitmap(bitmap)\n    }\n\n    private fun createBlurredBitmap(bitmap: Bitmap): Bitmap {
+    private fun displayBitmap(bitmap: Bitmap?) {\n        // Use the Drawable overload directly. ImageView.setImageBitmap delegates to\n        // setImageDrawable internally, which would re-enter this override.\n        super.setImageDrawable(bitmap?.let { android.graphics.drawable.BitmapDrawable(resources, it) })\n    }\n\n    private fun createBlurredBitmap(bitmap: Bitmap): Bitmap {
         val maxDimension = 256
         val sourceWidth = bitmap.width.coerceAtLeast(1)
         val sourceHeight = bitmap.height.coerceAtLeast(1)
