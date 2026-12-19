@@ -54,7 +54,7 @@ internal class ConsoleFtpClient private constructor(
         val remotePath = FtpRemotePath.normalize(path)
         val entries = client.listFiles(remotePath)
         if (entries.isEmpty() && !FTPReply.isPositiveCompletion(client.replyCode)) {
-            throw IOException("تعذر قراءة المجلد: " + client.replyString + "")
+            throw IOException("تعذر قراءة المجلد: " + client.replyString)
         }
         return entries.asSequence()
             .filterNot { it.name == "." || it.name == ".." }
@@ -161,6 +161,71 @@ internal class ConsoleFtpClient private constructor(
         }
     }
 
+
+    fun uploadDirectory(
+        localDirectory: File,
+        remoteDirectory: String,
+        onProgress: (relativePath: String, transferred: Long, total: Long) -> Unit = { _, _, _ -> }
+    ) {
+        require(localDirectory.isDirectory && localDirectory.canRead()) {
+            "مجلد الهاتف غير موجود أو لا يمكن قراءته"
+        }
+        val root = localDirectory.canonicalFile
+        val remoteRoot = FtpRemotePath.normalize(remoteDirectory)
+        makeDirectory(remoteRoot)
+        root.walkTopDown().drop(1).forEach { item ->
+            require(!java.nio.file.Files.isSymbolicLink(item.toPath())) {
+                "لا يمكن رفع رابط رمزي من الهاتف"
+            }
+            val relative = item.relativeTo(root).invariantSeparatorsPath
+            val target = FtpRemotePath.normalize(remoteRoot.trimEnd('/') + "/" + relative)
+            if (item.isDirectory) {
+                makeDirectory(target)
+            } else if (item.isFile) {
+                uploadFile(item, target) { transferred, total ->
+                    onProgress(relative, transferred, total)
+                }
+            }
+        }
+    }
+
+    fun downloadDirectory(
+        remoteDirectory: String,
+        localDirectory: File,
+        onProgress: (relativePath: String, transferred: Long, total: Long) -> Unit = { _, _, _ -> }
+    ) {
+        val remoteRoot = FtpRemotePath.normalize(remoteDirectory)
+        if (!localDirectory.exists() && !localDirectory.mkdirs()) {
+            throw IOException("تعذر إنشاء مجلد الهاتف")
+        }
+        require(localDirectory.isDirectory) { "مسار الهاتف ليس مجلداً" }
+        list(remoteRoot).forEach { entry ->
+            val destination = File(localDirectory, entry.name)
+            if (entry.isDirectory) {
+                downloadDirectory(entry.path, destination) { relative, transferred, total ->
+                    val nested = if (relative.isEmpty()) entry.name else entry.name + "/" + relative
+                    onProgress(nested, transferred, total)
+                }
+            } else {
+                downloadFile(entry.path, destination, entry.sizeBytes) { transferred, total ->
+                    onProgress(entry.name, transferred, total)
+                }
+            }
+        }
+    }
+
+    fun deleteDirectoryRecursively(path: String) {
+        val target = FtpRemotePath.normalize(path)
+        require(target != "/" && target != ".") { "لا يمكن حذف جذر خادم FTP" }
+        list(target).forEach { entry ->
+            if (entry.isDirectory) deleteDirectoryRecursively(entry.path)
+            else deleteFile(entry.path)
+        }
+        deleteEmptyDirectory(target)
+    }
+
+    fun moveRemote(source: String, destination: String) = rename(source, destination)
+
     override fun close() {
         runCatching { if (client.isConnected) client.logout() }
         runCatching { if (client.isConnected) client.disconnect() }
@@ -170,16 +235,16 @@ internal class ConsoleFtpClient private constructor(
         fun connect(config: ConsoleFtpConfig): ConsoleFtpClient {
             config.validate()
             val ftp = FTPClient().apply {
-                controlEncoding = "UTF-8"
-                connectTimeout = config.timeoutMillis
-                defaultTimeout = config.timeoutMillis
-                dataTimeout = config.timeoutMillis
-                bufferSize = 128 * 1024
+                setControlEncoding("UTF-8")
+                setConnectTimeout(config.timeoutMillis)
+                setDefaultTimeout(config.timeoutMillis)
+                setDataTimeout(config.timeoutMillis)
+                setBufferSize(128 * 1024)
             }
             try {
                 ftp.connect(config.host.trim(), config.port)
                 if (!FTPReply.isPositiveCompletion(ftp.replyCode)) {
-                    throw IOException("رفض خادم FTP الاتصال: " + ftp.replyString + "")
+                    throw IOException("رفض خادم FTP الاتصال: " + ftp.replyString)
                 }
                 if (!ftp.login(config.username, config.password)) {
                     throw IOException("فشل تسجيل الدخول إلى FTP: " + ftp.replyString + "")
