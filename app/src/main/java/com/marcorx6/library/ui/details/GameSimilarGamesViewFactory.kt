@@ -55,7 +55,7 @@ internal class GameSimilarGamesViewFactory(
             val card = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(7), dp(7), dp(7), dp(8))
-                background = MaterialGlassSurface.drawable(::dp, dark, accent, 14, 0.82f)
+                background = MaterialGlassSurface.drawable(dp, dark, accent, 14, 0.82f)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { onSelect(item) }

@@ -133,7 +133,7 @@ internal class FirebaseAccountController(
             layoutDirection = activity.resources.configuration.layoutDirection
             textDirection = View.TEXT_DIRECTION_LOCALE
             setPadding(dp(20), dp(18), dp(20), dp(30))
-            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 0, 0.98f)
         }
         val user = authRepository.currentUser
         val header = LinearLayout(activity).apply {
@@ -395,7 +395,7 @@ internal class FirebaseAccountController(
                     setTextColor(if (dark) Color.rgb(160, 168, 181) else Color.rgb(91, 98, 110))
                     setPadding(dp(12), dp(18), dp(12), dp(18))
                     gravity = Gravity.CENTER
-                    background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 14, 0.78f)
+                    background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 14, 0.78f)
                 })
             } else {
                 val favoritesScroll = HorizontalScrollView(activity).apply {
@@ -490,7 +490,7 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(dp(5), dp(5), dp(5), dp(5))
-                background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 17, 0.80f)
+                background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 17, 0.80f)
             }
             val tabLabels = listOf("الكل", "المفضلة", "التقييمات")
             val tabViews = tabLabels.map { label ->
@@ -542,7 +542,7 @@ internal class FirebaseAccountController(
                 textSize = 13f
                 setTextColor(accentTextColor(dark))
                 setPadding(dp(15), dp(12), dp(15), dp(12))
-                background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 14, 0.76f)
+                background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 14, 0.76f)
                 visibility = View.GONE
                 contentDescription = translate("نبذة الحساب")
                 tag = "marco-profile-bio-preview"
@@ -936,7 +936,7 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 12, 0.74f)
+                background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 12, 0.74f)
             }
             emailRow.addView(TextView(activity).apply {
                 text = email
@@ -1051,7 +1051,7 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
                 setPadding(dp(20), dp(18), dp(20), dp(30))
-                background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
+                background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 0, 0.98f)
             }
             val header = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1163,7 +1163,7 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 setPadding(dp(4), dp(4), dp(4), dp(4))
-                background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 16, 0.82f)
+                background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 16, 0.82f)
             }
             val tabItems = mutableListOf<Pair<TextView, String>>()
             fun selectPublicTab(selected: String) {
@@ -1270,7 +1270,7 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(18), dp(16), dp(18), dp(24))
-            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 0, 0.98f)
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1347,7 +1347,7 @@ internal class FirebaseAccountController(
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), dp(11), dp(12), dp(11))
-                    background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 15, if (unread) 0.88f else 0.72f)
+                    background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 15, if (unread) 0.88f else 0.72f)
                     if (type in setOf("game", "blog_game", "link_update")) {
                         val cover = ImageView(activity).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -1599,7 +1599,7 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(18), dp(16), dp(18), dp(24))
-            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 0, 0.98f)
         }
         page.addView(TextView(activity).apply {
             text = translate("الرسائل الخاصة")
@@ -1671,7 +1671,7 @@ internal class FirebaseAccountController(
                         textSize = 14f
                         setTextColor(if (dark) Color.rgb(220, 225, 232) else Color.rgb(25, 29, 36))
                         setPadding(dp(16), dp(16), dp(16), dp(16))
-                        background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 14, 0.82f)
+                        background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 14, 0.82f)
                         setOnClickListener { openConversation(otherUid) }
                         setOnLongClickListener {
                             AlertDialog.Builder(activity)
@@ -1760,7 +1760,7 @@ internal class FirebaseAccountController(
                             textSize = 14f
                             setTextColor(if (dark) Color.rgb(225, 230, 237) else Color.rgb(25, 29, 36))
                             setPadding(dp(14), dp(14), dp(14), dp(14))
-                            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 13, 0.80f)
+                            background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 13, 0.80f)
                             setOnClickListener {
                                 dialog.dismiss()
                                 openConversation(followerUid)
@@ -1832,7 +1832,7 @@ internal class FirebaseAccountController(
                         orientation = LinearLayout.VERTICAL
                         layoutDirection = View.LAYOUT_DIRECTION_RTL
                         setPadding(dp(14), dp(12), dp(14), dp(12))
-                        background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
+                        background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 0, 0.98f)
                     }
                     val header = LinearLayout(activity).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -2120,7 +2120,7 @@ internal class FirebaseAccountController(
                             gravity = Gravity.CENTER_VERTICAL
                             layoutDirection = View.LAYOUT_DIRECTION_RTL
                             setPadding(dp(12), dp(11), dp(12), dp(11))
-                            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 17, 0.84f)
+                            background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 17, 0.84f)
                             isClickable = true
                             isFocusable = true
                             setOnClickListener { showPublicProfile(profile.id) }
@@ -2284,7 +2284,7 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 18, 0.84f)
+            background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 18, 0.84f)
         }
         val followers = TextView(activity).apply {
             text = "—  " + translate("المتابعون")
@@ -2364,7 +2364,7 @@ internal class FirebaseAccountController(
             textSize = 14f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(dp(18), dp(14), dp(18), dp(14))
-            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 16, 0.82f)
+            background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 16, 0.82f)
             setTextColor(accentTextColor(dark))
             contentDescription = translate("جارٍ التحقق من حالة المتابعة")
             isEnabled = false
@@ -2401,7 +2401,7 @@ internal class FirebaseAccountController(
                     else "اضغط لمتابعة هذا المستخدم"
                 )
                 followButton.background = if (followingState) {
-                    MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 16, 0.82f)
+                    MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 16, 0.82f)
                 } else GradientDrawable().apply {
                     cornerRadius = dp(16).toFloat()
                     setColor(selectedAccentColor())
@@ -2477,7 +2477,7 @@ internal class FirebaseAccountController(
             isClickable = true
             isFocusable = true
             setPadding(dp(8), dp(8), dp(8), dp(9))
-            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 15, 0.84f)
+            background = MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 15, 0.84f)
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(Color.argb(
                     62, Color.red(selectedAccentColor()), Color.green(selectedAccentColor()), Color.blue(selectedAccentColor())
@@ -2632,7 +2632,7 @@ internal class FirebaseAccountController(
             ).apply {
                 cornerRadius = dp(19).toFloat()
                 setStroke(dp(1), selectedAccentColor())
-            } else MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 19, 0.86f)
+            } else MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 19, 0.86f)
             elevation = dp(1).toFloat()
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(accentRippleColor(55)),
@@ -2762,7 +2762,7 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = if (translate("حساب MARCO") == "حساب MARCO") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setPadding(dp(22), dp(20), dp(22), dp(28))
-            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(dp, dark, selectedAccentColor(), 0, 0.98f)
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL

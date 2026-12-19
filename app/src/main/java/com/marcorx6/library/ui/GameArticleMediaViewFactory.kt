@@ -64,7 +64,7 @@ internal class GameArticleMediaViewFactory(
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = MaterialGlassSurface.drawable(::dp, dark, accent, 16, 0.74f)
+            background = MaterialGlassSurface.drawable(dp, dark, accent, 16, 0.74f)
             addView(row)
         })
         return root
@@ -153,7 +153,7 @@ internal class GameArticleMediaViewFactory(
             setTextColor(primary())
             gravity = android.view.Gravity.CENTER
             setPadding(dp(14), dp(7), dp(14), dp(7))
-            background = MaterialGlassSurface.drawable(::dp, dark, accent, 18, 0.78f)
+            background = MaterialGlassSurface.drawable(dp, dark, accent, 18, 0.78f)
         }
         container.addView(counter, FrameLayout.LayoutParams(-2, -2).apply {
             gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
@@ -166,7 +166,7 @@ internal class GameArticleMediaViewFactory(
             gravity = android.view.Gravity.CENTER
             setTextColor(primary())
             contentDescription = translate("إغلاق")
-            background = MaterialGlassSurface.drawable(::dp, dark, accent, 23, 0.78f).apply {
+            background = MaterialGlassSurface.drawable(dp, dark, accent, 23, 0.78f).apply {
                 shape = GradientDrawable.OVAL
             }
             setOnClickListener { dialog.dismiss() }

@@ -38,7 +38,7 @@ internal class GameDetailsBottomBarFactory(
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = MaterialGlassSurface.drawable(::dp, dark, accent, 18, 0.96f)
+            background = MaterialGlassSurface.drawable(dp, dark, accent, 18, 0.96f)
         }
         fun readerAction(label: String, action: () -> Unit, primary: Boolean = false) = TextView(activity).apply {
             text = label
@@ -51,7 +51,7 @@ internal class GameDetailsBottomBarFactory(
                 setColor(accent)
                 cornerRadius = dp(11).toFloat()
                 setStroke(dp(1), AccentPalette.surface(accent, Color.WHITE, 0.22f))
-            } else MaterialGlassSurface.drawable(::dp, dark, accent, 11, 0.72f)
+            } else MaterialGlassSurface.drawable(dp, dark, accent, 11, 0.72f)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             minHeight = dp(48)
             if (android.os.Build.VERSION.SDK_INT >= 23) {
