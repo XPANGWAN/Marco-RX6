@@ -61,7 +61,7 @@ internal class GameDetailsIdentityViewFactory(
             loadCover(cover, game.coverLocalPath, game.coverUrl)
         } else {
             cover.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
-            imageTintList = android.content.res.ColorStateList.valueOf(red())
+            cover.imageTintList = android.content.res.ColorStateList.valueOf(red())
         }
         gameCard.addView(cover, LinearLayout.LayoutParams(dp(112), dp(168)))
 
