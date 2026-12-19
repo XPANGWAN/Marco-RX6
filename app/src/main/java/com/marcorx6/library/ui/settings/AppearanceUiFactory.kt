@@ -617,8 +617,8 @@ internal class AppearanceUiFactory(
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.let { stylePrimaryButton(it) }
         dialog.listView?.let { list ->
             list.setBackgroundColor(if (isDarkMode()) Color.rgb(17, 19, 24) else Color.WHITE)
-            list.divider = android.graphics.drawable.ColorDrawable(if (isDarkMode()) Color.rgb(57, 61, 70) else Color.rgb(211, 215, 222))
-            list.dividerHeight = dp(1)
+            list.divider = null
+            list.dividerHeight = 0
             list.post {
                 for (index in 0 until list.childCount) {
                     val row = list.getChildAt(index)
