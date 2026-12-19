@@ -111,7 +111,7 @@ internal class BloggerPostComposerController(
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = MaterialGlassSurface.drawable(dp, isNight, red(), 22, 1.08f)
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 22, 0.78f)
         }
         fun section(text: String) = makeText(text, 13f, studioTextColor, true).apply {
             setPadding(0, dp(12), 0, dp(7))
@@ -137,13 +137,13 @@ internal class BloggerPostComposerController(
                     intArrayOf(accent, darkerAccent)
                 ).apply { cornerRadius = dp(13).toFloat() }
             }
-            else MaterialGlassSurface.drawable(dp, isNight, red(), 13, 0.92f)
+            else MaterialGlassSurface.drawable(dp, isNight, red(), 13, 0.78f)
         }
 
         val intro = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(13), dp(14), dp(13))
-            background = MaterialGlassSurface.drawable(dp, isNight, red(), 17, 0.96f)
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 17, 0.82f)
         }
         intro.addView(makeText(
             translate(if (existing == null) "استوديو النشر • MARCO" else "استوديو التحرير • MARCO"),
@@ -168,7 +168,7 @@ internal class BloggerPostComposerController(
         val existingMedia = GameArticleMediaExtractor.extract(existing?.bloggerHtml.orEmpty(), existing?.coverUrl.orEmpty())
         val galleryUrls = existingMedia.images.toMutableList()
         val coverPreview = form.coverPreview.apply {
-            background = MaterialGlassSurface.drawable(dp, isNight, red(), 15, 0.88f)
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 15, 0.76f)
         }
         setCoverFields(coverUrl, coverPreview)
 
@@ -255,7 +255,7 @@ internal class BloggerPostComposerController(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(8), dp(6), dp(8), dp(6))
-                    background = MaterialGlassSurface.drawable(dp, isNight, red(), 12, 0.82f)
+                    background = MaterialGlassSurface.drawable(dp, isNight, red(), 12, 0.72f)
                 }
                 row.addView(makeText((index + 1).toString() + ".", 12f, studioTextColor, true), LinearLayout.LayoutParams(dp(22), -2))
                 row.addView(makeText(url, 10f, gray(), false).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -316,7 +316,7 @@ internal class BloggerPostComposerController(
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = MaterialGlassSurface.drawable(dp, isNight, red(), 14, 0.88f)
+                background = MaterialGlassSurface.drawable(dp, isNight, red(), 14, 0.76f)
             }
             val label = EditText(activity).apply {
                 hint = translate("اسم الرابط (مثال: Google Drive)")
@@ -382,7 +382,7 @@ internal class BloggerPostComposerController(
             layoutDirection = activity.resources.configuration.layoutDirection
             textDirection = View.TEXT_DIRECTION_LOCALE
             setPadding(dp(14), baseTop, dp(14), baseBottom)
-            background = MaterialGlassSurface.drawable(dp, isNight, red(), 0, 0.96f)
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 0, 0.82f)
         }
         val toolbar = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -394,7 +394,7 @@ internal class BloggerPostComposerController(
             contentDescription = translate("الرجوع من استوديو النشر")
             imageTintList = android.content.res.ColorStateList.valueOf(studioTextColor)
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = MaterialGlassSurface.drawable(dp, isNight, red(), 14, 0.78f)
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 14, 0.70f)
             setOnClickListener { leaveStudio() }
         }
         toolbar.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
