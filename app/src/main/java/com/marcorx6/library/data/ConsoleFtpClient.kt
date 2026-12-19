@@ -146,6 +146,32 @@ internal class ConsoleFtpClient private constructor(
         if (!client.rename(from, to)) throw IOException("تعذر إعادة تسمية العنصر: " + client.replyString + "")
     }
 
+    fun downloadStream(
+        remotePath: String,
+        output: java.io.OutputStream,
+        expectedSize: Long = -1L,
+        onProgress: (transferred: Long, total: Long) -> Unit = { _, _ -> }
+    ) {
+        val source = FtpRemotePath.normalize(remotePath)
+        var transferred = 0L
+        val tracked = object : FilterOutputStream(BufferedOutputStream(output)) {
+            override fun write(value: Int) {
+                out.write(value)
+                transferred++
+                onProgress(transferred, expectedSize)
+            }
+            override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                out.write(buffer, offset, length)
+                transferred += length
+                onProgress(transferred, expectedSize)
+            }
+        }
+        if (!client.retrieveFile(source, tracked)) {
+            throw IOException("فشل تنزيل الملف من الجهاز: " + client.replyString)
+        }
+        tracked.flush()
+    }
+
     fun uploadFile(
         localFile: File,
         remotePath: String,
