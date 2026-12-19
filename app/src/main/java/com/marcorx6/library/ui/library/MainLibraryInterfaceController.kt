@@ -844,23 +844,32 @@ internal class MainLibraryInterfaceController(
 
             val popularBackdrop = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                alpha = 0.48f
+                // Keep the artwork atmospheric rather than letting it compete with
+                // the featured covers. Older Android versions rely on the stronger
+                // scrim below because RenderEffect is available only on Android 12+.
+                alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.34f else 0.20f
                 if (android.os.Build.VERSION.SDK_INT >= 31) {
                     setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                        dp(24).toFloat(), dp(24).toFloat(),
+                        dp(30).toFloat(), dp(30).toFloat(),
                         android.graphics.Shader.TileMode.CLAMP
                     ))
                 }
             }
             val popularBackdropScrim = View(context).apply {
                 setBackgroundColor(Color.argb(
-                    if (isDarkMode()) 142 else 112, 8, 11, 17
+                    if (isDarkMode()) 184 else 156, 8, 11, 17
                 ))
             }
             val popularStage = FrameLayout(context).apply {
-                clipChildren = false
-                clipToPadding = false
-                background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                // Clip the blurred artwork and scrim to a soft rounded stage so
+                // their rectangular image bounds never show against the page.
+                background = GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = dp(24).toFloat()
+                }
+                clipToOutline = true
+                clipChildren = true
+                clipToPadding = true
                 addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
                 addView(popularBackdropScrim, FrameLayout.LayoutParams(-1, -1))
             }
@@ -1245,7 +1254,9 @@ internal class MainLibraryInterfaceController(
                 darkMode = isDarkMode(),
                 accent = red,
                 cornerRadius = 24,
-                strength = 0.86f
+                // A more opaque glass dock keeps cover artwork from bleeding
+                // through the navigation icons and labels.
+                strength = 1.12f
             )
             elevation = dp(8).toFloat()
             setPadding(dp(6), dp(6), dp(6), dp(6))
