@@ -78,7 +78,13 @@ internal class SoftBlurImageView @JvmOverloads constructor(
         }
     }
 
-    private fun displayBitmap(bitmap: Bitmap?) {\n        // Use the Drawable overload directly. ImageView.setImageBitmap delegates to\n        // setImageDrawable internally, which would re-enter this override.\n        super.setImageDrawable(bitmap?.let { android.graphics.drawable.BitmapDrawable(resources, it) })\n    }\n\n    private fun createBlurredBitmap(bitmap: Bitmap): Bitmap {
+    private fun displayBitmap(bitmap: Bitmap?) {
+        // Use the Drawable overload directly. ImageView.setImageBitmap delegates to
+        // setImageDrawable internally, which would re-enter this override.
+        super.setImageDrawable(bitmap?.let { android.graphics.drawable.BitmapDrawable(resources, it) })
+    }
+
+    private fun createBlurredBitmap(bitmap: Bitmap): Bitmap {
         val maxDimension = 256
         val sourceWidth = bitmap.width.coerceAtLeast(1)
         val sourceHeight = bitmap.height.coerceAtLeast(1)
