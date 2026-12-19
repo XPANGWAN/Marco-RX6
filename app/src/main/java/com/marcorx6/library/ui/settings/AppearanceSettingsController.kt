@@ -156,11 +156,16 @@ internal class AppearanceSettingsController(
                 val swatch = TextView(activity).apply {
                     // Preserve each option's own preview color during global theming.
                     tag = "marco_palette_swatch"
-                    text = if (isSelected) "✓" else ""
-                    textSize = 19f
-                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    text = ""
                     gravity = Gravity.CENTER
-                    setTextColor(if (option.id == "black_silver") Color.rgb(235, 239, 245) else AccentPalette.foreground(option.id))
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(
+                        if (isSelected) com.marcorx6.library.R.drawable.ic_action_check else 0,
+                        0, 0, 0
+                    )
+                    compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
+                        if (option.id == "black_silver") Color.rgb(235, 239, 245)
+                        else AccentPalette.foreground(option.id)
+                    )
                     contentDescription = translate(option.label)
                     background = GradientDrawable(
                         GradientDrawable.Orientation.TL_BR,
