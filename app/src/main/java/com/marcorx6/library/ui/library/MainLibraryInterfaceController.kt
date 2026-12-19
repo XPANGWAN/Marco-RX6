@@ -875,64 +875,56 @@ internal class MainLibraryInterfaceController(
                     ))
                 }
             }
-            val popularBackdropScrim = object : View(context) {
-                private val fadePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                private val edgeFade = dp(72).toFloat()
+            // Apply a true four-edge alpha mask to the blurred artwork. Unlike
+            // painting the page color over each edge, this mask fades the image itself
+            // to transparency, so no rectangular seam remains at any corner or palette.
+            val popularBackdropClip = object : FrameLayout(context) {
+                private val maskPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                private val edgeFade = dp(88).toFloat()
 
-                override fun onDraw(canvas: android.graphics.Canvas) {
-                    super.onDraw(canvas)
+                override fun dispatchDraw(canvas: android.graphics.Canvas) {
                     val w = width.toFloat()
                     val h = height.toFloat()
-                    if (w <= 0f || h <= 0f) return
-
-                    // Fade the side edges first, then the top and bottom.
-                    // Drawing the vertical fades last prevents the corners from
-                    // revealing the rectangular bounds of the blurred image.
-                    fadePaint.shader = android.graphics.LinearGradient(
-                        0f, 0f, edgeFade, 0f,
-                        bg, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP
+                    if (w <= 0f || h <= 0f) {
+                        super.dispatchDraw(canvas)
+                        return
+                    }
+                    val fadeX = (edgeFade / w).coerceAtMost(0.48f)
+                    val fadeY = (edgeFade / h).coerceAtMost(0.48f)
+                    val horizontal = android.graphics.LinearGradient(
+                        0f, 0f, w, 0f,
+                        intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.WHITE, Color.TRANSPARENT),
+                        floatArrayOf(0f, fadeX, 1f - fadeX, 1f),
+                        android.graphics.Shader.TileMode.CLAMP
                     )
-                    canvas.drawRect(0f, 0f, edgeFade.coerceAtMost(w), h, fadePaint)
-
-                    fadePaint.shader = android.graphics.LinearGradient(
-                        w - edgeFade, 0f, w, 0f,
-                        Color.TRANSPARENT, bg, android.graphics.Shader.TileMode.CLAMP
+                    val vertical = android.graphics.LinearGradient(
+                        0f, 0f, 0f, h,
+                        intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.WHITE, Color.TRANSPARENT),
+                        floatArrayOf(0f, fadeY, 1f - fadeY, 1f),
+                        android.graphics.Shader.TileMode.CLAMP
                     )
-                    canvas.drawRect((w - edgeFade).coerceAtLeast(0f), 0f, w, h, fadePaint)
-
-                    fadePaint.shader = android.graphics.LinearGradient(
-                        0f, 0f, 0f, edgeFade,
-                        bg, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP
+                    val save = canvas.saveLayer(0f, 0f, w, h, null)
+                    super.dispatchDraw(canvas)
+                    maskPaint.shader = android.graphics.ComposeShader(
+                        horizontal, vertical, android.graphics.PorterDuff.Mode.MULTIPLY
                     )
-                    canvas.drawRect(0f, 0f, w, edgeFade.coerceAtMost(h), fadePaint)
-
-                    fadePaint.shader = android.graphics.LinearGradient(
-                        0f, h - edgeFade, 0f, h,
-                        Color.TRANSPARENT, bg, android.graphics.Shader.TileMode.CLAMP
+                    maskPaint.xfermode = android.graphics.PorterDuffXfermode(
+                        android.graphics.PorterDuff.Mode.DST_IN
                     )
-                    canvas.drawRect(0f, (h - edgeFade).coerceAtLeast(0f), w, h, fadePaint)
-                    fadePaint.shader = null
+                    canvas.drawRect(0f, 0f, w, h, maskPaint)
+                    maskPaint.xfermode = null
+                    maskPaint.shader = null
+                    canvas.restoreToCount(save)
                 }
             }.apply {
-                setWillNotDraw(false)
-            }
-            // Isolate the blurred artwork in its own clipping viewport. The viewport
-            // always matches the measured section; no post-layout height correction is
-            // needed, so the backdrop cannot retain a stale 1dp/previous-frame size.
-            val popularBackdropClip = FrameLayout(context).apply {
                 background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                 clipChildren = true
                 clipToPadding = true
                 clipToOutline = false
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
             }
-            popularBackdropClip.addView(
-                popularBackdrop,
-                FrameLayout.LayoutParams(-1, -1)
-            )
-            popularBackdropClip.addView(
-                popularBackdropScrim,
-                FrameLayout.LayoutParams(-1, -1)
-            )
+            // The viewport is measured with the section and clips RenderEffect expansion.
+            popularBackdropClip.addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
             popularSection.addView(
                 popularBackdropClip,
                 FrameLayout.LayoutParams(-1, -1)
@@ -990,16 +982,9 @@ internal class MainLibraryInterfaceController(
                     card.elevation = (dp(5) + dp(4) * (1f - depth)).toFloat()
                     card.alpha = 1f - depth * 0.08f
                 }
-                if (nearestIndex >= 0 && nearestIndex != activePopularIndex) {
-                    activePopularIndex = nearestIndex
-                    val selectedGame = popularByPlatform[nearestIndex]
-                    if (selectedGame.coverUrl.isNotBlank() || selectedGame.coverLocalPath.isNotBlank()) {
-                        loadCover(popularBackdrop, selectedGame.coverLocalPath, selectedGame.coverUrl)
-                    } else {
-                        popularBackdrop.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
-                        popularBackdrop.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                    }
-                }
+                // Keep the backdrop image fixed while the finger is moving. Loading
+                // every intermediate cover causes async requests to race and makes the
+                // blurred artwork appear to stretch or jump during horizontal dragging.
             }
 
             popularByPlatform.forEachIndexed { index, game ->
@@ -1086,6 +1071,19 @@ internal class MainLibraryInterfaceController(
             popularStage.addView(popularScroll, FrameLayout.LayoutParams(-1, dp(286), Gravity.CENTER))
             var popularSnapRunnable: Runnable? = null
             var popularSnapInProgress = false
+            fun showPopularBackdrop(index: Int) {
+                if (index !in popularByPlatform.indices || index == activePopularIndex) return
+                activePopularIndex = index
+                val selectedGame = popularByPlatform[index]
+                popularBackdrop.scaleType = ImageView.ScaleType.CENTER_CROP
+                if (selectedGame.coverUrl.isNotBlank() || selectedGame.coverLocalPath.isNotBlank()) {
+                    loadCover(popularBackdrop, selectedGame.coverLocalPath, selectedGame.coverUrl)
+                } else {
+                    popularBackdrop.setImageResource(com.marcorx6.library.R.drawable.ic_game_cover_placeholder)
+                    popularBackdrop.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                }
+            }
+
             fun snapPopularToNearest() {
                 if (popularCards.isEmpty() || popularScroll.width == 0) return
                 val viewportCenter = popularScroll.scrollX +
@@ -1098,12 +1096,25 @@ internal class MainLibraryInterfaceController(
                 val maxScroll = (popularTrack.width + popularScroll.paddingLeft +
                     popularScroll.paddingRight - popularScroll.width).coerceAtLeast(0)
                 val destination = target.coerceIn(0, maxScroll)
-                if (kotlin.math.abs(destination - popularScroll.scrollX) <= dp(8)) return
+                if (kotlin.math.abs(destination - popularScroll.scrollX) <= dp(8)) {
+                    showPopularBackdrop(popularCards.indexOf(nearest))
+                    return
+                }
                 // Ignore scroll callbacks generated by our own settling animation;
                 // otherwise each callback can restart smoothScrollTo and create jitter.
                 popularSnapInProgress = true
                 popularScroll.smoothScrollTo(destination, 0)
-                popularScroll.postDelayed({ popularSnapInProgress = false }, 320L)
+                popularScroll.postDelayed({
+                    popularSnapInProgress = false
+                    val settledCenter = popularScroll.scrollX +
+                        (popularScroll.width / 2f) - popularScroll.paddingLeft
+                    val settledIndex = popularCards.indices.minByOrNull { index ->
+                        kotlin.math.abs(
+                            (popularCards[index].left + popularCards[index].width / 2f) - settledCenter
+                        )
+                    } ?: -1
+                    showPopularBackdrop(settledIndex)
+                }, 360L)
             }
             popularScroll.setOnTouchListener { _, event ->
                 if (event.action == android.view.MotionEvent.ACTION_DOWN) {
@@ -1141,7 +1152,17 @@ internal class MainLibraryInterfaceController(
                 val maxScroll = (popularTrack.width + popularScroll.paddingLeft +
                     popularScroll.paddingRight - popularScroll.width).coerceAtLeast(0)
                 popularScroll.scrollTo(initialTarget.coerceIn(0, maxScroll), 0)
-                popularTrack.post { updatePopularDepth() }
+                popularTrack.post {
+                    updatePopularDepth()
+                    val center = popularScroll.scrollX +
+                        (popularScroll.width / 2f) - popularScroll.paddingLeft
+                    val initialIndex = popularCards.indices.minByOrNull { index ->
+                        kotlin.math.abs(
+                            (popularCards[index].left + popularCards[index].width / 2f) - center
+                        )
+                    } ?: -1
+                    showPopularBackdrop(initialIndex)
+                }
             }
         }
 
