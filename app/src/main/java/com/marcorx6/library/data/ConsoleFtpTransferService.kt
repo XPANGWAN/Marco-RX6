@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -46,6 +47,50 @@ internal class ConsoleFtpTransferService : Service() {
             startForeground(NOTIFICATION_ID, initial, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             startForeground(NOTIFICATION_ID, initial)
+        }
+
+        if (intent?.action == ACTION_UPLOAD_FILE || intent?.action == ACTION_DOWNLOAD_FILE) {
+            val config = ConsoleFtpConfig(
+                host = intent.getStringExtra(EXTRA_HOST).orEmpty(),
+                port = intent.getIntExtra(EXTRA_PORT, 2121),
+                username = intent.getStringExtra(EXTRA_USERNAME).orEmpty(),
+                password = intent.getStringExtra(EXTRA_FTP_PASSWORD).orEmpty()
+            )
+            val remotePath = intent.getStringExtra(EXTRA_REMOTE_PATH).orEmpty()
+            val destinationUri = intent.getStringExtra(EXTRA_FILE_URI).orEmpty()
+            executor.execute {
+                var client: ConsoleFtpClient? = null
+                try {
+                    require(destinationUri.isNotBlank() && remotePath.isNotBlank()) { "Missing file transfer details" }
+                    config.validate()
+                    client = ConsoleFtpClient.connect(config)
+                    val uri = Uri.parse(destinationUri)
+                    if (intent.action == ACTION_UPLOAD_FILE) {
+                        contentResolver.openInputStream(uri).use { input ->
+                            if (input == null) throw IllegalStateException("Could not read selected phone file")
+                            client.uploadStream(remotePath, input) { transferred, total ->
+                                updateByteProgress(transferred, total, remotePath)
+                            }
+                        }
+                        finishWithNotification("Uploaded to console: " + remotePath)
+                    } else {
+                        contentResolver.openOutputStream(uri, "w").use { output ->
+                            if (output == null) throw IllegalStateException("Could not write selected phone destination")
+                            client.downloadStream(remotePath, output) { transferred, total ->
+                                updateByteProgress(transferred, total, remotePath)
+                            }
+                        }
+                        finishWithNotification("Downloaded from console: " + remotePath)
+                    }
+                } catch (error: Exception) {
+                    finishWithNotification("FTP transfer failed: " + (error.message ?: "Unknown error"))
+                } finally {
+                    runCatching { client?.close() }
+                    stopForeground(STOP_FOREGROUND_DETACH)
+                    stopSelf(startId)
+                }
+            }
+            return START_NOT_STICKY
         }
 
         if (intent?.action != ACTION_EXTRACT_ARCHIVE_TO_CONSOLE) {
@@ -89,6 +134,18 @@ internal class ConsoleFtpTransferService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun updateByteProgress(transferred: Long, total: Long, current: String) {
+        notifications.notify(
+            NOTIFICATION_ID,
+            buildNotification(
+                "Transferring: $current • ${formatSize(transferred)}",
+                transferred.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                total <= 0L
+            )
+        )
     }
 
     private fun updateProgress(completed: Int, total: Int, current: String) {
@@ -146,6 +203,10 @@ internal class ConsoleFtpTransferService : Service() {
         private const val CHANNEL_ID = "marco_ftp_transfer"
         private const val NOTIFICATION_ID = 8407
         private const val ACTION_EXTRACT_ARCHIVE_TO_CONSOLE = "com.marcorx6.library.FTP_EXTRACT_ARCHIVE"
+        private const val ACTION_UPLOAD_FILE = "com.marcorx6.library.FTP_UPLOAD_FILE"
+        private const val ACTION_DOWNLOAD_FILE = "com.marcorx6.library.FTP_DOWNLOAD_FILE"
+        private const val EXTRA_FILE_URI = "file_uri"
+        private const val EXTRA_REMOTE_PATH = "remote_path"
         private const val EXTRA_ARCHIVE_PATH = "archive_path"
         private const val EXTRA_TEMP_DIRECTORY = "temp_directory"
         private const val EXTRA_REMOTE_DIRECTORY = "remote_directory"
@@ -154,6 +215,33 @@ internal class ConsoleFtpTransferService : Service() {
         private const val EXTRA_USERNAME = "ftp_username"
         private const val EXTRA_FTP_PASSWORD = "ftp_password"
         private const val EXTRA_ARCHIVE_PASSWORD = "archive_password"
+
+        fun startUploadFile(context: Context, config: ConsoleFtpConfig, uri: Uri, remotePath: String) {
+            startFileTransfer(context, ACTION_UPLOAD_FILE, config, uri, remotePath)
+        }
+
+        fun startDownloadFile(context: Context, config: ConsoleFtpConfig, uri: Uri, remotePath: String) {
+            startFileTransfer(context, ACTION_DOWNLOAD_FILE, config, uri, remotePath)
+        }
+
+        private fun startFileTransfer(
+            context: Context,
+            action: String,
+            config: ConsoleFtpConfig,
+            uri: Uri,
+            remotePath: String
+        ) {
+            val intent = Intent(context, ConsoleFtpTransferService::class.java).apply {
+                this.action = action
+                putExtra(EXTRA_HOST, config.host)
+                putExtra(EXTRA_PORT, config.port)
+                putExtra(EXTRA_USERNAME, config.username)
+                putExtra(EXTRA_FTP_PASSWORD, config.password)
+                putExtra(EXTRA_FILE_URI, uri.toString())
+                putExtra(EXTRA_REMOTE_PATH, remotePath)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
 
         fun startArchiveExtraction(
             context: Context,
