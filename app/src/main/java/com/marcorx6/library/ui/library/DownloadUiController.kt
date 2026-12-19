@@ -201,6 +201,7 @@ internal class DownloadUiController(
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
         }
         val backButton = android.widget.ImageView(activity).apply {
@@ -231,6 +232,8 @@ internal class DownloadUiController(
             setTextColor(heading)
             setPadding(0, dp(4), 0, 0)
         })
+        titleBox.layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
+        titleBox.getChildAt(titleBox.childCount - 1)?.textDirection = View.TEXT_DIRECTION_LOCALE
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
         val concurrencyButton = TextView(activity).apply {
             text = "×${downloadRepository.maxConcurrentDownloads()}"
