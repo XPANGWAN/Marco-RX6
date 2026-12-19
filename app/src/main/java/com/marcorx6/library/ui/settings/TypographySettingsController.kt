@@ -34,7 +34,13 @@ internal class TypographySettingsController(
         }
         val preview = makeText(translate("MARCO  •  معاينة شكل النص\nقراءة أوضح وتجربة مريحة"), 17f, whiteColor(), true)
         preview.setPadding(dp(14), dp(14), dp(14), dp(14))
-        preview.background = roundedBackground(panelColor(), 13)
+        preview.background = MaterialGlassSurface.drawable(
+            dp = dp,
+            darkMode = android.graphics.Color.luminance(panelColor()) < 0.5f,
+            accent = silverAccent,
+            cornerRadius = 13,
+            strength = 0.88f
+        )
         box.addView(preview, LinearLayout.LayoutParams(-1, -2))
         box.addView(makeText(translate("حجم الخط"), 13f, silverAccent, true).apply {
             setPadding(0, dp(18), 0, dp(5))
