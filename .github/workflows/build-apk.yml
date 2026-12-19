@@ -89,6 +89,16 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle --no-daemon lintRelease
 
+      - name: Build preliminary Release APK for payload integrity
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/marcorx6-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Generate native payload integrity manifest
+        run: python3 tools/generate_native_integrity.py
       - name: Build signed APK
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/marcorx6-release.jks
@@ -163,6 +173,8 @@ jobs:
             fi
           done
 
+      - name: Verify runtime payload integrity manifest
+        run: python3 tools/generate_native_integrity.py --verify
       # Security builds are validated before publishing a new stable release.
       # The primary release artifact is the smaller ARM64 build for modern phones.
       - name: Upload ARM64 Release APK

@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <string>
 #include "security_config.h"
+#include "security_integrity.h"
 namespace {
 volatile unsigned char kXorKey = 0x5A;
 std::string decode(const unsigned char* data, std::size_t size) { std::string result; result.reserve(size); for (std::size_t i = 0; i < size; ++i) result.push_back(static_cast<char>(data[i] ^ kXorKey)); return result; }
@@ -13,3 +14,38 @@ extern "C" JNIEXPORT jstring JNICALL Java_com_marcorx6_library_security_NativeSe
 extern "C" JNIEXPORT jstring JNICALL Java_com_marcorx6_library_security_NativeSecurityConfig_nativeUpdateApiUrl(JNIEnv* env, jobject) { const auto value = decode(kUpdateApi, sizeof(kUpdateApi)); return env->NewStringUTF(value.c_str()); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_marcorx6_library_security_NativeSecurityConfig_nativeOfficialDownloadPage(JNIEnv* env, jobject) { const auto value = decode(kOfficialPage, sizeof(kOfficialPage)); return env->NewStringUTF(value.c_str()); }
 extern "C" JNIEXPORT jstring JNICALL Java_com_marcorx6_library_security_NativeSecurityConfig_nativeOfficialDownloadPrefix(JNIEnv* env, jobject) { const auto value = decode(kOfficialPrefix, sizeof(kOfficialPrefix)); return env->NewStringUTF(value.c_str()); }
+namespace {
+bool manifestContains(const char* manifestValue, const std::string& expected) {
+    if (manifestValue == nullptr || *manifestValue == '\0') return false;
+    const std::string manifest(manifestValue);
+    std::size_t start = 0;
+    while (start <= manifest.size()) {
+        const std::size_t end = manifest.find(';', start);
+        const std::size_t length = end == std::string::npos ? manifest.size() - start : end - start;
+        if (manifest.compare(start, length, expected) == 0) return true;
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return false;
+}
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_marcorx6_library_security_NativeSecurityConfig_nativeVerifyPayloadDigest(
+    JNIEnv* env, jobject, jstring entryName, jstring digest) {
+    if (entryName == nullptr || digest == nullptr) return JNI_FALSE;
+    const char* nameChars = env->GetStringUTFChars(entryName, nullptr);
+    const char* digestChars = env->GetStringUTFChars(digest, nullptr);
+    if (nameChars == nullptr || digestChars == nullptr) {
+        if (nameChars != nullptr) env->ReleaseStringUTFChars(entryName, nameChars);
+        if (digestChars != nullptr) env->ReleaseStringUTFChars(digest, digestChars);
+        return JNI_FALSE;
+    }
+    std::string expected(nameChars);
+    expected.push_back('=');
+    expected.append(digestChars);
+    const bool valid = manifestContains(MARCO_RELEASE_PAYLOAD_MANIFEST, expected);
+    env->ReleaseStringUTFChars(entryName, nameChars);
+    env->ReleaseStringUTFChars(digest, digestChars);
+    return valid ? JNI_TRUE : JNI_FALSE;
+}

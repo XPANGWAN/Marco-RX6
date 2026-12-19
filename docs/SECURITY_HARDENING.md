@@ -31,7 +31,7 @@ This document describes the security controls added to the Android application a
 - Obfuscation and JNI increase reverse-engineering effort; they do not make client-side strings or public API keys secret.
 - Real administrative credentials, service-account keys and long-lived server secrets must remain server-side.
 - Root/emulator checks are heuristic and can be bypassed. They are not used as a sole reason to deny access.
-- APK signing authenticates the installed package at installation time. A separate per-file runtime checksum for DEX/native payloads is not yet enabled in this build; it requires a build-generated integrity manifest and a second packaging pass.
+- Release builds perform a preliminary R8 build, generate a SHA-256 manifest for every DEX entry and every packaged native library except `libmarco_security.so`, then embed that manifest in the final native library and rebuild the APK. At startup, the app hashes the installed DEX/native payload entries and compares them with the native manifest before allowing sensitive network operations. The security library itself is excluded from its own hash to avoid a circular build dependency; APK signing authenticates it at installation time. Debug builds skip the payload check for development.
 - Certificate pinning must be managed as part of the server certificate rotation process, with both primary and backup keys kept current.
 
 The goal is layered protection without terminating the app or removing existing library, download, notification, account or Drive features for ordinary users.

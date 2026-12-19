@@ -10,23 +10,28 @@ import com.marcorx6.library.BuildConfig
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.io.InputStream
+import java.util.zip.ZipFile
 import java.security.MessageDigest
 
 /** Runtime risk assessment; root/emulator signals are diagnostic only. */
 internal object AppSecurity {
+    private val DEX_ENTRY_PATTERN = Regex("^classes(?:[0-9]+)?\\.dex$")
     @Volatile private var initialized = false
     @Volatile private var trustedSignature = false
     @Volatile private var instrumentationDetected = false
+    @Volatile private var payloadIntegrityValid = false
 
     fun initialize(context: Context) {
         val expected = NativeSecurityConfig.expectedSigningCertSha256()?.filterNot { it == ':' || it.isWhitespace() }?.lowercase().orEmpty()
         val actual = signingCertificateDigests(context)
-        trustedSignature = expected.length == 64 && actual.any { it.equals(expected, true) }
+        payloadIntegrityValid = BuildConfig.DEBUG || verifyInstalledPayload(context)
+        trustedSignature = expected.length == 64 && actual.any { it.equals(expected, true) } && payloadIntegrityValid
         val signals = collectEnvironmentSignals()
         instrumentationDetected = signals.any { it == "debugger" || it == "frida" || it == "xposed" }
         initialized = true
         AppDiagnostics.log(if (trustedSignature && !instrumentationDetected) "INFO" else "WARN", "AppSecurity",
-            "Startup assessment signatureValid=$trustedSignature instrumentationDetected=$instrumentationDetected signals=${signals.joinToString(",").ifBlank { "none" }}")
+            "Startup assessment signatureValid=$trustedSignature payloadIntegrityValid=$payloadIntegrityValid instrumentationDetected=$instrumentationDetected signals=${signals.joinToString(",").ifBlank { "none" }}")
     }
 
     /** Strong tampering signals restrict sensitive operations; never block rooted/emulated devices. */
@@ -50,6 +55,44 @@ internal object AppSecurity {
         }.getOrNull() }.toSet()
     }
 
+
+    /** Verify DEX and non-security native libraries against hashes embedded in the native library. */
+    private fun verifyInstalledPayload(context: Context): Boolean = runCatching {
+        val appInfo = context.applicationInfo
+        val apkPaths = buildList {
+            add(appInfo.sourceDir)
+            appInfo.splitSourceDirs?.forEach { add(it) }
+        }.distinct()
+        var verifiedDexCount = 0
+        for (apkPath in apkPaths) {
+            ZipFile(apkPath).use { archive ->
+                val entries = archive.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory) continue
+                    val isDex = DEX_ENTRY_PATTERN.matches(entry.name)
+                    val isNativeLibrary = entry.name.startsWith("lib/") && entry.name.endsWith(".so") &&
+                        !entry.name.endsWith("/libmarco_security.so")
+                    if (!isDex && !isNativeLibrary) continue
+                    val digest = archive.getInputStream(entry).use(::sha256)
+                    if (!NativeSecurityConfig.verifyPayloadDigest(entry.name, digest)) return false
+                    if (isDex) verifiedDexCount++
+                }
+            }
+        }
+        verifiedDexCount > 0
+    }.getOrDefault(false)
+
+    private fun sha256(input: InputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (count > 0) digest.update(buffer, 0, count)
+        }
+        return digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    }
     private fun collectEnvironmentSignals(): List<String> = buildList {
         if (Debug.isDebuggerConnected() || Debug.waitingForDebugger()) add("debugger")
         val rootPaths = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/system/app/Superuser.apk", "/data/adb/magisk", "/data/adb/modules", "/sbin/.magisk")
