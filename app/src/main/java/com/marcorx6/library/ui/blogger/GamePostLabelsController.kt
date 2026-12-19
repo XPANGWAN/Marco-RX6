@@ -27,7 +27,13 @@ internal class GamePostLabelsController(
         val button = Button(activity).apply {
             text = translate("تحميل تسميات المدونة...")
             setTextColor(white())
-            background = rounded(panel(), 12)
+            background = MaterialGlassSurface.drawable(
+                { value -> (value * activity.resources.displayMetrics.density).toInt() },
+                true,
+                android.graphics.Color.WHITE,
+                12,
+                0.9f
+            )
             minHeight = (activity.resources.displayMetrics.density * 52).toInt()
             contentDescription = translate("اختيار أقسام المقال من المدونة")
             isAllCaps = false
