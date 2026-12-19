@@ -245,13 +245,9 @@ class MainActivity : ComponentActivity() {
     private fun createApplicationTopBar(): View {
         val dark = isDarkMode()
         // Shared medium-glass Material surface; the selected accent palette remains the tint source.
-        val accentId = appearancePaletteFeature.accentId()
         val foreground = if (dark) android.graphics.Color.rgb(238, 241, 246)
             else android.graphics.Color.rgb(25, 29, 36)
         val silver = red
-        val strokeBase = if (dark) android.graphics.Color.rgb(105, 113, 126)
-            else android.graphics.Color.rgb(174, 181, 191)
-        val stroke = com.marcorx6.library.ui.AccentPalette.surface(strokeBase, red, 0.28f, accentId)
 
         val topBar = LinearLayout(this).apply {
             tag = "marco_primary_topbar"
