@@ -28,6 +28,10 @@ internal class TypographySettingsController(
 ) {
     fun show() {
         val silverAccent = redColor()
+        val accentId = preferences.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?: AccentPalette.DEFAULT_ID
+        val darkMode = Color.luminance(panelColor()) < 0.5f
+        val accentText = AccentPalette.readableAccentText(accentId, darkMode)
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(12), dp(22), dp(8))
@@ -42,7 +46,7 @@ internal class TypographySettingsController(
             strength = 0.88f
         )
         box.addView(preview, LinearLayout.LayoutParams(-1, -2))
-        box.addView(makeText(translate("حجم الخط"), 13f, silverAccent, true).apply {
+        box.addView(makeText(translate("حجم الخط"), 13f, accentText, true).apply {
             setPadding(0, dp(18), 0, dp(5))
         })
         val scale = TypographyPreferences.scale(preferences)
@@ -56,7 +60,7 @@ internal class TypographySettingsController(
         box.addView(size)
         val sizeLabel = makeText(translate("حجم النص") + ": " + (scale * 100).toInt() + "%", 11f, grayColor(), false)
         box.addView(sizeLabel)
-        box.addView(makeText(translate("نوع الخط"), 13f, silverAccent, true).apply {
+        box.addView(makeText(translate("نوع الخط"), 13f, accentText, true).apply {
             setPadding(0, dp(16), 0, dp(5))
         })
         val family = themedSpinner(
