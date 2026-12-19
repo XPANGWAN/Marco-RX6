@@ -13,6 +13,11 @@ class FtpRemotePathTest {
     }
 
     @Test
+    fun keepsServerRootStable() {
+        assertEquals("/", FtpRemotePath.normalize("/"))
+    }
+
+    @Test
     fun resolvesChildWithoutLosingAbsoluteRoot() {
         assertEquals("/data/games/Game.pkg", FtpRemotePath.child("/data/games/", "Game.pkg"))
         assertEquals("/Game.pkg", FtpRemotePath.child("/", "Game.pkg"))
