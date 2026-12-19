@@ -136,6 +136,7 @@ internal class ConsoleFtpTransferService : Service() {
             try {
                 val archive = File(archivePath)
                 val temp = File(tempDirectory)
+                require(temp.isDirectory) { "Temporary archive parts are not accessible" }
                 require(archive.isFile && archive.canRead()) { "Archive file is not accessible" }
                 config.validate()
                 val ftpClient = ConsoleFtpClient.connect(config)
