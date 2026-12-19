@@ -1,7 +1,6 @@
 package com.marcorx6.library.ui
 
 import android.app.Activity
-import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.LinearLayout
 import android.view.animation.DecelerateInterpolator
@@ -16,8 +15,7 @@ internal class FirstRunSetupViewFactory(
         selected: Boolean,
         detail: String = "",
         dark: Boolean = true,
-        accentColor: Int = android.graphics.Color.rgb(190, 198, 210),
-        accentForeground: Int = android.graphics.Color.rgb(20, 23, 29)
+        accentColor: Int = android.graphics.Color.rgb(190, 198, 210)
     ): LinearLayout {
         return LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -36,7 +34,7 @@ internal class FirstRunSetupViewFactory(
             optionHeader.addView(makeText(
                 label,
                 16f,
-                if (selected) accentForeground else if (dark) android.graphics.Color.rgb(230, 233, 239) else android.graphics.Color.rgb(35, 40, 49),
+                if (dark) android.graphics.Color.rgb(230, 233, 239) else android.graphics.Color.rgb(35, 40, 49),
                 true
             ), LinearLayout.LayoutParams(0, -2, 1f))
             if (selected) {
