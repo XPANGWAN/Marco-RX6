@@ -172,7 +172,7 @@ internal class AppUpdateChecker(
         val root = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(22), dp(28), dp(22), dp(22))
-            setBackgroundColor(screenBackground)
+            background = MaterialGlassSurface.drawable(::dp, dark, accent, 0, 0.98f)
             layoutDirection = if ((preferences.getString("language", "ar") ?: "ar") == "ar")
                 android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
         }
@@ -192,11 +192,7 @@ internal class AppUpdateChecker(
         fun panel(): android.widget.LinearLayout = android.widget.LinearLayout(activity).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(surface)
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), stroke)
-            }
+            background = MaterialGlassSurface.drawable(::dp, dark, accent, 18, 0.82f)
         }
         root.addView(label("MARCO RX6", 13f, accent, true), android.widget.LinearLayout.LayoutParams(-1, -2))
         val heading = label(translate("يتوفر تحديث جديد"), 27f, foreground, true).apply {
@@ -235,11 +231,10 @@ internal class AppUpdateChecker(
                 typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
                 gravity = android.view.Gravity.CENTER
                 setTextColor(if (filled) AccentPalette.foregroundForColor(accent) else foreground)
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(if (filled) accent else surface)
+                background = if (filled) android.graphics.drawable.GradientDrawable().apply {
+                    setColor(accent)
                     cornerRadius = dp(15).toFloat()
-                    if (!filled) setStroke(dp(1), stroke)
-                }
+                } else MaterialGlassSurface.drawable(::dp, dark, accent, 15, 0.76f)
                 isClickable = true
                 isFocusable = true
                 setPadding(dp(16), dp(15), dp(16), dp(15))
