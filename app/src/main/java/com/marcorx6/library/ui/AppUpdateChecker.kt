@@ -163,6 +163,10 @@ internal class AppUpdateChecker(
         val appearance = AppearancePreferencesStore.appearance(activity)
         val dark = AppearancePreferencesStore.isDarkMode(appearance)
         val accent = AccentPalette.color(appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID) ?: AccentPalette.DEFAULT_ID)
+        val accentText = AccentPalette.readableAccentText(
+            appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID) ?: AccentPalette.DEFAULT_ID,
+            dark
+        )
         val screenBackground = if (dark) android.graphics.Color.rgb(9, 11, 15) else android.graphics.Color.rgb(246, 248, 251)
         val surface = if (dark) android.graphics.Color.rgb(22, 25, 31) else android.graphics.Color.WHITE
         val foreground = if (dark) android.graphics.Color.rgb(239, 242, 247) else android.graphics.Color.rgb(27, 31, 38)
@@ -194,7 +198,7 @@ internal class AppUpdateChecker(
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = MaterialGlassSurface.drawable(::dp, dark, accent, 18, 0.82f)
         }
-        root.addView(label("MARCO RX6", 13f, accent, true), android.widget.LinearLayout.LayoutParams(-1, -2))
+        root.addView(label("MARCO RX6", 13f, accentText, true), android.widget.LinearLayout.LayoutParams(-1, -2))
         val heading = label(translate("يتوفر تحديث جديد"), 27f, foreground, true).apply {
             setPadding(0, dp(16), 0, dp(8))
         }
@@ -210,7 +214,7 @@ internal class AppUpdateChecker(
         versions.addView(separator, android.widget.LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(13); bottomMargin = dp(13) })
         val newRow = android.widget.LinearLayout(activity).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         newRow.addView(label(translate("الإصدار الجديد"), 14f, muted), android.widget.LinearLayout.LayoutParams(0, -2, 1f))
-        newRow.addView(label(version, 19f, accent, true))
+        newRow.addView(label(version, 19f, accentText, true))
         versions.addView(newRow)
         val variantText = label("${translate("نسخة الجهاز")}: ${variantLabel(variant)}", 13f, muted).apply { setPadding(0, dp(12), 0, 0) }
         versions.addView(variantText)

@@ -28,6 +28,11 @@ internal class CommunityChannelsController(
     fun show(onContinue: () -> Unit = {}) {
         if (activity.isFinishing || activity.isDestroyed) return
         val dark = isDarkMode()
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val accentText = AccentPalette.readableAccentText(
+            appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID) ?: AccentPalette.DEFAULT_ID,
+            dark
+        )
         val dialog = Dialog(activity, android.R.style.Theme_Material_NoActionBar)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -35,7 +40,7 @@ internal class CommunityChannelsController(
             setPadding(dp(24), dp(28), dp(24), dp(24))
             background = MaterialGlassSurface.drawable(dp, dark, red(), 24, 1.02f)
         }
-        root.addView(makeText("MARCO", 12f, red(), true).apply {
+        root.addView(makeText("MARCO", 12f, accentText, true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.16f
         })
@@ -119,6 +124,11 @@ internal class CommunityChannelsController(
         if (activity.isFinishing || activity.isDestroyed) return
         val dark = isDarkMode()
         val accent = red()
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val accentText = AccentPalette.readableAccentText(
+            appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID) ?: AccentPalette.DEFAULT_ID,
+            dark
+        )
         val backgroundColor = if (dark) Color.rgb(8, 9, 12) else Color.rgb(245, 247, 250)
         val cardColor = if (dark) Color.rgb(22, 25, 31) else Color.WHITE
         val primaryText = if (dark) Color.rgb(239, 242, 247) else Color.rgb(27, 32, 40)
@@ -179,7 +189,7 @@ internal class CommunityChannelsController(
             setPadding(dp(20), dp(24), dp(20), dp(24))
             background = MaterialGlassSurface.drawable(dp, dark, accent, 20, 0.98f)
         }
-        thanks.addView(makeText("MARCO", 11f, accent, true).apply {
+        thanks.addView(makeText("MARCO", 11f, accentText, true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.18f
         })
@@ -232,7 +242,7 @@ internal class CommunityChannelsController(
             })
             val labels = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(makeText(translate(title), 15f, primaryText, true))
-            labels.addView(makeText(handle, 11f, accent, true).apply {
+            labels.addView(makeText(handle, 11f, accentText, true).apply {
                 setPadding(0, dp(3), 0, dp(3))
             })
             labels.addView(makeText(translate(description), 11f, secondaryText, false))
