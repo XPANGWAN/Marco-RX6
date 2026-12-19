@@ -194,13 +194,13 @@ internal class AppearanceUiFactory(
                 Color.argb(220, (Color.red(red()) * 0.95f).toInt(), (Color.green(red()) * 0.95f).toInt(), (Color.blue(red()) * 0.95f).toInt())
             )
         }
-        button.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            if (primary) primaryStops
-            else if (isDarkMode()) intArrayOf(Color.argb(205, 34, 37, 44), Color.argb(190, 15, 17, 22))
-            else intArrayOf(Color.argb(218, 255, 255, 255), Color.argb(205, 225, 228, 234))).apply {
-            cornerRadius = dp(16).toFloat()
-            setStroke(dp(1), if (primary) Color.argb(220, Color.red(red()), Color.green(red()), Color.blue(red()))
-                else if (isDarkMode()) Color.argb(165, 130, 138, 151) else Color.argb(175, 160, 168, 181))
+        button.background = if (primary) {
+            GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, primaryStops).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.argb(220, Color.red(red()), Color.green(red()), Color.blue(red())))
+            }
+        } else {
+            MaterialGlassSurface.drawable(dp, isDarkMode(), red(), 16, 0.78f)
         }
         button.setTextColor(if (primary && blackSilver) Color.rgb(225, 231, 240)
             else if (primary) accentForeground() else white())
@@ -514,7 +514,7 @@ internal class AppearanceUiFactory(
         if (view.parent === activity.findViewById<ViewGroup>(android.R.id.content) &&
             view.background == null
         ) {
-            view.setBackgroundColor(bg())
+            view.background = MaterialGlassSurface.drawable(dp, isDarkMode(), red(), 0, 0.98f)
         }
         when (view) {
             is EditText -> styleInput(view)
