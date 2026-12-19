@@ -74,39 +74,37 @@ class MainActivity : ComponentActivity() {
     private var startupUpdateRequired: Boolean? = null
     private var startupContinuation: (() -> Unit)? = null
 
-    private val archiveDocumentsPicker = registerForActivityResult(
+    private val archiveDocumentsPicker: ActivityResultLauncher<Array<String>> = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
-        if (archiveManagerFeatureDelegate.isInitialized()) {
-            archiveManagerFeature.onArchivesPicked(uris)
-        }
+        archiveManagerFeature.onArchivesPicked(uris)
     }
 
     private var pendingFtpDownloadPath: String? = null
-    private val ftpUploadPicker = registerForActivityResult(
+    private val ftpUploadPicker: ActivityResultLauncher<Array<String>> = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null && consoleFtpManagerFeatureDelegate.isInitialized()) {
+        if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             consoleFtpManagerFeature.onUploadFilePicked(uri)
         }
     }
-    private val ftpDownloadPicker = registerForActivityResult(
+    private val ftpDownloadPicker: ActivityResultLauncher<String> = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
         val remotePath = pendingFtpDownloadPath
         pendingFtpDownloadPath = null
-        if (uri != null && remotePath != null && consoleFtpManagerFeatureDelegate.isInitialized()) {
+        if (uri != null && remotePath != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
             consoleFtpManagerFeature.onDownloadDestinationPicked(uri, remotePath)
         }
     }
 
     private var pendingFtpDownloadFolderPath: String? = null
-    private val ftpUploadFolderPicker = registerForActivityResult(
+    private val ftpUploadFolderPicker: ActivityResultLauncher<Uri?> = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
-        if (uri != null && consoleFtpManagerFeatureDelegate.isInitialized()) {
+        if (uri != null) {
             runCatching {
                 contentResolver.takePersistableUriPermission(
                     uri,
@@ -116,12 +114,12 @@ class MainActivity : ComponentActivity() {
             consoleFtpManagerFeature.onUploadFolderPicked(uri)
         }
     }
-    private val ftpDownloadFolderPicker = registerForActivityResult(
+    private val ftpDownloadFolderPicker: ActivityResultLauncher<Uri?> = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         val remotePath = pendingFtpDownloadFolderPath
         pendingFtpDownloadFolderPath = null
-        if (uri != null && remotePath != null && consoleFtpManagerFeatureDelegate.isInitialized()) {
+        if (uri != null && remotePath != null) {
             runCatching {
                 contentResolver.takePersistableUriPermission(
                     uri,
@@ -995,7 +993,7 @@ class MainActivity : ComponentActivity() {
     private fun fontScale(): Float = appearanceRuntimeFeature.fontScale()
     private fun fontFamilyName(): String = appearanceRuntimeFeature.fontFamilyName()
 
-    private val consoleFtpManagerFeatureDelegate = lazy {
+    private val consoleFtpManagerFeatureDelegate: Lazy<ConsoleFtpManagerFeature> = lazy {
         ConsoleFtpManagerFeature(
             activity = this,
             dp = ::dp,
@@ -1027,7 +1025,7 @@ class MainActivity : ComponentActivity() {
     }
     private val consoleFtpManagerFeature: ConsoleFtpManagerFeature by consoleFtpManagerFeatureDelegate
 
-    private val archiveManagerFeatureDelegate = lazy {
+    private val archiveManagerFeatureDelegate: Lazy<ArchiveManagerFeature> = lazy {
         ArchiveManagerFeature(
             activity = this,
             dp = ::dp,
