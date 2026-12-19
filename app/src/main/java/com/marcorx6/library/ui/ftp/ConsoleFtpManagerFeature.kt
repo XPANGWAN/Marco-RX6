@@ -20,6 +20,7 @@ import com.marcorx6.library.data.ConsoleFtpConfig
 import com.marcorx6.library.data.ConsoleFtpEntry
 import com.marcorx6.library.data.ConsoleFtpTransferService
 import com.marcorx6.library.data.FtpRemotePath
+import com.marcorx6.library.ui.MaterialGlassSurface
 import java.io.Closeable
 import java.util.concurrent.Executors
 
@@ -70,11 +71,13 @@ internal class ConsoleFtpManagerFeature(
     private fun text(value: String, size: Float = 13f, color: Int = foreground(), bold: Boolean = false) =
         makeText(translate(value), size, color, bold)
 
-    private fun card(): GradientDrawable = GradientDrawable().apply {
-        setColor(panel())
-        cornerRadius = dp(17).toFloat()
-        setStroke(dp(1), if (isDarkMode()) Color.argb(100, 145, 153, 166) else Color.argb(110, 135, 145, 158))
-    }
+    private fun card(): GradientDrawable = MaterialGlassSurface.drawable(
+        dp = dp,
+        darkMode = isDarkMode(),
+        accent = accent(),
+        cornerRadius = 17,
+        strength = 0.96f
+    )
 
     private fun button(label: String, action: () -> Unit): TextView =
         TextView(activity).apply {
@@ -369,7 +372,7 @@ internal class ConsoleFtpManagerFeature(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(9), dp(10), dp(9))
-                background = rounded(bg(), 12)
+                background = MaterialGlassSurface.drawable(dp, isDarkMode(), accent(), 12, 0.78f)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
