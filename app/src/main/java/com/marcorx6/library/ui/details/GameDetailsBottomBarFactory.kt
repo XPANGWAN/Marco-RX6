@@ -44,7 +44,7 @@ internal class GameDetailsBottomBarFactory(
             text = label
             contentDescription = label
             textSize = 12f
-            setTextColor(if (primary) AccentPalette.foregroundForColor(accent) else if (dark) Color.WHITE else Color.rgb(25, 29, 36))
+            setTextColor(if (primary) AccentPalette.foregroundForColor(accent) else accentText)
             gravity = android.view.Gravity.CENTER
             setTypeface(null, Typeface.BOLD)
             background = if (primary) android.graphics.drawable.GradientDrawable().apply {
