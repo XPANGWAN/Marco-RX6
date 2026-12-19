@@ -22,7 +22,7 @@ This document describes the security controls added to the Android application a
 
 - Cleartext traffic remains disabled by default.
 - The two existing Sony CDN HTTP exceptions are retained for legacy PlayStation package links.
-- CI validates the TLS chain for `marcorx6app.dpdns.org`, calculates SHA-256 SPKI pins for the leaf and issuing certificate, and injects a primary and backup pin into the packaged Android Network Security Config.
+- CI attempts to validate the live TLS chain for `marcorx6app.dpdns.org`, calculate SHA-256 SPKI pins for the leaf and issuing certificate, and inject a primary and backup pin into the packaged Android Network Security Config. If the live chain cannot be verified or a backup certificate is unavailable, CI emits a warning and continues without pinning; this control is therefore pending until the host provides a verifiable chain.
 - The pin set has an expiry date and must be refreshed before certificate/key rotation. If both pinned keys are replaced, older installed builds may be unable to reach the update API until a compatible update is installed.
 - Android Network Security Config applies to app-process platform networking such as `HttpURLConnection` and WebView. System-managed DownloadManager transfers may use the system process's trust configuration rather than the app's pin set.
 

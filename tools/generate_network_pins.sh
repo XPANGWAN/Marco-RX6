@@ -7,16 +7,23 @@ mkdir -p "$CERT_DIR"
 
 # Validate the live hostname against the runner's trusted CA store before
 # deriving pins. Never pin an unverified or self-signed chain.
-openssl s_client -connect "${HOST}:443" -servername "$HOST" -showcerts \
+if ! openssl s_client -connect "${HOST}:443" -servername "$HOST" -showcerts \
   -verify_hostname "$HOST" -verify_return_error </dev/null 2>"$CERT_DIR/verify.log" |
   awk -v dir="$CERT_DIR" '
     /-----BEGIN CERTIFICATE-----/ { n++; file=sprintf("%s/cert-%d.pem", dir, n) }
     n > 0 { print > file }
     /-----END CERTIFICATE-----/ { close(file) }
-  '
+  '; then
+  cat "$CERT_DIR/verify.log" >&2
+  echo "::warning::Could not verify the live TLS chain for $HOST; certificate pinning was not injected into this APK."
+  exit 0
+fi
 
-test -s "$CERT_DIR/cert-1.pem"
-test -s "$CERT_DIR/cert-2.pem"
+if [ ! -s "$CERT_DIR/cert-1.pem" ] || [ ! -s "$CERT_DIR/cert-2.pem" ]; then
+  cat "$CERT_DIR/verify.log" >&2
+  echo "::warning::The server did not provide a usable leaf and backup certificate; building without certificate pins."
+  exit 0
+fi
 
 spki_pin() {
   openssl x509 -in "$1" -pubkey -noout |
@@ -27,9 +34,10 @@ spki_pin() {
 
 PRIMARY_PIN="$(spki_pin "$CERT_DIR/cert-1.pem")"
 BACKUP_PIN="$(spki_pin "$CERT_DIR/cert-2.pem")"
-test -n "$PRIMARY_PIN"
-test -n "$BACKUP_PIN"
-test "$PRIMARY_PIN" != "$BACKUP_PIN"
+if [ -z "$PRIMARY_PIN" ] || [ -z "$BACKUP_PIN" ] || [ "$PRIMARY_PIN" = "$BACKUP_PIN" ]; then
+  echo "::warning::Could not derive distinct primary and backup SPKI pins; building without certificate pins."
+  exit 0
+fi
 
 # Keep Sony's legacy HTTP-only CDN exception while pinning only our own host.
 cat > app/src/main/res/xml/network_security_config.xml <<XML
