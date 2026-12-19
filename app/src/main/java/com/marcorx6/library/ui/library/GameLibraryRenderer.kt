@@ -230,9 +230,17 @@ internal class GameLibraryRenderer(
                 gravity = Gravity.CENTER_VERTICAL
                 // Isolate Latin platform codes from Arabic text to avoid bidi reordering.
                 layoutDirection = activity.resources.configuration.layoutDirection
-                setPadding(dp(3), dp(15), dp(3), dp(9))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = MaterialGlassSurface.drawable(
+                    dp = dp,
+                    darkMode = isDarkMode(),
+                    accent = red,
+                    cornerRadius = 17,
+                    strength = 0.82f
+                )
+                elevation = dp(2).toFloat()
             }
-            val platformTitle = makeText(platform, 16f, white, true).apply {
+            val platformTitle = makeText(platform, 17f, white, true).apply {
                 textDirection = View.TEXT_DIRECTION_LTR
                 gravity = Gravity.CENTER_VERTICAL
             }
@@ -321,8 +329,8 @@ internal class GameLibraryRenderer(
                         dp = dp,
                         darkMode = isDarkMode(),
                         accent = red,
-                        cornerRadius = 18,
-                        strength = 1f
+                        cornerRadius = 22,
+                        strength = 1.12f
                     )
                     background = android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(
@@ -334,8 +342,8 @@ internal class GameLibraryRenderer(
                             cornerRadius = dp(18).toFloat()
                         }
                     )
-                    setPadding(dp(7), dp(7), dp(7), dp(9))
-                    elevation = dp(4).toFloat()
+                    setPadding(dp(8), dp(8), dp(8), dp(10))
+                    elevation = dp(7).toFloat()
                     stateListAnimator = null
                     isClickable = true
                     isFocusable = true
@@ -456,15 +464,15 @@ internal class GameLibraryRenderer(
                         else AccentPalette.surface(Color.rgb(160, 168, 181), red, 0.28f)
                     )
                 }
-                card.addView(imageFrame, LinearLayout.LayoutParams(-1, dp(if (gridMode) 208 else 164)))
+                card.addView(imageFrame, LinearLayout.LayoutParams(-1, dp(if (gridMode) 220 else 178)))
 
-                card.addView(makeText(game.name, 12f, white, true).apply {
+                card.addView(makeText(game.name, 13f, white, true).apply {
                     maxLines = 2
                     minLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     gravity = Gravity.CENTER_VERTICAL
                     textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                    setPadding(dp(3), dp(7), dp(3), dp(3))
+                    setPadding(dp(4), dp(9), dp(4), dp(4))
                 })
 
                 // Place the link-update badge inside the cover, opposite the platform
@@ -497,7 +505,7 @@ internal class GameLibraryRenderer(
                 // Reserve the same metadata row on every card. Without this, cards
                 // with no genre/year become shorter and their rating/view metrics
                 // no longer line up across the horizontal carousel.
-                card.addView(makeText(meta.ifBlank { " " }, 9f, gray, false).apply {
+                card.addView(makeText(meta.ifBlank { " " }, 9.5f, gray, false).apply {
                     minLines = 1
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
@@ -508,7 +516,8 @@ internal class GameLibraryRenderer(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     layoutDirection = activity.resources.configuration.layoutDirection
-                    setPadding(dp(2), dp(4), dp(2), 0)
+                    setPadding(dp(7), dp(6), dp(7), dp(5))
+                    background = MaterialGlassSurface.drawable(dp, isDarkMode(), red, 12, 0.72f)
                 }
                 val ratingValue = makeText("—", 9f, gray, true)
                 val viewsValue = makeText("0", 9f, gray, true)
@@ -578,7 +587,7 @@ internal class GameLibraryRenderer(
                 } else {
                     carousel.addView(
                         slot,
-                        LinearLayout.LayoutParams(dp(158), -2).apply {
+                        LinearLayout.LayoutParams(dp(170), -2).apply {
                             marginStart = dp(5)
                             marginEnd = dp(5)
                         }
@@ -619,7 +628,7 @@ internal class GameLibraryRenderer(
                         depthUpdatePosted = false
                         if (horizontal.width <= 0 || carousel.childCount == 0) return@Runnable
                         val center = horizontal.scrollX + horizontal.width / 2f
-                        val slotStep = dp(168).coerceAtLeast(1)
+                        val slotStep = dp(180).coerceAtLeast(1)
                         val firstVisible = ((horizontal.scrollX / slotStep) - 2)
                             .coerceAtLeast(0)
                         val lastVisible = (((horizontal.scrollX + horizontal.width) / slotStep) + 2)
