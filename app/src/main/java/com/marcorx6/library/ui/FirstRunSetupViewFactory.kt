@@ -23,30 +23,20 @@ internal class FirstRunSetupViewFactory(
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(14))
-            background = GradientDrawable(
+            background = if (selected) GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                if (selected) intArrayOf(
+                intArrayOf(
                     accentColor,
                     android.graphics.Color.rgb(
                         (android.graphics.Color.red(accentColor) * 0.72f).toInt(),
                         (android.graphics.Color.green(accentColor) * 0.72f).toInt(),
                         (android.graphics.Color.blue(accentColor) * 0.72f).toInt()
                     )
-                ) else if (dark) intArrayOf(
-                    android.graphics.Color.argb(218, 34, 37, 44),
-                    android.graphics.Color.argb(205, 17, 19, 24)
-                ) else intArrayOf(
-                    android.graphics.Color.WHITE,
-                    android.graphics.Color.rgb(239, 242, 247)
                 )
             ).apply {
                 cornerRadius = dp(17).toFloat()
-                setStroke(
-                    dp(if (selected) 2 else 1),
-                    if (selected) accentColor
-                    else android.graphics.Color.argb(125, 130, 138, 151)
-                )
-            }
+                setStroke(dp(2), accentColor)
+            } else MaterialGlassSurface.drawable(dp, dark, accentColor, 17, 0.84f)
             elevation = dp(if (selected) 4 else 1).toFloat()
             val optionHeader = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL

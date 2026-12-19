@@ -2640,15 +2640,13 @@ internal class FirebaseAccountController(
             isClickable = true
             isFocusable = true
             setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = GradientDrawable(
-                if (primary) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.TL_BR,
-                if (primary) intArrayOf(selectedAccentColor(), Color.rgb((Color.red(selectedAccentColor()) * 0.95f).toInt(), (Color.green(selectedAccentColor()) * 0.95f).toInt(), (Color.blue(selectedAccentColor()) * 0.95f).toInt()))
-                else if (dark) intArrayOf(Color.rgb(31, 35, 43), Color.rgb(20, 23, 29))
-                else intArrayOf(Color.WHITE, Color.rgb(239, 242, 247))
+            background = if (primary) GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(selectedAccentColor(), Color.rgb((Color.red(selectedAccentColor()) * 0.95f).toInt(), (Color.green(selectedAccentColor()) * 0.95f).toInt(), (Color.blue(selectedAccentColor()) * 0.95f).toInt()))
             ).apply {
                 cornerRadius = dp(19).toFloat()
-                setStroke(dp(1), if (primary) selectedAccentColor() else if (dark) Color.rgb(83, 92, 106) else Color.rgb(194, 202, 214))
-            }
+                setStroke(dp(1), selectedAccentColor())
+            } else MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 19, 0.86f)
             elevation = dp(1).toFloat()
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(accentRippleColor(55)),
