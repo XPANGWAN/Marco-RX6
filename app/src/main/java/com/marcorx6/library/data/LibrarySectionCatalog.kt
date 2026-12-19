@@ -10,10 +10,34 @@ internal object LibrarySectionCatalog {
         Section(id, title, (listOf(title) + aliases).distinct())
 
     val platforms = listOf(
+        Platform("PS1", listOf(
+            section("games", "الألعاب", "العاب", "Games", "Game"),
+            section("arabic", "الألعاب العربية", "العاب عربية", "Arabic Games", "PS1 Arabic Games"),
+            section("themes", "السمات", "ثيمات", "Themes"),
+            section("apps", "التطبيقات والأدوات", "التطبيقات والادوات", "Apps & Tools", "Applications", "Tools"),
+            section("save_data", "بيانات الحفظ", "ملفات الحفظ", "Save Data", "Savedata", "Game Saves", "Save Files"),
+            section("emulators", "محاكيات", "Emulators")
+        )),
+        Platform("PS2", listOf(
+            section("games", "الألعاب", "العاب", "Games", "Game"),
+            section("arabic", "الألعاب العربية", "العاب عربية", "Arabic Games", "PS2 Arabic Games"),
+            section("themes", "السمات", "ثيمات", "Themes"),
+            section("apps", "التطبيقات والأدوات", "التطبيقات والادوات", "Apps & Tools", "Applications", "Tools"),
+            section("save_data", "بيانات الحفظ", "ملفات الحفظ", "Save Data", "Savedata", "Game Saves", "Save Files"),
+            section("emulators", "محاكيات", "Emulators")
+        )),
+        Platform("PS2_ARABIC", listOf(
+            section("games", "الألعاب", "العاب", "Games", "Game"),
+            section("themes", "السمات", "ثيمات", "Themes"),
+            section("apps", "التطبيقات والأدوات", "التطبيقات والادوات", "Apps & Tools", "Applications", "Tools"),
+            section("save_data", "بيانات الحفظ", "ملفات الحفظ", "Save Data", "Savedata", "Game Saves", "Save Files")
+        )),
         Platform("PS5", listOf(
             section("games", "الألعاب", "العاب", "Games", "Game"),
             section("arabic", "الألعاب العربية", "العاب عربية", "Arabic Games", "PS5 Arabic Games"),
+            section("themes", "السمات", "ثيمات", "Themes"),
             section("apps", "التطبيقات والأدوات", "التطبيقات والادوات", "Apps & Tools", "Applications", "Tools"),
+            section("save_data", "بيانات الحفظ", "ملفات الحفظ", "Save Data", "Savedata", "Game Saves", "Save Files"),
             section("emulators", "محاكيات", "Emulators")
         )),
         Platform("PS4", listOf(
@@ -36,7 +60,14 @@ internal object LibrarySectionCatalog {
             section("ps1", "PS1 on PS3", "PS1 PS3", "PS1-PS3"),
             section("themes", "السمات", "ثيمات", "Themes"),
             section("apps", "التطبيقات والأدوات", "التطبيقات والادوات", "Apps & Tools", "Applications", "Tools"),
-            section("emulators", "محاكيات", "Emulators")
+            section("emulators", "محاكيات", "Emulators"),
+            section("save_data", "بيانات الحفظ", "ملفات الحفظ", "Save Data", "Savedata", "Game Saves", "Save Files")
+        )),
+        Platform("PS3_ARABIC", listOf(
+            section("games", "الألعاب", "العاب", "Games", "Game"),
+            section("themes", "السمات", "ثيمات", "Themes"),
+            section("apps", "التطبيقات والأدوات", "التطبيقات والادوات", "Apps & Tools", "Applications", "Tools"),
+            section("save_data", "بيانات الحفظ", "ملفات الحفظ", "Save Data", "Savedata", "Game Saves", "Save Files")
         ))
     )
 
@@ -50,6 +81,7 @@ internal object LibrarySectionCatalog {
         val canonical = GameLibraryManager.normalizePlatform(game.platform)
         if (canonical.equals(platformId, ignoreCase = true)) return true
         if (platformId == "PS3" && canonical in setOf("PS3_ARABIC", "PS2_PORT_PS3")) return true
+        if (platformId == "PS2" && canonical == "PS2_ARABIC") return true
         if (platformId == "PS4" && canonical == "PS2_PORT_PS4") return true
         val labels = game.bloggerLabels.map(::normalizeLabel).toSet()
         return labels.contains(normalizeLabel(platformId))
