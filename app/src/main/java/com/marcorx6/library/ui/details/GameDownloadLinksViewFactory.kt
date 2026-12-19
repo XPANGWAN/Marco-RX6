@@ -50,7 +50,7 @@ internal class GameDownloadLinksViewFactory(
         val downloadSection = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = MaterialGlassSurface.drawable(dp, true, red(), 18, 0.92f)
+            background = MaterialGlassSurface.drawable(dp, Color.luminance(panel()) < 0.5f, red(), 18, 0.92f)
         }
         downloadSection.addView(TextView(activity).apply {
             text = translate("روابط التحميل")
