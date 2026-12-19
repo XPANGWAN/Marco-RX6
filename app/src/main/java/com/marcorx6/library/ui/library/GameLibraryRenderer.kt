@@ -304,25 +304,21 @@ internal class GameLibraryRenderer(
                 val buildCard = {
                 val card = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
-                    val surface = MaterialGlassSurface.drawable(
-                        dp = dp,
-                        darkMode = isDarkMode(),
-                        accent = red,
-                        cornerRadius = 22,
-                        strength = 0.86f
-                    )
-                    background = android.graphics.drawable.RippleDrawable(
+                    // Covers are displayed directly on the library surface: no enclosing
+                    // glass card, border, shadow, or inset padding.
+                    background = null
+                    foreground = android.graphics.drawable.RippleDrawable(
                         android.content.res.ColorStateList.valueOf(
-                            Color.argb(if (isDarkMode()) 86 else 62, Color.red(red), Color.green(red), Color.blue(red))
+                            Color.argb(if (isDarkMode()) 58 else 42, Color.red(red), Color.green(red), Color.blue(red))
                         ),
-                        surface,
+                        null,
                         GradientDrawable().apply {
                             setColor(Color.WHITE)
-                            cornerRadius = dp(18).toFloat()
+                            cornerRadius = dp(13).toFloat()
                         }
                     )
-                    setPadding(dp(8), dp(8), dp(8), dp(10))
-                    elevation = dp(7).toFloat()
+                    setPadding(0, 0, 0, 0)
+                    elevation = 0f
                     stateListAnimator = null
                     isClickable = true
                     isFocusable = true
@@ -444,7 +440,7 @@ internal class GameLibraryRenderer(
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     gravity = Gravity.CENTER_VERTICAL
                     textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                    setPadding(dp(4), dp(9), dp(4), dp(4))
+                    setPadding(0, dp(8), 0, dp(3))
                 })
 
                 // Place the link-update badge inside the cover, opposite the platform
@@ -472,23 +468,11 @@ internal class GameLibraryRenderer(
                     )
                 }
 
-                val meta = listOf(game.genre, game.releaseYear)
-                    .map { it.trim() }.filter { it.isNotBlank() }.joinToString(" • ")
-                // Reserve the same metadata row on every card. Without this, cards
-                // with no genre/year become shorter and their rating/view metrics
-                // no longer line up across the horizontal carousel.
-                card.addView(makeText(meta.ifBlank { " " }, 9.5f, gray, false).apply {
-                    minLines = 1
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(dp(3), 0, dp(3), dp(4))
-                })
-
                 val engagement = LinearLayout(activity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     layoutDirection = activity.resources.configuration.layoutDirection
-                    setPadding(dp(7), dp(6), dp(7), dp(5))
+                    setPadding(0, dp(3), 0, dp(5))
                     background = null
                 }
                 val ratingValue = makeText("—", 9f, gray, true)
@@ -528,8 +512,8 @@ internal class GameLibraryRenderer(
                     loadEngagementSummary(game) { views, average, count ->
                         activity.runOnUiThread {
                             if (!engagement.isAttachedToWindow) return@runOnUiThread
-                            ratingValue.text = if (count == 0L) "—"
-                            else String.format(Locale.US, "%.1f", average)
+                            // The library displays the number of ratings, not the average score.
+                            ratingValue.text = compactCount(count)
                             viewsValue.text = compactCount(views)
                         }
                     }
