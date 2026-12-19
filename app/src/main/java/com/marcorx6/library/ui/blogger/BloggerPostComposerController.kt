@@ -111,19 +111,7 @@ internal class BloggerPostComposerController(
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                if (isNight) intArrayOf(
-                    studioSurface(android.graphics.Color.rgb(8, 9, 12), 0.20f),
-                    studioSurface(android.graphics.Color.rgb(17, 19, 24), 0.24f)
-                ) else intArrayOf(
-                    studioSurface(android.graphics.Color.WHITE, 0.10f),
-                    studioSurface(android.graphics.Color.rgb(242, 244, 247), 0.16f)
-                )
-            ).apply {
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), studioBorder)
-            }
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 22, 1.08f)
         }
         fun section(text: String) = makeText(text, 13f, studioTextColor, true).apply {
             setPadding(0, dp(12), 0, dp(7))
@@ -149,25 +137,13 @@ internal class BloggerPostComposerController(
                     intArrayOf(accent, darkerAccent)
                 ).apply { cornerRadius = dp(13).toFloat() }
             }
-            else rounded(panel(), 13)
+            else MaterialGlassSurface.drawable(dp, isNight, red(), 13, 0.92f)
         }
 
         val intro = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(13), dp(14), dp(13))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                if (isNight) intArrayOf(
-                    studioSurface(android.graphics.Color.rgb(65, 70, 80), 0.25f),
-                    studioSurface(android.graphics.Color.rgb(28, 31, 38), 0.20f)
-                ) else intArrayOf(
-                    studioSurface(android.graphics.Color.rgb(239, 241, 245), 0.14f),
-                    studioSurface(android.graphics.Color.rgb(220, 224, 231), 0.18f)
-                )
-            ).apply {
-                cornerRadius = dp(17).toFloat()
-                setStroke(dp(1), studioBorder)
-            }
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 17, 0.96f)
         }
         intro.addView(makeText(
             translate(if (existing == null) "استوديو النشر • MARCO" else "استوديو التحرير • MARCO"),
@@ -192,19 +168,7 @@ internal class BloggerPostComposerController(
         val existingMedia = GameArticleMediaExtractor.extract(existing?.bloggerHtml.orEmpty(), existing?.coverUrl.orEmpty())
         val galleryUrls = existingMedia.images.toMutableList()
         val coverPreview = form.coverPreview.apply {
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                if (isNight) intArrayOf(
-                    studioSurface(android.graphics.Color.rgb(39, 42, 50), 0.22f),
-                    studioSurface(android.graphics.Color.rgb(17, 19, 24), 0.18f)
-                ) else intArrayOf(
-                    studioSurface(android.graphics.Color.rgb(239, 241, 245), 0.13f),
-                    studioSurface(android.graphics.Color.rgb(220, 224, 231), 0.17f)
-                )
-            ).apply {
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), studioBorder)
-            }
+            background = MaterialGlassSurface.drawable(dp, isNight, red(), 15, 0.88f)
         }
         setCoverFields(coverUrl, coverPreview)
 
@@ -292,7 +256,7 @@ internal class BloggerPostComposerController(
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(8), dp(6), dp(8), dp(6))
-                    background = rounded(panel(), 12)
+                    background = MaterialGlassSurface.drawable(dp, isNight, red(), 12, 0.82f)
                 }
                 row.addView(makeText((index + 1).toString() + ".", 12f, studioTextColor, true), LinearLayout.LayoutParams(dp(22), -2))
                 row.addView(makeText(url, 10f, gray(), false).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
