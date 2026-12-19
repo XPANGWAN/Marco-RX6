@@ -142,6 +142,7 @@ internal class CommunityChannelsController(
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(14))
         }
@@ -160,12 +161,11 @@ internal class CommunityChannelsController(
             imageTintList = android.content.res.ColorStateList.valueOf(accent)
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
         }, LinearLayout.LayoutParams(dp(24), dp(24)))
-        back.addView(makeText(translate("رجوع"), 13f, secondaryText, true).apply {
-            setPadding(dp(5), 0, dp(5), 0)
-        })
         header.addView(back, LinearLayout.LayoutParams(-2, dp(44)))
         header.addView(makeText(translate("قنوات المجتمع"), 20f, primaryText, true).apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            textDirection = android.view.View.TEXT_DIRECTION_LOCALE
+            setPadding(dp(8), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, dp(44), 1f))
         header.addView(android.view.View(activity), LinearLayout.LayoutParams(dp(48), dp(44)))
         root.addView(header)
