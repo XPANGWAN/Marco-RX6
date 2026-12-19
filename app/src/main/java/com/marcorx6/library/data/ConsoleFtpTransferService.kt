@@ -1,0 +1,180 @@
+package com.marcorx6.library.data
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.marcorx6.library.R
+import com.marcorx6.library.data.archive.ArchiveExtractionEngine
+import com.marcorx6.library.ui.activity.MainActivity
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * Foreground owner for long FTP tasks. It keeps archive-to-console extraction
+ * alive while the app is backgrounded and never writes decompressed entries locally.
+ */
+internal class ConsoleFtpTransferService : Service() {
+    private val executor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "Marco-FTP-Background").apply { isDaemon = false }
+    }
+    private val engine = ArchiveExtractionEngine()
+    private val notifications by lazy { getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            notifications.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "MARCO FTP transfers", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Progress for transfers between MARCO and PlayStation consoles"
+                    setShowBadge(false)
+                }
+            )
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val initial = buildNotification("Preparing FTP transfer", 0, 0, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, initial, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFICATION_ID, initial)
+        }
+
+        if (intent?.action != ACTION_EXTRACT_ARCHIVE_TO_CONSOLE) {
+            finishWithNotification("Unsupported FTP task")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        val archivePath = intent.getStringExtra(EXTRA_ARCHIVE_PATH).orEmpty()
+        val tempDirectory = intent.getStringExtra(EXTRA_TEMP_DIRECTORY).orEmpty()
+        val remoteDirectory = intent.getStringExtra(EXTRA_REMOTE_DIRECTORY).orEmpty()
+        val config = ConsoleFtpConfig(
+            host = intent.getStringExtra(EXTRA_HOST).orEmpty(),
+            port = intent.getIntExtra(EXTRA_PORT, 2121),
+            username = intent.getStringExtra(EXTRA_USERNAME).orEmpty(),
+            password = intent.getStringExtra(EXTRA_FTP_PASSWORD).orEmpty()
+        )
+        val archivePassword = intent.getStringExtra(EXTRA_ARCHIVE_PASSWORD)
+
+        executor.execute {
+            var client: ConsoleFtpClient? = null
+            try {
+                val archive = File(archivePath)
+                val temp = File(tempDirectory)
+                require(archive.isFile && archive.canRead()) { "Archive file is not accessible" }
+                config.validate()
+                client = ConsoleFtpClient.connect(config)
+                val result = engine.extractToFtp(archive, client, remoteDirectory, archivePassword) { completed, total, current ->
+                    updateProgress(completed, total, current)
+                }
+                finishWithNotification(
+                    "Extraction sent to console • ${result.extractedFiles} files • ${formatSize(result.extractedBytes)}"
+                )
+            } catch (error: Exception) {
+                finishWithNotification("FTP transfer failed: ${error.message ?: "Unknown error"}")
+            } finally {
+                runCatching { client?.close() }
+                if (tempDirectory.isNotBlank()) File(tempDirectory).deleteRecursively()
+                stopForeground(STOP_FOREGROUND_DETACH)
+                stopSelf(startId)
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun updateProgress(completed: Int, total: Int, current: String) {
+        val max = total.coerceAtLeast(1)
+        val progress = completed.coerceIn(0, max)
+        notifications.notify(
+            NOTIFICATION_ID,
+            buildNotification("Sending: $current", progress, max, false)
+        )
+    }
+
+    private fun finishWithNotification(message: String) {
+        notifications.notify(NOTIFICATION_ID, buildNotification(message, 0, 0, false, ongoing = false))
+    }
+
+    private fun buildNotification(
+        message: String,
+        progress: Int,
+        max: Int,
+        indeterminate: Boolean,
+        ongoing: Boolean = true
+    ) = NotificationCompat.Builder(this, CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_launcher)
+        .setContentTitle("MARCO RX6 • FTP")
+        .setContentText(message.take(180))
+        .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+        .setContentIntent(
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+        .setOngoing(ongoing)
+        .setOnlyAlertOnce(true)
+        .setAutoCancel(!ongoing)
+        .setProgress(max, progress, indeterminate)
+        .build()
+
+    private fun formatSize(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+        else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "marco_ftp_transfer"
+        private const val NOTIFICATION_ID = 8407
+        private const val ACTION_EXTRACT_ARCHIVE_TO_CONSOLE = "com.marcorx6.library.FTP_EXTRACT_ARCHIVE"
+        private const val EXTRA_ARCHIVE_PATH = "archive_path"
+        private const val EXTRA_TEMP_DIRECTORY = "temp_directory"
+        private const val EXTRA_REMOTE_DIRECTORY = "remote_directory"
+        private const val EXTRA_HOST = "ftp_host"
+        private const val EXTRA_PORT = "ftp_port"
+        private const val EXTRA_USERNAME = "ftp_username"
+        private const val EXTRA_FTP_PASSWORD = "ftp_password"
+        private const val EXTRA_ARCHIVE_PASSWORD = "archive_password"
+
+        fun startArchiveExtraction(
+            context: Context,
+            archive: File,
+            tempDirectory: File,
+            config: ConsoleFtpConfig,
+            remoteDirectory: String,
+            archivePassword: String?
+        ) {
+            val intent = Intent(context, ConsoleFtpTransferService::class.java).apply {
+                action = ACTION_EXTRACT_ARCHIVE_TO_CONSOLE
+                putExtra(EXTRA_ARCHIVE_PATH, archive.absolutePath)
+                putExtra(EXTRA_TEMP_DIRECTORY, tempDirectory.absolutePath)
+                putExtra(EXTRA_REMOTE_DIRECTORY, remoteDirectory)
+                putExtra(EXTRA_HOST, config.host)
+                putExtra(EXTRA_PORT, config.port)
+                putExtra(EXTRA_USERNAME, config.username)
+                putExtra(EXTRA_FTP_PASSWORD, config.password)
+                putExtra(EXTRA_ARCHIVE_PASSWORD, archivePassword)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+    }
+}
