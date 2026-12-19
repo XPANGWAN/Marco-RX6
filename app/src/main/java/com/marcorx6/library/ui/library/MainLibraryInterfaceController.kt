@@ -316,7 +316,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setPadding(dp(16), dp(12), dp(16), dp(20))
-            background = Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -512,7 +512,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setPadding(dp(16), dp(14), dp(16), dp(22))
-            background = Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -598,7 +598,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setPadding(dp(16), dp(12), dp(16), dp(20))
-            background = Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -698,7 +698,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setPadding(dp(14), dp(10), dp(14), dp(18))
-            background = Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -768,7 +768,7 @@ internal class MainLibraryInterfaceController(
             layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             textDirection = if (currentLanguage() == "ar") View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
             setPadding(dp(12), dp(8), dp(12), dp(104))
-            background = Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val safeTop = insets.getInsets(
@@ -1184,7 +1184,7 @@ internal class MainLibraryInterfaceController(
             addView(root, ViewGroup.LayoutParams(-1, -2))
         }
         val shell = FrameLayout(context).apply {
-            background = Color.TRANSPARENT
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             addView(pageScroll, FrameLayout.LayoutParams(-1, -1))
         }
         val dock = LinearLayout(context).apply {
