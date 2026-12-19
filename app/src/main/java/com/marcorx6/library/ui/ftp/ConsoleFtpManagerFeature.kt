@@ -303,14 +303,27 @@ internal class ConsoleFtpManagerFeature(
                     true
                 }
             }
-            row.addView(text(if (entry.isDirectory) "▰" else "▤", 18f, accent(), true),
-                LinearLayout.LayoutParams(dp(30), -2))
+            row.addView(android.widget.ImageView(activity).apply {
+                setImageResource(if (entry.isDirectory) com.marcorx6.library.R.drawable.ic_ftp_folder
+                    else com.marcorx6.library.R.drawable.ic_ftp_file)
+                imageTintList = android.content.res.ColorStateList.valueOf(accent())
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = translate(if (entry.isDirectory) "مجلد" else "ملف")
+            }, LinearLayout.LayoutParams(dp(30), dp(30)))
             val details = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
             details.addView(text(entry.name, 13f, foreground(), true), LinearLayout.LayoutParams(-1, -2))
             val metadata = if (entry.isDirectory) "مجلد" else formatSize(entry.sizeBytes)
             details.addView(text(metadata, 10f, muted()), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
             row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(button("⋯") { showEntryActions(entry) })
+            row.addView(android.widget.ImageView(activity).apply {
+                setImageResource(com.marcorx6.library.R.drawable.ic_ftp_more)
+                imageTintList = android.content.res.ColorStateList.valueOf(muted())
+                contentDescription = translate("خيارات")
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showEntryActions(entry) }
+            }, LinearLayout.LayoutParams(dp(38), dp(38)))
             container.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
         }
     }
