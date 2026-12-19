@@ -13,8 +13,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import com.marcorx6.library.data.archive.ArchiveExtractionEngine
-import com.marcorx6.library.data.ConsoleFtpClient
 import com.marcorx6.library.data.ConsoleFtpConfig
+import com.marcorx6.library.data.ConsoleFtpTransferService
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -267,18 +267,23 @@ internal class ArchiveManagerFeature(
             return
         }
         if (remoteDirectory.isBlank()) return toast("أدخل مسار الحفظ على الجهاز")
-        val safeRemoteDirectory = runCatching { com.marcorx6.library.data.FtpRemotePath.normalize(remoteDirectory) }
-            .getOrElse { toast(it.message ?: "مسار الحفظ غير صالح"); return }
+        val safeRemoteDirectory = runCatching {
+            com.marcorx6.library.data.FtpRemotePath.normalize(remoteDirectory)
+        }.getOrElse {
+            toast(it.message ?: "مسار الحفظ غير صالح")
+            return
+        }
+
         busy = true
         directExtractButton?.alpha = 0.55f
         extractButton?.alpha = 0.55f
-        statusLabel?.text = translate("جارٍ الاتصال بالجهاز...")
+        statusLabel?.text = translate("جارٍ تجهيز مهمة فك الضغط في الخلفية...")
         val uris = selectedUris.toList()
         val names = selectedNames.toList()
         val archivePassword = passwordInput?.text?.toString()
         executor.execute {
             var inputDirectory: File? = null
-            var client: ConsoleFtpClient? = null
+            var handedOffToService = false
             try {
                 val inputDir = File(activity.cacheDir, "marco-archive-ftp-${System.nanoTime()}")
                 inputDirectory = inputDir
@@ -293,26 +298,21 @@ internal class ArchiveManagerFeature(
                     target
                 }
                 val mainArchive = findMainArchive(files)
-                client = ConsoleFtpClient.connect(config)
-                val result = engine.extractToFtp(mainArchive, client, safeRemoteDirectory, archivePassword) { completed, total, current ->
-                    main.post {
-                        if (!disposed) statusLabel?.text = translate("جارٍ إرسال الملفات إلى الجهاز") +
-                            " • $completed/$total • $current"
-                    }
-                }
+                ConsoleFtpTransferService.startArchiveExtraction(
+                    activity,
+                    mainArchive,
+                    inputDir,
+                    config,
+                    safeRemoteDirectory,
+                    archivePassword
+                )
+                handedOffToService = true
                 main.post {
                     if (!disposed) {
                         busy = false
                         directExtractButton?.alpha = 1f
                         extractButton?.alpha = 1f
-                        statusLabel?.text = translate("اكتمل فك الضغط على الجهاز") +
-                            "\n${result.extractedFiles} " + translate("ملف") +
-                            " • ${formatSize(result.extractedBytes)}\n$safeRemoteDirectory"
-                        AlertDialog.Builder(activity)
-                            .setTitle(translate("اكتمل فك الضغط على الجهاز"))
-                            .setMessage(safeRemoteDirectory)
-                            .setPositiveButton(translate("حسناً"), null)
-                            .show()
+                        statusLabel?.text = translate("بدأ فك الضغط في الخلفية. يمكنك متابعة التقدم من إشعارات الهاتف.")
                     }
                 }
             } catch (error: Exception) {
@@ -321,13 +321,12 @@ internal class ArchiveManagerFeature(
                         busy = false
                         directExtractButton?.alpha = 1f
                         extractButton?.alpha = 1f
-                        statusLabel?.text = translate(error.message ?: "فشل فك الضغط على الجهاز")
-                        Toast.makeText(activity, translate(error.message ?: "فشل فك الضغط على الجهاز"), Toast.LENGTH_LONG).show()
+                        statusLabel?.text = translate(error.message ?: "تعذر بدء فك الضغط")
+                        Toast.makeText(activity, translate(error.message ?: "تعذر بدء فك الضغط"), Toast.LENGTH_LONG).show()
                     }
                 }
             } finally {
-                runCatching { client?.close() }
-                inputDirectory?.deleteRecursively()
+                if (!handedOffToService) inputDirectory?.deleteRecursively()
             }
         }
     }
