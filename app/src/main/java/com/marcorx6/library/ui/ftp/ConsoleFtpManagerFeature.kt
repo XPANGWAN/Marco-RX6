@@ -205,7 +205,7 @@ internal class ConsoleFtpManagerFeature(
                 entries = firstPage
                 main.post {
                     if (!disposed) {
-                        setStatus("متصل • \${config.host}:\${config.port}")
+                        setStatus("متصل • ${config.host}:${config.port}")
                         renderEntries()
                     }
                 }
