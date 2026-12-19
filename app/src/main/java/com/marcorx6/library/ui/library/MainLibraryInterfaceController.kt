@@ -837,7 +837,23 @@ internal class MainLibraryInterfaceController(
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
             popularHeader.addView(featuredTitles, LinearLayout.LayoutParams(0, -2, 1f))
-            root.addView(popularHeader, LinearLayout.LayoutParams(-1, -2).apply {
+            // One section owns the entire featured header and carousel. The blurred
+            // artwork is attached to this outer container, never to the carousel frame.
+            val popularSection = FrameLayout(context).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = dp(24).toFloat()
+                }
+                clipToOutline = true
+                clipChildren = true
+                clipToPadding = true
+            }
+            val popularContent = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                clipChildren = false
+                clipToPadding = false
+            }
+            popularContent.addView(popularHeader, LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(8)
                 bottomMargin = dp(4)
             })
@@ -860,18 +876,14 @@ internal class MainLibraryInterfaceController(
                     if (isDarkMode()) 184 else 156, 8, 11, 17
                 ))
             }
+            // The backdrop and scrim cover the OUTER section (header + carousel).
+            // The carousel itself stays transparent and does not clip the blur.
+            popularSection.addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
+            popularSection.addView(popularBackdropScrim, FrameLayout.LayoutParams(-1, -1))
             val popularStage = FrameLayout(context).apply {
-                // Clip the blurred artwork and scrim to a soft rounded stage so
-                // their rectangular image bounds never show against the page.
-                background = GradientDrawable().apply {
-                    setColor(Color.TRANSPARENT)
-                    cornerRadius = dp(24).toFloat()
-                }
-                clipToOutline = true
-                clipChildren = true
-                clipToPadding = true
-                addView(popularBackdrop, FrameLayout.LayoutParams(-1, -1))
-                addView(popularBackdropScrim, FrameLayout.LayoutParams(-1, -1))
+                background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+                clipChildren = false
+                clipToPadding = false
             }
             val popularScroll = HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
@@ -1056,7 +1068,12 @@ internal class MainLibraryInterfaceController(
                 // Wait for the user's fling to settle before centering the nearest cover.
                 mainHandler.postDelayed(pendingSnap, 180L)
             }
-            root.addView(popularStage, LinearLayout.LayoutParams(-1, dp(286)).apply {
+            popularContent.addView(popularStage, LinearLayout.LayoutParams(-1, dp(286)).apply {
+                bottomMargin = dp(8)
+            })
+            popularSection.addView(popularContent, FrameLayout.LayoutParams(-1, -2))
+            root.addView(popularSection, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(8)
                 bottomMargin = dp(8)
             })
             popularScroll.post {
