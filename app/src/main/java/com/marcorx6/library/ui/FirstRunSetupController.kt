@@ -58,18 +58,13 @@ internal class FirstRunSetupController(
         val dialog = Dialog(activity, android.R.style.Theme_Material_NoActionBar)
         setSetupDialog(dialog)
         dialog.setOnDismissListener { if (getSetupDialog() === dialog) setSetupDialog(null) }
-        fun setupBackground(dark: Boolean) = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (dark) intArrayOf(
-                AccentPalette.surface(Color.rgb(7, 8, 11), activeAccent, 0.22f),
-                AccentPalette.surface(Color.rgb(16, 18, 23), activeAccent, 0.18f),
-                AccentPalette.surface(Color.rgb(5, 6, 9), activeAccent, 0.16f)
-            ) else intArrayOf(
-                AccentPalette.surface(Color.rgb(250, 251, 253), activeAccent, 0.12f),
-                AccentPalette.surface(Color.rgb(232, 236, 242), activeAccent, 0.14f),
-                AccentPalette.surface(Color.rgb(245, 247, 250), activeAccent, 0.10f)
-            )
-        ).apply { cornerRadius = dp(24).toFloat() }
+        fun setupBackground(dark: Boolean) = MaterialGlassSurface.drawable(
+            dp = dp,
+            darkMode = dark,
+            accent = activeAccent,
+            cornerRadius = 24,
+            strength = 1.06f
+        )
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(24), dp(22), dp(18))
