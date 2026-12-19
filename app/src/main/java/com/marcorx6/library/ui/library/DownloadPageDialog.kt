@@ -85,7 +85,7 @@ internal class DownloadPageDialog(
         val dialog = Dialog(activity)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = MaterialGlassSurface.drawable(::dp, dark, primary, 0, 0.92f)
+            this.background = MaterialGlassSurface.drawable(::dp, dark, primary, 0, 0.92f)
             setPadding(0, 0, 0, 0)
             clipToPadding = false
         }
