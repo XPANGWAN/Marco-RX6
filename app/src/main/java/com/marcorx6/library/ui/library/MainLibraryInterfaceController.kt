@@ -1163,15 +1163,13 @@ internal class MainLibraryInterfaceController(
         val dock = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = if (isDarkMode()) GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(232, 35, 38, 45), Color.argb(220, 18, 20, 25), Color.argb(210, 8, 9, 12))).apply {
-                cornerRadius = dp(23).toFloat()
-                setStroke(dp(1), Color.rgb(130, 138, 151))
-            } else GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(245, 245, 247, 250), Color.argb(230, 215, 220, 228), Color.argb(220, Color.red(red), Color.green(red), Color.blue(red)))).apply {
-                cornerRadius = dp(23).toFloat()
-                setStroke(dp(1), Color.rgb(160, 168, 181))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = isDarkMode(),
+                accent = red,
+                cornerRadius = 23,
+                strength = 1.04f
+            )
             elevation = dp(14).toFloat()
             setPadding(dp(7), dp(7), dp(7), dp(7))
         }
