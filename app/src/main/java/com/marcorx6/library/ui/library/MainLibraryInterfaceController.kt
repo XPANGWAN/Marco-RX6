@@ -842,7 +842,7 @@ internal class MainLibraryInterfaceController(
                 bottomMargin = dp(4)
             })
 
-            val popularBackdrop = ImageView(context).apply {
+            val popularBackdrop = SoftBlurImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 // Keep the artwork atmospheric rather than letting it compete with
                 // the featured covers. Older Android versions rely on the stronger
