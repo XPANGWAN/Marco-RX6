@@ -201,13 +201,14 @@ internal class ConsoleFtpTransferService : Service() {
     }
 
     private fun updateByteProgress(transferred: Long, total: Long, current: String) {
+        val hasKnownTotal = total > 0L
         notifications.notify(
             NOTIFICATION_ID,
             buildNotification(
                 "Transferring: $current • ${formatSize(transferred)}",
-                transferred.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                total <= 0L
+                if (hasKnownTotal) transferred.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else 0,
+                if (hasKnownTotal) total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else 0,
+                !hasKnownTotal
             )
         )
     }
