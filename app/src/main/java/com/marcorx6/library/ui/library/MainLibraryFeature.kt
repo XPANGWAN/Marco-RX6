@@ -41,6 +41,7 @@ internal class MainLibraryFeature(
     showProfile: () -> Unit,
     showDownloads: () -> Unit,
     showFtpManager: () -> Unit,
+    showArchiveExtractor: () -> Unit,
     loadCover: (android.widget.ImageView, String, String) -> Unit,
     showDetails: (Game) -> Unit,
     applyTypography: (android.view.View) -> Unit,
