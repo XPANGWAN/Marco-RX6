@@ -516,7 +516,12 @@ internal class FirebaseAccountController(
                     tab.background = GradientDrawable().apply {
                         cornerRadius = dp(13).toFloat()
                         setColor(if (selected) {
-                            if (dark) Color.rgb(62, 68, 79) else Color.rgb(218, 224, 232)
+                            // The active tab uses a restrained tint from the selected
+                            // palette instead of a fixed grey fill or decorative outline.
+                            accentSurface(
+                                if (dark) Color.rgb(62, 68, 79) else Color.rgb(218, 224, 232),
+                                0.18f
+                            )
                         } else Color.TRANSPARENT)
                     }
                 }
