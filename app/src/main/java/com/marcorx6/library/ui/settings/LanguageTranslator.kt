@@ -3,6 +3,9 @@ package com.marcorx6.library.ui
 /** Centralized static translations for the app interface. */
 internal object LanguageTranslator {
     private val translations = mapOf(
+            "بيانات الحفظ" to listOf("Save Data", "Données de sauvegarde", "Datos guardados"),
+            "ملفات الحفظ" to listOf("Save files", "Fichiers de sauvegarde", "Archivos guardados"),
+            "التطبيقات والأدوات" to listOf("Apps & Tools", "Applications et outils", "Aplicaciones y herramientas"),
             "اتصل بالجهاز أولاً" to listOf("Connect to the console first", "Connectez-vous d’abord à la console", "Conéctate primero a la consola"),
             "جارٍ تجهيز مهمة فك الضغط في الخلفية..." to listOf("Preparing background extraction task...", "Préparation de la tâche d’extraction en arrière-plan...", "Preparando la tarea de extracción en segundo plano..."),
             "ملفات/أجزاء محددة" to listOf("files/parts selected", "fichiers/parties sélectionnés", "archivos/partes seleccionados"),
