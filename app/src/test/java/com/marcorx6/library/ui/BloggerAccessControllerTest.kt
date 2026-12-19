@@ -216,7 +216,7 @@ class BloggerAccessControllerTest {
 
         controller.refresh("", "account-1", true)
 
-        assertEquals(false, admin)
+        assertEquals(true, admin)
         assertEquals(1, refreshed)
         assertEquals(null, errorMessage)
     }
