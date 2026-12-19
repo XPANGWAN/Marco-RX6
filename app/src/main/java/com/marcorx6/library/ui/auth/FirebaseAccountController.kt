@@ -394,11 +394,7 @@ internal class FirebaseAccountController(
                     setTextColor(if (dark) Color.rgb(160, 168, 181) else Color.rgb(91, 98, 110))
                     setPadding(dp(12), dp(18), dp(12), dp(18))
                     gravity = Gravity.CENTER
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(14).toFloat()
-                        setColor(profileSurface(dark, raised = true))
-                        setStroke(dp(1), profileStroke(dark))
-                    }
+                    background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 14, 0.78f)
                 })
             } else {
                 val favoritesScroll = HorizontalScrollView(activity).apply {
@@ -549,11 +545,7 @@ internal class FirebaseAccountController(
                 textSize = 13f
                 setTextColor(accentTextColor(dark))
                 setPadding(dp(15), dp(12), dp(15), dp(12))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(14).toFloat()
-                    setColor(if (dark) Color.rgb(22, 24, 29) else Color.WHITE)
-                    setStroke(dp(1), if (dark) Color.rgb(76, 83, 94) else Color.rgb(205, 210, 218))
-                }
+                background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 14, 0.76f)
                 visibility = View.GONE
                 contentDescription = translate("نبذة الحساب")
                 tag = "marco-profile-bio-preview"
@@ -947,11 +939,7 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(12).toFloat()
-                    setColor(if (dark) Color.rgb(22, 24, 29) else Color.WHITE)
-                    setStroke(dp(1), if (dark) Color.rgb(76, 83, 94) else Color.rgb(205, 210, 218))
-                }
+                background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 12, 0.74f)
             }
             emailRow.addView(TextView(activity).apply {
                 text = email
@@ -1366,15 +1354,7 @@ internal class FirebaseAccountController(
                     layoutDirection = View.LAYOUT_DIRECTION_RTL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), dp(11), dp(12), dp(11))
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(15).toFloat()
-                        setColor(if (dark) {
-                            if (unread) Color.rgb(35, 38, 45) else Color.rgb(18, 20, 25)
-                        } else {
-                            if (unread) Color.rgb(232, 236, 242) else Color.WHITE
-                        })
-                        setStroke(dp(1), if (dark) Color.rgb(75, 82, 94) else Color.rgb(199, 207, 218))
-                    }
+                    background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 15, if (unread) 0.88f else 0.72f)
                     if (type in setOf("game", "blog_game", "link_update")) {
                         val cover = ImageView(activity).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -1698,11 +1678,7 @@ internal class FirebaseAccountController(
                         textSize = 14f
                         setTextColor(if (dark) Color.rgb(220, 225, 232) else Color.rgb(25, 29, 36))
                         setPadding(dp(16), dp(16), dp(16), dp(16))
-                        background = GradientDrawable().apply {
-                            cornerRadius = dp(14).toFloat()
-                            setColor(profileSurface(dark, raised = true))
-                            setStroke(dp(1), profileStroke(dark))
-                        }
+                        background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 14, 0.82f)
                         setOnClickListener { openConversation(otherUid) }
                         setOnLongClickListener {
                             AlertDialog.Builder(activity)
@@ -1791,11 +1767,7 @@ internal class FirebaseAccountController(
                             textSize = 14f
                             setTextColor(if (dark) Color.rgb(225, 230, 237) else Color.rgb(25, 29, 36))
                             setPadding(dp(14), dp(14), dp(14), dp(14))
-                            background = GradientDrawable().apply {
-                                cornerRadius = dp(13).toFloat()
-                                setColor(if (dark) Color.rgb(25, 28, 34) else Color.WHITE)
-                                setStroke(dp(1), if (dark) Color.rgb(75, 83, 96) else Color.rgb(199, 207, 218))
-                            }
+                            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 13, 0.80f)
                             setOnClickListener {
                                 dialog.dismiss()
                                 openConversation(followerUid)
@@ -2155,11 +2127,7 @@ internal class FirebaseAccountController(
                             gravity = Gravity.CENTER_VERTICAL
                             layoutDirection = View.LAYOUT_DIRECTION_RTL
                             setPadding(dp(12), dp(11), dp(12), dp(11))
-                            background = GradientDrawable().apply {
-                                cornerRadius = dp(17).toFloat()
-                                setColor(profileSurface(dark, raised = true))
-                                setStroke(dp(1), profileStroke(dark))
-                            }
+                            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 17, 0.84f)
                             isClickable = true
                             isFocusable = true
                             setOnClickListener { showPublicProfile(profile.id) }
@@ -2323,11 +2291,7 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
-                setColor(profileSurface(dark))
-                setStroke(dp(1), profileStroke(dark))
-            }
+            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 18, 0.84f)
         }
         val followers = TextView(activity).apply {
             text = "—  " + translate("المتابعون")
@@ -2527,11 +2491,7 @@ internal class FirebaseAccountController(
             isClickable = true
             isFocusable = true
             setPadding(dp(8), dp(8), dp(8), dp(9))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(15).toFloat()
-                setColor(profileSurface(dark, raised = true))
-                setStroke(dp(1), profileStroke(dark))
-            }
+            background = MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 15, 0.84f)
             if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(Color.argb(
                     62, Color.red(selectedAccentColor()), Color.green(selectedAccentColor()), Color.blue(selectedAccentColor())
