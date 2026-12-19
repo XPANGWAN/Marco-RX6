@@ -103,11 +103,13 @@ internal class StorageSettingsController(
         val usageCard = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(17), dp(17), dp(17))
-            background = GradientDrawable().apply {
-                setColor(if (dark) Color.rgb(25, 28, 34) else Color.WHITE)
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), if (dark) Color.rgb(130, 138, 151) else Color.rgb(160, 168, 181))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = ::dp,
+                darkMode = dark,
+                accent = silverAccent,
+                cornerRadius = 20,
+                strength = 0.94f
+            )
         }
         val total = TextView(activity).apply {
             textSize = 25f
@@ -133,11 +135,13 @@ internal class StorageSettingsController(
         val downloadLocationCard = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(16), dp(17), dp(16))
-            background = GradientDrawable().apply {
-                setColor(if (dark) Color.rgb(25, 28, 34) else Color.WHITE)
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), if (dark) Color.rgb(130, 138, 151) else Color.rgb(160, 168, 181))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = ::dp,
+                darkMode = dark,
+                accent = silverAccent,
+                cornerRadius = 20,
+                strength = 0.94f
+            )
         }
         downloadLocationCard.addView(TextView(activity).apply {
             text = translate("مجلد حفظ التنزيلات")
@@ -170,11 +174,13 @@ internal class StorageSettingsController(
         val cacheCard = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(17), dp(16), dp(17), dp(16))
-            background = GradientDrawable().apply {
-                setColor(if (dark) Color.rgb(25, 28, 34) else Color.WHITE)
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), if (dark) Color.rgb(130, 138, 151) else Color.rgb(160, 168, 181))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = ::dp,
+                darkMode = dark,
+                accent = silverAccent,
+                cornerRadius = 20,
+                strength = 0.94f
+            )
         }
         cacheCard.addView(TextView(activity).apply {
             text = translate("ذاكرة التخزين المؤقت")
