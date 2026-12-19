@@ -941,7 +941,7 @@ internal class FirebaseAccountController(
             emailRow.addView(TextView(activity).apply {
                 text = email
                 textSize = 12f
-                setTextColor(if (dark) selectedAccentColor() else Color.rgb(65, 72, 84))
+                setTextColor(accentTextColor(dark))
             }, LinearLayout.LayoutParams(0, -2, 1f))
             val copyEmail = TextView(activity).apply {
                 text = translate("نسخ")
@@ -1982,7 +1982,7 @@ internal class FirebaseAccountController(
                                     text = translate("رد على") + " " + replySender
                                     textSize = 10f
                                     setTypeface(null, android.graphics.Typeface.BOLD)
-                                    setTextColor(if (mine) Color.rgb(55, 61, 72) else if (dark) selectedAccentColor() else Color.rgb(65, 73, 86))
+                                    setTextColor(if (mine) Color.rgb(55, 61, 72) else accentTextColor(dark))
                                 })
                                 quote.addView(TextView(activity).apply {
                                     text = replyText
