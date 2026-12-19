@@ -13,6 +13,7 @@ import com.marcorx6.library.ui.data.GameDataRuntimeFeature
 import com.marcorx6.library.ui.experience.UserExperienceRuntimeFeature
 import com.marcorx6.library.ui.game.GameExperienceRuntimeFeature
 import com.marcorx6.library.ui.library.MainLibraryRuntimeFeature
+import com.marcorx6.library.ui.ftp.ConsoleFtpManagerFeature
 import com.marcorx6.library.ui.GameImportMerger
 import com.marcorx6.library.ui.LanguageTranslator
 import com.marcorx6.library.ui.library.MainLibraryViewState
@@ -870,6 +871,7 @@ class MainActivity : ComponentActivity() {
         appearancePreferences().unregisterOnSharedPreferenceChangeListener(appearancePreferenceListener)
         lifecycleCoordinator.onDestroy()
         firebaseSessionCoordinator.stop()
+        if (consoleFtpManagerFeatureDelegate.isInitialized()) consoleFtpManagerFeature.close()
         super.onDestroy()
     }
 
@@ -932,6 +934,28 @@ class MainActivity : ComponentActivity() {
     private fun fontScale(): Float = appearanceRuntimeFeature.fontScale()
     private fun fontFamilyName(): String = appearanceRuntimeFeature.fontFamilyName()
 
+    private val consoleFtpManagerFeatureDelegate = lazy {
+        ConsoleFtpManagerFeature(
+            activity = this,
+            dp = ::dp,
+            translate = ::tr,
+            bg = { bg },
+            panel = { panel },
+            accent = { red },
+            foreground = { white },
+            muted = { gray },
+            isDarkMode = ::isDarkMode,
+            rounded = ::rounded,
+            makeText = { value, size, color, bold -> makeText(value, size, color, bold) },
+            setContentView = ::showRootScreen,
+            applyTypography = ::applyTypography,
+            applyUnifiedSkin = ::applyUnifiedSkin,
+            applyMotionPreferences = ::applyMotionPreferences,
+            onBack = ::createInterface
+        )
+    }
+    private val consoleFtpManagerFeature: ConsoleFtpManagerFeature by consoleFtpManagerFeatureDelegate
+
     private val libraryRuntimeFeatureDelegate = lazy {
         MainLibraryRuntimeFeature(
             activity = this,
@@ -964,6 +988,7 @@ class MainActivity : ComponentActivity() {
             showGameDialog = { bloggerRuntimeFeature.showComposer() },
             showProfile = { userExperienceRuntimeFeature.showProfile() },
             showDownloads = activityServicesRuntimeFeature::showDownloadManager,
+            showFtpManager = { consoleFtpManagerFeature.show() },
             showNotifications = firebaseAccountController::openNotificationsFromLibrary,
             showMessages = firebaseAccountController::openMessagesFromLibrary,
             applyTypography = ::applyTypography,
