@@ -885,20 +885,9 @@ internal class MainLibraryInterfaceController(
                     val h = height.toFloat()
                     if (w <= 0f || h <= 0f) return
 
-                    // Four independent edge fades avoid seams caused by stacking
-                    // full-size horizontal and vertical gradient rectangles.
-                    fadePaint.shader = android.graphics.LinearGradient(
-                        0f, 0f, 0f, edgeFade,
-                        bg, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRect(0f, 0f, w, edgeFade.coerceAtMost(h), fadePaint)
-
-                    fadePaint.shader = android.graphics.LinearGradient(
-                        0f, h - edgeFade, 0f, h,
-                        Color.TRANSPARENT, bg, android.graphics.Shader.TileMode.CLAMP
-                    )
-                    canvas.drawRect(0f, (h - edgeFade).coerceAtLeast(0f), w, h, fadePaint)
-
+                    // Fade the side edges first, then the top and bottom.
+                    // Drawing the vertical fades last prevents the corners from
+                    // revealing the rectangular bounds of the blurred image.
                     fadePaint.shader = android.graphics.LinearGradient(
                         0f, 0f, edgeFade, 0f,
                         bg, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP
@@ -910,6 +899,18 @@ internal class MainLibraryInterfaceController(
                         Color.TRANSPARENT, bg, android.graphics.Shader.TileMode.CLAMP
                     )
                     canvas.drawRect((w - edgeFade).coerceAtLeast(0f), 0f, w, h, fadePaint)
+
+                    fadePaint.shader = android.graphics.LinearGradient(
+                        0f, 0f, 0f, edgeFade,
+                        bg, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect(0f, 0f, w, edgeFade.coerceAtMost(h), fadePaint)
+
+                    fadePaint.shader = android.graphics.LinearGradient(
+                        0f, h - edgeFade, 0f, h,
+                        Color.TRANSPARENT, bg, android.graphics.Shader.TileMode.CLAMP
+                    )
+                    canvas.drawRect(0f, (h - edgeFade).coerceAtLeast(0f), w, h, fadePaint)
                     fadePaint.shader = null
                 }
             }.apply {
