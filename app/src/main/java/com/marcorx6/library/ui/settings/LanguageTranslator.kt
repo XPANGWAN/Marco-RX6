@@ -3,6 +3,7 @@ package com.marcorx6.library.ui
 /** Centralized static translations for the app interface. */
 internal object LanguageTranslator {
     private val translations = mapOf(
+            "لن تُحفظ الملفات الناتجة على الهاتف؛ قد يحتاج التطبيق إلى تخزين مؤقت للأرشيف الأصلي ثم يحذفه بعد الانتهاء." to listOf("Extracted files are not saved on the phone; the original archive may be staged temporarily and deleted when finished.", "Les fichiers extraits ne sont pas enregistrés sur le téléphone ; l’archive d’origine peut être stockée temporairement puis supprimée à la fin.", "Los archivos extraídos no se guardan en el teléfono; el archivo original puede almacenarse temporalmente y eliminarse al terminar."),
             "تصفح وانقل ملفات PS4 وPS5" to listOf("Browse and move PS4 and PS5 files", "Parcourir et déplacer des fichiers PS4 et PS5", "Explorar y mover archivos de PS4 y PS5"),
             "ZIP و7Z وRAR والملفات المقسمة" to listOf("ZIP, 7Z, RAR and split archives", "Archives ZIP, 7Z, RAR et archives fractionnées", "Archivos ZIP, 7Z, RAR y archivos divididos"),
             "نقل إلى مسار" to listOf("Move to path", "Déplacer vers un chemin", "Mover a una ruta"),
