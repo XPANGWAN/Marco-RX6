@@ -198,11 +198,12 @@ internal class ArchiveManagerFeature(
         executor.execute {
             var inputDirectory: File? = null
             try {
-                inputDirectory = File(activity.cacheDir, "marco-archive-${System.nanoTime()}")
-                if (!inputDirectory.mkdirs()) throw IllegalStateException("تعذر تجهيز ملفات الأرشيف")
+                val inputDir = File(activity.cacheDir, "marco-archive-${System.nanoTime()}")
+                inputDirectory = inputDir
+                if (!inputDir.mkdirs()) throw IllegalStateException("تعذر تجهيز ملفات الأرشيف")
                 val files = uris.mapIndexed { index, uri ->
                     val safeName = sanitizeName(names.getOrElse(index) { "archive-$index.bin" })
-                    val target = File(inputDirectory, safeName)
+                    val target = File(inputDir, safeName)
                     activity.contentResolver.openInputStream(uri).use { input ->
                         if (input == null) throw IllegalStateException("تعذر قراءة ملف الأرشيف")
                         FileOutputStream(target).use { output -> input.copyTo(output, 256 * 1024) }
