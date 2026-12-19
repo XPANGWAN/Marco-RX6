@@ -24,10 +24,19 @@ internal class GamePostLabelsController(
     private val translate: (String) -> String
 ) {
     fun create(initialLabels: List<String>, isNewPost: Boolean): GamePostLabelsUi {
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val accentId = appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
         val button = Button(activity).apply {
             text = translate("تحميل تسميات المدونة...")
             setTextColor(white())
-            background = rounded(panel(), 12)
+            background = MaterialGlassSurface.drawable(
+                dp = { value -> (value * activity.resources.displayMetrics.density).toInt() },
+                darkMode = AppearancePreferencesStore.isDarkMode(appearance),
+                accent = AccentPalette.color(accentId),
+                cornerRadius = 12,
+                strength = 0.88f
+            )
             minHeight = (activity.resources.displayMetrics.density * 52).toInt()
             contentDescription = translate("اختيار أقسام المقال من المدونة")
             isAllCaps = false

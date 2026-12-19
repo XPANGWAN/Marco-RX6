@@ -57,19 +57,19 @@ internal class BloggerPostFormFieldsFactory(
         val youtubeVideo = input("رابط فيديو YouTube (اختياري)").apply {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val accentId = appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?.takeIf { id -> AccentPalette.options.any { it.id == id } } ?: AccentPalette.DEFAULT_ID
         val coverPreview = ImageView(activity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = translate("معاينة صورة غلاف المقال")
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    android.graphics.Color.argb(220, 35, 38, 45),
-                    android.graphics.Color.argb(198, 15, 17, 22)
-                )
-            ).apply {
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), android.graphics.Color.argb(175, 145, 153, 166))
-            }
+            background = MaterialGlassSurface.drawable(
+                dp = dp,
+                darkMode = AppearancePreferencesStore.isDarkMode(appearance),
+                accent = AccentPalette.color(accentId),
+                cornerRadius = 15,
+                strength = 0.94f
+            )
             clipToOutline = true
             elevation = dp(2).toFloat()
         }
