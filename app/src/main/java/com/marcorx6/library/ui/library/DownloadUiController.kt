@@ -196,7 +196,7 @@ internal class DownloadUiController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = activity.resources.configuration.layoutDirection
             textDirection = View.TEXT_DIRECTION_LOCALE
-            background = MaterialGlassSurface.drawable(::dp, dark, primary, 0, 0.96f)
+            this.background = MaterialGlassSurface.drawable(::dp, dark, primary, 0, 0.96f)
             setPadding(dp(18), dp(18), dp(18), dp(12))
         }
         val header = LinearLayout(activity).apply {
