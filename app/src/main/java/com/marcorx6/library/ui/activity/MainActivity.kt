@@ -81,6 +81,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var pendingFtpDownloadPath: String? = null
+    private val ftpUploadPicker = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && consoleFtpManagerFeatureDelegate.isInitialized()) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            consoleFtpManagerFeature.onUploadFilePicked(uri)
+        }
+    }
+    private val ftpDownloadPicker = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val remotePath = pendingFtpDownloadPath
+        pendingFtpDownloadPath = null
+        if (uri != null && remotePath != null && consoleFtpManagerFeatureDelegate.isInitialized()) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            consoleFtpManagerFeature.onDownloadDestinationPicked(uri, remotePath)
+        }
+    }
+
     private val secondaryScreenBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             createInterface()
@@ -961,7 +981,12 @@ class MainActivity : ComponentActivity() {
             applyTypography = ::applyTypography,
             applyUnifiedSkin = ::applyUnifiedSkin,
             applyMotionPreferences = ::applyMotionPreferences,
-            onBack = ::createInterface
+            onBack = ::createInterface,
+            launchUploadPicker = { ftpUploadPicker.launch(arrayOf("*/*")) },
+            launchDownloadPicker = { remotePath, suggestedName ->
+                pendingFtpDownloadPath = remotePath
+                ftpDownloadPicker.launch(suggestedName)
+            }
         )
     }
     private val consoleFtpManagerFeature: ConsoleFtpManagerFeature by consoleFtpManagerFeatureDelegate
