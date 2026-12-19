@@ -1061,7 +1061,7 @@ internal class FirebaseAccountController(
                 orientation = LinearLayout.VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
                 setPadding(dp(20), dp(18), dp(20), dp(30))
-                setBackgroundColor(if (dark) Color.rgb(7, 8, 10) else Color.rgb(246, 248, 251))
+                background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
             }
             val header = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1284,7 +1284,7 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(18), dp(16), dp(18), dp(24))
-            setBackgroundColor(if (dark) Color.rgb(7, 8, 10) else Color.rgb(246, 248, 251))
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1621,7 +1621,7 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(18), dp(16), dp(18), dp(24))
-            setBackgroundColor(if (dark) Color.rgb(7, 8, 10) else Color.rgb(246, 248, 251))
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
         }
         page.addView(TextView(activity).apply {
             text = translate("الرسائل الخاصة")
@@ -1862,7 +1862,7 @@ internal class FirebaseAccountController(
                         orientation = LinearLayout.VERTICAL
                         layoutDirection = View.LAYOUT_DIRECTION_RTL
                         setPadding(dp(14), dp(12), dp(14), dp(12))
-                        setBackgroundColor(if (dark) Color.rgb(7, 8, 10) else Color.rgb(246, 248, 251))
+                        background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
                     }
                     val header = LinearLayout(activity).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -2813,7 +2813,7 @@ internal class FirebaseAccountController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = if (translate("حساب MARCO") == "حساب MARCO") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setPadding(dp(22), dp(20), dp(22), dp(28))
-            setBackgroundColor(if (dark) Color.rgb(8, 9, 12) else Color.rgb(242, 244, 247))
+            background = com.marcorx6.library.ui.MaterialGlassSurface.drawable(::dp, dark, selectedAccentColor(), 0, 0.98f)
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL

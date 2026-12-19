@@ -73,7 +73,7 @@ internal class AppearanceSettingsController(
             layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             textDirection = if (rtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
             setPadding(dp(20), dp(20), dp(20), dp(20))
-            setBackgroundColor(bg)
+            background = MaterialGlassSurface.drawable(::dp, dark, silverAccent, 0, 0.98f)
         }
         val header = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
