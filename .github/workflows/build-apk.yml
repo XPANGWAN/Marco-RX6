@@ -73,6 +73,9 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/marcorx6-release.jks"
           test -s "$RUNNER_TEMP/marcorx6-release.jks"
 
+      - name: Generate certificate pins for the official MARCO host
+        shell: bash
+        run: bash tools/generate_network_pins.sh
       - name: Run unit tests
         run: gradle --no-daemon testReleaseUnitTest
 
