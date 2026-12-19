@@ -1,6 +1,5 @@
 package com.marcorx6.library.data.archive
 
-import com.github.junrar.Junrar
 import com.github.junrar.Archive
 import com.marcorx6.library.data.ConsoleFtpClient
 import com.marcorx6.library.data.FtpRemotePath
@@ -54,10 +53,33 @@ internal class ArchiveExtractionEngine {
             ArchiveFormat.ZIP -> extractZip(archive, root, password, onProgress)
             ArchiveFormat.SEVEN_ZIP -> extractSevenZip(archive, root, password, onProgress)
             ArchiveFormat.RAR -> {
-                onProgress(0, 1, archive.name)
-                Junrar.extract(archive, root, password)
-                onProgress(1, 1, archive.name)
-                summarize(format, root)
+                Archive(archive, password).use { rar ->
+                    val headers = rar.fileHeaders
+                    val total = headers.size.coerceAtLeast(1)
+                    var files = 0
+                    var bytes = 0L
+                    headers.forEachIndexed { index, header ->
+                        val output = ArchiveEntryPath.resolve(root, header.fileName)
+                        if (header.isDirectory) {
+                            if (!output.exists() && !output.mkdirs()) {
+                                throw IOException("تعذر إنشاء مجلد: " + header.fileName)
+                            }
+                        } else {
+                            output.parentFile?.let { parent ->
+                                if (!parent.exists() && !parent.mkdirs()) {
+                                    throw IOException("تعذر إنشاء مجلد: " + header.fileName)
+                                }
+                            }
+                            rar.getInputStream(header).use { input ->
+                                FileOutputStream(output).use { target -> input.copyTo(target, 128 * 1024) }
+                            }
+                            files++
+                            bytes += header.unpSize.coerceAtLeast(0L)
+                        }
+                        onProgress(index + 1, total, header.fileName)
+                    }
+                    ArchiveExtractionResult(format, files, bytes)
+                }
             }
         }
     }
@@ -193,7 +215,6 @@ internal class ArchiveExtractionEngine {
                         ftp.ensureDirectory(FtpRemotePath.parent(target))
                         zip.getInputStream(header).use { input ->
                             ftp.uploadStream(target, input, header.uncompressedSize) { transferred, _ ->
-                                bytes += 0
                                 onProgress(index, total, header.fileName)
                             }
                         }
