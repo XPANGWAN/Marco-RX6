@@ -8,7 +8,7 @@ class FtpRemotePathTest {
     @Test
     fun normalizesAbsoluteAndRelativePaths() {
         assertEquals("/data/games", FtpRemotePath.normalize("/data//games/./"))
-        assertEquals("data/games", FtpRemotePath.normalize("data\\\\games"))
+        assertEquals("data/games", FtpRemotePath.normalize("data\\games"))
         assertEquals(".", FtpRemotePath.normalize("./"))
     }
 
@@ -45,7 +45,7 @@ class FtpRemotePathTest {
     @Test
     fun rejectsControlCharacters() {
         assertThrows(IllegalArgumentException::class.java) {
-            FtpRemotePath.normalize("/data/\\u0001bad")
+            FtpRemotePath.normalize("/data/\u0001bad")
         }
     }
 }
