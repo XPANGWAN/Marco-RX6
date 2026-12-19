@@ -101,6 +101,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var pendingFtpDownloadFolderPath: String? = null
+    private val ftpUploadFolderPicker = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null && consoleFtpManagerFeatureDelegate.isInitialized()) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            consoleFtpManagerFeature.onUploadFolderPicked(uri)
+        }
+    }
+    private val ftpDownloadFolderPicker = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        val remotePath = pendingFtpDownloadFolderPath
+        pendingFtpDownloadFolderPath = null
+        if (uri != null && remotePath != null && consoleFtpManagerFeatureDelegate.isInitialized()) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            consoleFtpManagerFeature.onDownloadFolderDestinationPicked(uri, remotePath)
+        }
+    }
+
     private val secondaryScreenBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             createInterface()
@@ -986,6 +1016,11 @@ class MainActivity : ComponentActivity() {
             launchDownloadPicker = { remotePath, suggestedName ->
                 pendingFtpDownloadPath = remotePath
                 ftpDownloadPicker.launch(suggestedName)
+            },
+            launchUploadFolderPicker = { ftpUploadFolderPicker.launch(null) },
+            launchDownloadFolderPicker = { remotePath, _ ->
+                pendingFtpDownloadFolderPath = remotePath
+                ftpDownloadFolderPicker.launch(null)
             }
         )
     }
