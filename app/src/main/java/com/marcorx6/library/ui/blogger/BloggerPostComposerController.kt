@@ -393,6 +393,7 @@ internal class BloggerPostComposerController(
         val back = ImageView(activity).apply {
             setImageResource(com.marcorx6.library.R.drawable.ic_action_close)
             contentDescription = translate("الرجوع من استوديو النشر")
+            imageTintList = android.content.res.ColorStateList.valueOf(studioTextColor)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = MaterialGlassSurface.drawable(dp, isNight, red(), 14, 0.78f)
             setOnClickListener { leaveStudio() }
@@ -409,9 +410,11 @@ internal class BloggerPostComposerController(
         }
         val previewButton = makeAction("معاينة").apply {
             setCompoundDrawablesWithIntrinsicBounds(com.marcorx6.library.R.drawable.ic_action_eye, 0, 0, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(studioTextColor)
         }
         val publishButton = makeAction(if (existing == null) "نشر المقال" else "حفظ التعديلات", primary = true).apply {
             setCompoundDrawablesWithIntrinsicBounds(com.marcorx6.library.R.drawable.ic_action_save, 0, 0, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(accentForeground())
         }
         actions.addView(previewButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(6) })
         actions.addView(publishButton, LinearLayout.LayoutParams(0, dp(52), 1.25f))
