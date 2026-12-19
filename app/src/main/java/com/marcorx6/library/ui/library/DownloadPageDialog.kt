@@ -85,7 +85,7 @@ internal class DownloadPageDialog(
         val dialog = Dialog(activity)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            background = MaterialGlassSurface.drawable(::dp, dark, primary, 0, 0.92f)
             setPadding(0, 0, 0, 0)
             clipToPadding = false
         }
@@ -335,11 +335,7 @@ internal class DownloadPageDialog(
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             setPadding(dp(14), 0, dp(12), 0)
-            setBackground(GradientDrawable().apply {
-                setColor(surface)
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), border)
-            })
+            setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 18, 0.72f))
         }
         addressRow.addView(addressInput, LinearLayout.LayoutParams(0, dp(46), 1f))
         addressInput.setOnEditorActionListener { _, actionId, _ ->
