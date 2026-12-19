@@ -74,7 +74,7 @@ internal class FirstRunSetupController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val brand = makeText("MARCO", 13f, Color.WHITE, true).apply { letterSpacing = 0.12f }
+        val brand = makeText("MARCO", 13f, if (darkMode) Color.WHITE else Color.rgb(25, 29, 36), true).apply { letterSpacing = 0.12f }
         val stepCount = makeText("1 / ${steps.size}", 11f, activeAccent, true)
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(stepCount)
@@ -119,6 +119,7 @@ internal class FirstRunSetupController(
             activeAccent = AccentPalette.color(accentKey)
             val tr: (String) -> String = { value -> LanguageTranslator.translate(value, languageCode) }
             root.background = setupBackground(darkMode)
+            brand.setTextColor(if (darkMode) Color.WHITE else Color.rgb(25, 29, 36))
             progressTrack.background = rounded(if (darkMode) Color.rgb(57, 61, 70) else Color.rgb(210, 216, 225), 8)
             root.layoutDirection = if (languageCode == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             dialog.window?.let { SystemBarPolicy.apply(it, darkMode = darkMode) }
