@@ -56,14 +56,14 @@ internal class StartupExperienceController(
         }
         val logo = ImageView(activity).apply {
             setImageResource(com.marcorx6.library.R.drawable.marco_splash)
-            // Fill the entire edge-to-edge screen. CENTER_CROP removes the
-            // top/bottom letterboxing without distorting the original artwork.
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            // Preserve the complete splash artwork exactly as designed.
+            // FIT_CENTER prevents cropping on tall, short, and wide phone screens.
+            scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "MARCO RX6"
             setBackgroundColor(Color.BLACK)
             alpha = 0f
-            scaleX = 1.035f
-            scaleY = 1.035f
+            scaleX = 1f
+            scaleY = 1f
         }
         content.addView(logo, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         // Keep the splash artwork unobstructed: loading feedback stays in a
@@ -143,13 +143,11 @@ internal class StartupExperienceController(
         val motionEnabled = activity.getSharedPreferences("app_settings", Activity.MODE_PRIVATE)
             .getBoolean("animations", true)
         if (motionEnabled) {
-            // Restrained camera push-in: animate only the artwork, not the full screen tree.
+            // Fade in without scaling so no edge of the original artwork is cropped.
             logo.animate()
                 .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(1100L)
-                .setInterpolator(android.view.animation.DecelerateInterpolator(1.35f))
+                .setDuration(900L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.2f))
                 .start()
         } else {
             logo.alpha = 1f
@@ -205,10 +203,10 @@ internal class StartupExperienceController(
                 // overlap avoids both a black frame and a hard dialog-to-page cut.
                 val finishStartup = Runnable {
                     if (isActivityUsable() && dialog === splash && splash.isShowing) {
-                        splash.dismiss()
-                        dialog = null
-                        onStartupFinished()
                         val settings = activity.getSharedPreferences("app_settings", Activity.MODE_PRIVATE)
+                        // Put the next full-screen destination on top before composing
+                        // the library. This prevents the library from flashing between
+                        // the splash and first-run setup/community/profile screens.
                         if (!settings.getBoolean("setup_completed", false)) {
                             showFirstRunSetup()
                         } else if (!settings.getBoolean("community_channels_prompted", true)) {
@@ -218,6 +216,11 @@ internal class StartupExperienceController(
                             settings.edit().putBoolean("profile_prompted", true).apply()
                             showProfile()
                         }
+                        splash.dismiss()
+                        dialog = null
+                        // The Activity content is composed only after the destination
+                        // dialog is already visible above it.
+                        onStartupFinished()
                     }
                 }
                 val decor = splash.window?.decorView
