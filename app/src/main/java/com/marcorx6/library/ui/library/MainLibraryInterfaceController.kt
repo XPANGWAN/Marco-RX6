@@ -92,8 +92,8 @@ internal class MainLibraryInterfaceController(
      */
     private inner class PlatformGridLayout : LinearLayout(context) {
         private val columns = 4
-        private val horizontalGap = dp(7)
-        private val verticalGap = dp(8)
+        private val horizontalGap = dp(5)
+        private val verticalGap = dp(6)
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = View.MeasureSpec.getSize(widthMeasureSpec)
@@ -1380,7 +1380,24 @@ internal class MainLibraryInterfaceController(
 
         filters = PlatformGridLayout()
         listOf("PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC", "PS4", "PS5", "BLOG").forEach { category ->
-            val chip = TextView(context).apply {
+            val chip = object : TextView(context) {
+                private val controllerIcon = context.getDrawable(R.drawable.ic_platform_controller)?.mutate()?.apply {
+                    setTint(red)
+                }
+
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    // Draw the controller independently of TextView compound-drawable
+                    // placement so it is always centered above the platform label.
+                    super.onDraw(canvas)
+                    controllerIcon?.let { icon ->
+                        val iconSize = dp(38)
+                        val left = (width - iconSize) / 2
+                        val top = dp(6)
+                        icon.setBounds(left, top, left + iconSize, top + iconSize)
+                        icon.draw(canvas)
+                    }
+                }
+            }.apply {
                 text = when (category) {
                     "PS5" -> "PS5"
                     "PS4" -> "PS4"
@@ -1393,32 +1410,27 @@ internal class MainLibraryInterfaceController(
                     else -> category
                 }
                 tag = category
-                textSize = 9.5f
+                textSize = 8.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                minimumHeight = dp(104)
+                minimumHeight = dp(82)
                 maxLines = 2
                 includeFontPadding = false
-                val platformIcon = context.getDrawable(R.drawable.ic_platform_controller)?.mutate()?.apply {
-                    setBounds(0, 0, dp(48), dp(48))
-                    setTint(red)
-                }
-                setCompoundDrawables(null, platformIcon, null, null)
-                compoundDrawablePadding = dp(7)
                 contentDescription = text.toString()
-                setPadding(dp(3), dp(10), dp(3), dp(9))
+                // Reserve a dedicated icon area; the small label stays centered below it.
+                setPadding(dp(2), dp(43), dp(2), dp(4))
                 background = MaterialGlassSurface.drawable(
                     dp = dp, darkMode = isDarkMode(), accent = red,
-                    cornerRadius = 17, strength = 0.96f
+                    cornerRadius = 14, strength = 0.96f
                 )
-                elevation = dp(2).toFloat()
+                elevation = dp(1).toFloat()
                 setTextColor(if (isDarkMode()) Color.rgb(232, 235, 240) else Color.rgb(52, 57, 66))
                 isClickable = true
                 isFocusable = true
                 if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
                     android.content.res.ColorStateList.valueOf(Color.argb(75, Color.red(red), Color.green(red), Color.blue(red))),
                     null,
-                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(15).toFloat() }
+                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(13).toFloat() }
                 )
                 setOnClickListener {
                     selected = category
