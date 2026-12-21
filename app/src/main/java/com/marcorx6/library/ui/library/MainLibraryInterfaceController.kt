@@ -86,6 +86,74 @@ internal class MainLibraryInterfaceController(
         this.gray = gray
     }
 
+    /**
+     * Four-column flow layout that keeps each platform chip as a direct TextView child.
+     * GameLibraryRenderer relies on direct children to update the active chip state.
+     */
+    private inner class PlatformGridLayout : LinearLayout(context) {
+        private val columns = 4
+        private val horizontalGap = dp(7)
+        private val verticalGap = dp(8)
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val available = (width - paddingLeft - paddingRight -
+                horizontalGap * (columns - 1)).coerceAtLeast(0)
+            val cellWidth = available / columns
+            val rows = (childCount + columns - 1) / columns
+            val rowHeights = IntArray(rows)
+            for (index in 0 until childCount) {
+                val child = getChildAt(index)
+                if (child.visibility == View.GONE) continue
+                child.measure(
+                    MeasureSpec.makeMeasureSpec(cellWidth, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(
+                        MeasureSpec.getSize(heightMeasureSpec).coerceAtLeast(0),
+                        MeasureSpec.AT_MOST
+                    )
+                )
+                val row = index / columns
+                rowHeights[row] = maxOf(rowHeights[row], child.measuredHeight)
+            }
+            val contentHeight = rowHeights.sum() +
+                (if (rows > 1) verticalGap * (rows - 1) else 0)
+            val desiredHeight = paddingTop + contentHeight + paddingBottom
+            setMeasuredDimension(
+                resolveSize(width, widthMeasureSpec),
+                resolveSize(desiredHeight, heightMeasureSpec)
+            )
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            val available = (width - paddingLeft - paddingRight -
+                horizontalGap * (columns - 1)).coerceAtLeast(0)
+            val cellWidth = available / columns
+            val rows = (childCount + columns - 1) / columns
+            val rowHeights = IntArray(rows)
+            for (index in 0 until childCount) {
+                val child = getChildAt(index)
+                if (child.visibility != View.GONE) {
+                    val row = index / columns
+                    rowHeights[row] = maxOf(rowHeights[row], child.measuredHeight)
+                }
+            }
+            var y = paddingTop
+            for (row in 0 until rows) {
+                for (column in 0 until columns) {
+                    val index = row * columns + column
+                    if (index >= childCount) break
+                    val child = getChildAt(index)
+                    if (child.visibility == View.GONE) continue
+                    val visualColumn = if (layoutDirection == View.LAYOUT_DIRECTION_RTL)
+                        columns - 1 - column else column
+                    val x = paddingLeft + visualColumn * (cellWidth + horizontalGap)
+                    child.layout(x, y, x + cellWidth, y + child.measuredHeight)
+                }
+                y += rowHeights[row] + verticalGap
+            }
+        }
+    }
+
     private fun isDarkMode(): Boolean = darkMode()
 
     /** Reflect asynchronous Blogger permission changes without rebuilding the active screen. */
@@ -831,8 +899,9 @@ internal class MainLibraryInterfaceController(
     }
 
     fun create() {
-        // Blog posts are included in ALL; normalize any previously saved Blog filter.
-        if (selected in setOf("BLOG", "PS2_ARABIC", "PS2_PORT_PS4", "PS2_PORT_PS3")) selected = "ALL"
+        // Home always opens on ALL. The saved Favorite Platform preference is
+        // managed separately in Settings and is never changed by this temporary filter.
+        selected = "ALL"
         activeDockTab = "HOME"
         // MARCO visual system: charcoal surfaces with brushed-silver accents.
         val silver = if (isDarkMode()) Color.rgb(225, 228, 234) else Color.rgb(43, 47, 55)
@@ -1261,20 +1330,53 @@ internal class MainLibraryInterfaceController(
         }
 
 
-        val filterScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            clipToPadding = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-        }
-        filters = LinearLayout(context).apply {
+        val platformHeader = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        listOf("ALL", "PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC", "PS4", "PS5", "BLOG", "FAVORITES").forEach { category ->
+        platformHeader.addView(makeText(tr("اختر المنصة"), 12f, silver, true),
+            LinearLayout.LayoutParams(0, -2, 1f).apply { bottomMargin = dp(8) })
+        val allButton = TextView(context).apply {
+            text = tr("الكل")
+            textSize = 11f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            minWidth = dp(66)
+            minimumHeight = dp(42)
+            setPadding(dp(15), dp(8), dp(15), dp(8))
+            isClickable = true
+            isFocusable = true
+            contentDescription = tr("عرض جميع الألعاب")
+            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Color.argb(75, Color.red(red), Color.green(red), Color.blue(red))),
+                null,
+                GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(14).toFloat() }
+            )
+        }
+        fun updateAllButton() {
+            val active = selected == "ALL"
+            allButton.background = MaterialGlassSurface.drawable(
+                dp = dp, darkMode = isDarkMode(), accent = red,
+                cornerRadius = 14, strength = if (active) 1.0f else 0.72f
+            )
+            allButton.setTextColor(if (active) AccentPalette.foregroundForColor(red) else muted)
+        }
+        allButton.setOnClickListener {
+            selected = "ALL"
+            updateAllButton()
+            renderGames()
+        }
+        platformHeader.addView(allButton, LinearLayout.LayoutParams(-2, -2).apply {
+            bottomMargin = dp(8)
+        })
+        root.addView(platformHeader, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(7)
+        })
+
+        filters = PlatformGridLayout()
+        listOf("PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC", "PS4", "PS5", "BLOG", "FAVORITES").forEach { category ->
             val chip = TextView(context).apply {
                 text = when (category) {
-                    "ALL" -> tr("الكل")
                     "PS5" -> "PS5"
                     "PS4" -> "PS4"
                     "PS3" -> "PS3"
@@ -1287,18 +1389,16 @@ internal class MainLibraryInterfaceController(
                     else -> category
                 }
                 tag = category
-                textSize = 11f
+                textSize = 10.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
-                minimumHeight = dp(48)
+                minimumHeight = dp(50)
+                maxLines = 2
                 contentDescription = text.toString()
-                setPadding(dp(14), dp(9), dp(14), dp(9))
+                setPadding(dp(3), dp(7), dp(3), dp(7))
                 background = MaterialGlassSurface.drawable(
-                    dp = dp,
-                    darkMode = isDarkMode(),
-                    accent = red,
-                    cornerRadius = 18,
-                    strength = 0.78f
+                    dp = dp, darkMode = isDarkMode(), accent = red,
+                    cornerRadius = 15, strength = 0.78f
                 )
                 setTextColor(muted)
                 isClickable = true
@@ -1306,17 +1406,20 @@ internal class MainLibraryInterfaceController(
                 if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
                     android.content.res.ColorStateList.valueOf(Color.argb(75, Color.red(red), Color.green(red), Color.blue(red))),
                     null,
-                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(18).toFloat() }
+                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(15).toFloat() }
                 )
-                setOnClickListener { selected = category; renderGames() }
+                setOnClickListener {
+                    selected = category
+                    updateAllButton()
+                    renderGames()
+                }
             }
-            filters.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) })
+            filters.addView(chip, LinearLayout.LayoutParams(0, -2))
         }
-        root.addView(makeText(tr("اختر المنصة"), 11f, silver, true).apply {
-            setPadding(dp(2), dp(2), dp(2), dp(7))
+        updateAllButton()
+        root.addView(filters, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(17)
         })
-        filterScroll.addView(filters)
-        root.addView(filterScroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(17) })
 
         val section = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
