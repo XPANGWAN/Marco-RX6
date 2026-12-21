@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         var startupExperienceShown = false
-        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 15_000L
+        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 10_000L
         const val STARTUP_UPDATE_RETRY_INTERVAL_MS = 2_000L
     }
 
@@ -771,6 +771,14 @@ class MainActivity : ComponentActivity() {
             // Dialogs and external activities can temporarily change system-bar visibility.
             // Reapply the immersive policy only after this Activity regains focus.
             activityServicesRuntimeFeature.applySystemBarAppearance()
+            // A mandatory release may be published while a secondary screen or
+            // system surface has focus. Recheck as soon as the app regains focus;
+            // the in-flight guard prevents overlapping network requests.
+            if (hasFocus && startupReady &&
+                lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+            ) {
+                appUpdateChecker.checkAutomatically(force = true, showDialog = true)
+            }
         }
     }
 
