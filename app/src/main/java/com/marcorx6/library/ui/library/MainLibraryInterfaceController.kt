@@ -1393,28 +1393,35 @@ internal class MainLibraryInterfaceController(
                     else -> category
                 }
                 tag = category
-                textSize = 9.5f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                textSize = 10.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                minimumHeight = dp(82)
+                minimumHeight = dp(104)
                 maxLines = 2
                 includeFontPadding = false
                 val iconRes = when (category) {
+                    "PS1" -> R.drawable.ic_platform_ps1
+                    "PS2", "PS2_ARABIC" -> R.drawable.ic_platform_ps2
+                    "PS3", "PS3_ARABIC" -> R.drawable.ic_platform_ps3
+                    "PS4" -> R.drawable.ic_platform_ps4
+                    "PS5" -> R.drawable.ic_platform_ps5
                     "BLOG" -> R.drawable.ic_platform_blog
                     else -> R.drawable.ic_section_games
                 }
                 val platformIcon = context.getDrawable(iconRes)?.mutate()?.apply {
-                    setBounds(0, 0, dp(38), dp(38))
+                    setBounds(0, 0, dp(42), dp(42))
+                    setTint(red)
                 }
                 setCompoundDrawables(null, platformIcon, null, null)
-                compoundDrawablePadding = dp(7)
+                compoundDrawablePadding = dp(8)
                 contentDescription = text.toString()
-                setPadding(dp(2), dp(8), dp(2), dp(7))
+                setPadding(dp(3), dp(10), dp(3), dp(9))
                 background = MaterialGlassSurface.drawable(
                     dp = dp, darkMode = isDarkMode(), accent = red,
-                    cornerRadius = 15, strength = 0.78f
+                    cornerRadius = 17, strength = 0.96f
                 )
-                setTextColor(muted)
+                elevation = dp(2).toFloat()
+                setTextColor(if (isDarkMode()) Color.rgb(232, 235, 240) else Color.rgb(52, 57, 66))
                 isClickable = true
                 isFocusable = true
                 if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
