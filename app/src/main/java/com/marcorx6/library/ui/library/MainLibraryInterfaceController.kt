@@ -1399,12 +1399,15 @@ internal class MainLibraryInterfaceController(
                 minimumHeight = dp(82)
                 maxLines = 2
                 includeFontPadding = false
-                compoundDrawablePadding = dp(5)
                 val iconRes = when (category) {
                     "BLOG" -> R.drawable.ic_platform_blog
                     else -> R.drawable.ic_section_games
                 }
-                setCompoundDrawablesWithIntrinsicBounds(null, context.getDrawable(iconRes)?.mutate(), null, null)
+                val platformIcon = context.getDrawable(iconRes)?.mutate()?.apply {
+                    setBounds(0, 0, dp(38), dp(38))
+                }
+                setCompoundDrawables(null, platformIcon, null, null)
+                compoundDrawablePadding = dp(7)
                 contentDescription = text.toString()
                 setPadding(dp(2), dp(8), dp(2), dp(7))
                 background = MaterialGlassSurface.drawable(
