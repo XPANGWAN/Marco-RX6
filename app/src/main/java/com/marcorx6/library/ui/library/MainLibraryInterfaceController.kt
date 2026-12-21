@@ -90,27 +90,37 @@ internal class MainLibraryInterfaceController(
      * Four-column flow layout that keeps each platform chip as a direct TextView child.
      * GameLibraryRenderer relies on direct children to update the active chip state.
      */
+    /**
+     * Four-column flow layout that keeps each platform chip as a direct TextView child.
+     * GameLibraryRenderer relies on direct children to update the active chip state.
+     */
     private inner class PlatformGridLayout : LinearLayout(context) {
         private val columns = 4
         private val horizontalGap = dp(7)
         private val verticalGap = dp(8)
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val width = View.MeasureSpec.getSize(widthMeasureSpec)
             val available = (width - paddingLeft - paddingRight -
                 horizontalGap * (columns - 1)).coerceAtLeast(0)
             val cellWidth = available / columns
             val rows = (childCount + columns - 1) / columns
             val rowHeights = IntArray(rows)
+            val childHeightSpec = if (View.MeasureSpec.getMode(heightMeasureSpec) ==
+                View.MeasureSpec.UNSPECIFIED) {
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            } else {
+                View.MeasureSpec.makeMeasureSpec(
+                    View.MeasureSpec.getSize(heightMeasureSpec),
+                    View.MeasureSpec.AT_MOST
+                )
+            }
             for (index in 0 until childCount) {
                 val child = getChildAt(index)
                 if (child.visibility == View.GONE) continue
                 child.measure(
-                    MeasureSpec.makeMeasureSpec(cellWidth, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(
-                        MeasureSpec.getSize(heightMeasureSpec).coerceAtLeast(0),
-                        MeasureSpec.AT_MOST
-                    )
+                    View.MeasureSpec.makeMeasureSpec(cellWidth, View.MeasureSpec.EXACTLY),
+                    childHeightSpec
                 )
                 val row = index / columns
                 rowHeights[row] = maxOf(rowHeights[row], child.measuredHeight)
@@ -119,8 +129,8 @@ internal class MainLibraryInterfaceController(
                 (if (rows > 1) verticalGap * (rows - 1) else 0)
             val desiredHeight = paddingTop + contentHeight + paddingBottom
             setMeasuredDimension(
-                resolveSize(width, widthMeasureSpec),
-                resolveSize(desiredHeight, heightMeasureSpec)
+                View.resolveSize(width, widthMeasureSpec),
+                View.resolveSize(desiredHeight, heightMeasureSpec)
             )
         }
 
