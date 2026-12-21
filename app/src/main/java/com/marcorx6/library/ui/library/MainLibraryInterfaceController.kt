@@ -90,10 +90,6 @@ internal class MainLibraryInterfaceController(
      * Four-column flow layout that keeps each platform chip as a direct TextView child.
      * GameLibraryRenderer relies on direct children to update the active chip state.
      */
-    /**
-     * Four-column flow layout that keeps each platform chip as a direct TextView child.
-     * GameLibraryRenderer relies on direct children to update the active chip state.
-     */
     private inner class PlatformGridLayout : LinearLayout(context) {
         private val columns = 4
         private val horizontalGap = dp(7)
@@ -1634,11 +1630,11 @@ internal class MainLibraryInterfaceController(
             })
         }
         dockItem("HOME", R.drawable.ic_nav_home, tr("الرئيسية")) {
-            selected = "ALL"; renderGames(); pageScroll.smoothScrollTo(0, 0)
+            selected = "ALL"; updateAllButton(); renderGames(); pageScroll.smoothScrollTo(0, 0)
         }
         dockItem("SEARCH", R.drawable.ic_action_search, tr("بحث")) { showSmartSearch() }
         dockItem("FAVORITES", R.drawable.ic_nav_favorites, tr("المفضلة")) {
-            selected = "FAVORITES"; renderGames(); pageScroll.smoothScrollTo(0, 0)
+            selected = "FAVORITES"; updateAllButton(); renderGames(); pageScroll.smoothScrollTo(0, 0)
         }
         dockItem("DOWNLOADS", R.drawable.ic_nav_downloads, tr("التنزيلات")) { showDownloads() }
         // Secondary destinations remain available from More; the dock itself
