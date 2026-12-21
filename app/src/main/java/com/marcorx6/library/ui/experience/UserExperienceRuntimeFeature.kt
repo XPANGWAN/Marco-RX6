@@ -59,7 +59,8 @@ internal class UserExperienceRuntimeFeature(
     showFirstRunSetup: () -> Unit,
     showProfileForStartup: () -> Unit,
     setContentView: (View) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    startupUpdateDecisionReady: () -> Boolean
 ) {
     private val profileFeature by lazy {
         ProfileFeature(
@@ -129,7 +130,8 @@ internal class UserExperienceRuntimeFeature(
             showProfile = showProfileForStartup,
             translate = translate,
             isDarkMode = isDarkMode,
-            red = red
+            red = red,
+            startupUpdateDecisionReady = startupUpdateDecisionReady
         )
     }
     private val startupExperienceController by startupExperienceControllerDelegate
