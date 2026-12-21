@@ -26,7 +26,8 @@ internal class StartupExperienceController(
     private val showProfile: () -> Unit,
     private val translate: (String) -> String,
     private val isDarkMode: () -> Boolean,
-    private val red: () -> Int
+    private val red: () -> Int,
+    private val startupUpdateDecisionReady: () -> Boolean
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private var animator: ValueAnimator? = null
@@ -194,47 +195,61 @@ internal class StartupExperienceController(
             }
             start()
         }
-        completion = Runnable {
+        lateinit var finishSplashCheck: Runnable
+        finishSplashCheck = Runnable {
+            if (!isActivityUsable() || dialog !== splash || !splash.isShowing) {
+                completion = null
+                return@Runnable
+            }
+            // Keep the splash visible until the first mandatory-update check has
+            // returned. This prevents the library from appearing for a frame (or
+            // leaving a blank Activity) before a required-update dialog is shown.
+            if (!startupUpdateDecisionReady()) {
+                status.text = translate("التحقق من التحديثات")
+                completion = finishSplashCheck
+                handler.postDelayed(finishSplashCheck, 200L)
+                return@Runnable
+            }
             completion = null
-            if (isActivityUsable() && dialog === splash && splash.isShowing) {
-                animator?.cancel()
-                animator = null
-                // Fade the splash window away before composing the library. The
-                // Activity window already carries the same launch artwork, so this
-                // overlap avoids both a black frame and a hard dialog-to-page cut.
-                val finishStartup = Runnable {
-                    if (isActivityUsable() && dialog === splash && splash.isShowing) {
-                        val settings = activity.getSharedPreferences("app_settings", Activity.MODE_PRIVATE)
-                        // Put the next full-screen destination on top before composing
-                        // the library. This prevents the library from flashing between
-                        // the splash and first-run setup/community/profile screens.
-                        if (!settings.getBoolean("setup_completed", false)) {
-                            showFirstRunSetup()
-                        } else if (!settings.getBoolean("community_channels_prompted", true)) {
-                            settings.edit().putBoolean("community_channels_prompted", true).apply()
-                            CommunityChannelsController(activity, dp, makeText, translate, isDarkMode, red).show()
-                        } else if (!settings.getBoolean("profile_prompted", false)) {
-                            settings.edit().putBoolean("profile_prompted", true).apply()
-                            showProfile()
-                        }
-                        splash.dismiss()
-                        dialog = null
-                        // The Activity content is composed only after the destination
-                        // dialog is already visible above it.
-                        onStartupFinished()
+            animator?.cancel()
+            animator = null
+            // Fade the splash window away before composing the library. The
+            // Activity window already carries the same launch artwork, so this
+            // overlap avoids both a black frame and a hard dialog-to-page cut.
+            val finishStartup = Runnable {
+                if (isActivityUsable() && dialog === splash && splash.isShowing) {
+                    val settings = activity.getSharedPreferences("app_settings", Activity.MODE_PRIVATE)
+                    // Put the next full-screen destination on top before composing
+                    // the library. This prevents the library from flashing between
+                    // the splash and first-run setup/community/profile screens.
+                    if (!settings.getBoolean("setup_completed", false)) {
+                        showFirstRunSetup()
+                    } else if (!settings.getBoolean("community_channels_prompted", true)) {
+                        settings.edit().putBoolean("community_channels_prompted", true).apply()
+                        CommunityChannelsController(activity, dp, makeText, translate, isDarkMode, red).show()
+                    } else if (!settings.getBoolean("profile_prompted", false)) {
+                        settings.edit().putBoolean("profile_prompted", true).apply()
+                        showProfile()
                     }
-                }
-                val decor = splash.window?.decorView
-                if (decor != null) {
-                    decor.animate().cancel()
-                    decor.animate().alpha(0f).setDuration(280L).withEndAction {
-                        finishStartup.run()
-                    }.start()
-                } else {
-                    finishStartup.run()
+                    splash.dismiss()
+                    dialog = null
+                    // The Activity content is composed only after the destination
+                    // dialog is already visible above it.
+                    onStartupFinished()
                 }
             }
-        }.also { handler.postDelayed(it, 6600L) }
+            val decor = splash.window?.decorView
+            if (decor != null) {
+                decor.animate().cancel()
+                decor.animate().alpha(0f).setDuration(280L).withEndAction {
+                    finishStartup.run()
+                }.start()
+            } else {
+                finishStartup.run()
+            }
+        }
+        completion = finishSplashCheck
+        handler.postDelayed(finishSplashCheck, 6600L)
         splash.setOnDismissListener {
             animator?.cancel()
             animator = null
