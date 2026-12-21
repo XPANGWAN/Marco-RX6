@@ -351,7 +351,7 @@ internal class DownloadUiController(
         val binLoaderCard = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(11), dp(13), dp(11))
-            background = MaterialGlassSurface.drawable(::dp, dark, primary, 16, 0.86f)
+            this.background = MaterialGlassSurface.drawable(::dp, dark, primary, 16, 0.86f)
             visibility = View.GONE
         }
         val binLoaderTitle = TextView(activity).apply {
