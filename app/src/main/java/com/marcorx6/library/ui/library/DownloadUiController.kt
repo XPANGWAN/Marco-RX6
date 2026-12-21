@@ -606,19 +606,20 @@ internal class DownloadUiController(
                 binLoaderStatus.setTextColor(statusColor)
             }
 
-            val now = SystemClock.elapsedRealtime()
+            val now = System.currentTimeMillis()
+            val sampleTime = transfer.progressUpdatedAt
             val previous = lastBinLoaderSpeedSample
             if (transfer.active && previous != null &&
-                transfer.transferredBytes > previous.first && now > previous.second
+                transfer.transferredBytes > previous.first && sampleTime > previous.second
             ) {
                 lastBinLoaderSpeed = ((transfer.transferredBytes - previous.first) * 1000L) /
-                    (now - previous.second).coerceAtLeast(1L)
-                lastBinLoaderSpeedAt = now
+                    (sampleTime - previous.second).coerceAtLeast(1L)
+                lastBinLoaderSpeedAt = sampleTime
             } else if (!transfer.active) {
                 lastBinLoaderSpeed = 0L
                 lastBinLoaderSpeedAt = 0L
             }
-            lastBinLoaderSpeedSample = transfer.transferredBytes to now
+            lastBinLoaderSpeedSample = transfer.transferredBytes to sampleTime
             val speed = if (transfer.active && now - lastBinLoaderSpeedAt <= 4_000L) {
                 lastBinLoaderSpeed
             } else 0L
