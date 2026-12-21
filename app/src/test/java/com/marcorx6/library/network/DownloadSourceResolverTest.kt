@@ -241,4 +241,39 @@ class DownloadSourceResolverTest {
         val credentials = """<a href="https://user:pass@cdn.example.org/game.zip">Download</a>"""
         assertNull(DownloadSourceResolver.extractDownloadUrl("https://example.org/share", credentials))
     }
+
+    @Test
+    fun extractsDownloadUrlsFromDataAttributesAndJavascriptRedirects() {
+        val dataAttribute = """<button data-download-url="/files/game.pkg?token=abc">Get file</button>"""
+        assertEquals(
+            "https://files.example.org/files/game.pkg?token=abc",
+            DownloadSourceResolver.extractDownloadUrl("https://files.example.org/share/123", dataAttribute)
+        )
+
+        val scriptRedirect = """<script>window.location.href = "https://cdn.example.org/game.iso?key=123";</script>"""
+        assertEquals(
+            "https://cdn.example.org/game.iso?key=123",
+            DownloadSourceResolver.extractDownloadUrl("https://files.example.org/share/123", scriptRedirect)
+        )
+    }
+
+    @Test
+    fun extractsMetaRefreshDownloadRedirects() {
+        val html = """<meta http-equiv="refresh" content="0; url=/download/game.pkg?token=abc">"""
+        assertEquals(
+            "https://files.example.org/download/game.pkg?token=abc",
+            DownloadSourceResolver.extractDownloadUrl("https://files.example.org/share/123", html)
+        )
+    }
+
+    @Test
+    fun onlyAllowsHttpExtractedTargetsForExplicitSonyCdnHosts() {
+        val sony = """<a href="http://zeus.dl.playstation.net/cdn/game.pkg">Download</a>"""
+        assertEquals(
+            "http://zeus.dl.playstation.net/cdn/game.pkg",
+            DownloadSourceResolver.extractDownloadUrl("https://example.org/share", sony)
+        )
+        val other = """<a href="http://cdn.example.org/game.pkg">Download</a>"""
+        assertNull(DownloadSourceResolver.extractDownloadUrl("https://example.org/share", other))
+    }
 }
