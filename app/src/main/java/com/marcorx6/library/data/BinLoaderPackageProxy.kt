@@ -12,6 +12,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicIntegerArray
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 
@@ -29,7 +30,8 @@ internal class BinLoaderPackageProxy(
     private val referrer: String,
     private val cookie: String,
     private val stagedFile: File? = null,
-    private val onActivity: (String) -> Unit = {}
+    private val onActivity: (String) -> Unit = {},
+    private val onProgress: (Long, Long) -> Unit = { _, _ -> }
 ) {
     companion object {
         private const val CONNECT_TIMEOUT_MS = 20_000
@@ -41,6 +43,7 @@ internal class BinLoaderPackageProxy(
     private val completedRanges = Array(pieces.size) { mutableListOf<BinLoaderProtocol.ByteRange>() }
     private val completedCount = AtomicInteger(0)
     private val lastReportedProgress = AtomicInteger(-1)
+    private val lastProgressCallbackNanos = AtomicLong(0L)
     private val attempts = AtomicIntegerArray(pieces.size)
     private val fatalError = AtomicReference<String?>(null)
     private val manifestRequested = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -330,6 +333,15 @@ internal class BinLoaderPackageProxy(
             }
         }
 
+        val now = System.nanoTime()
+        val previousCallback = lastProgressCallbackNanos.get()
+        if (now - previousCallback >= TimeUnit.MILLISECONDS.toNanos(500) ||
+            totalCovered >= totalSize
+        ) {
+            if (lastProgressCallbackNanos.compareAndSet(previousCallback, now)) {
+                onProgress(totalCovered.coerceAtMost(totalSize), totalSize)
+            }
+        }
         val percent = ((totalCovered * 100L) / totalSize).toInt().coerceIn(0, 100)
         val previous = lastReportedProgress.get()
         if (percent != previous && lastReportedProgress.compareAndSet(previous, percent)) {
