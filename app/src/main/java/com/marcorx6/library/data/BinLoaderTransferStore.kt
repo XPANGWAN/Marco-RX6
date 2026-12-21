@@ -10,6 +10,7 @@ internal data class BinLoaderTransferSnapshot(
     val totalBytes: Long,
     val startedAt: Long,
     val updatedAt: Long,
+    val progressUpdatedAt: Long,
     val active: Boolean,
     val successful: Boolean?
 )
@@ -31,6 +32,7 @@ internal object BinLoaderTransferStore {
             .putLong("total", 0L)
             .putLong("started_at", System.currentTimeMillis())
             .putLong("updated_at", System.currentTimeMillis())
+            .putLong("progress_updated_at", System.currentTimeMillis())
             .putBoolean("active", true)
             .putInt("result", 0)
             .apply()
@@ -47,6 +49,7 @@ internal object BinLoaderTransferStore {
         prefs(context).edit()
             .putLong("transferred", transferred.coerceAtLeast(0L))
             .putLong("total", total.coerceAtLeast(0L))
+            .putLong("progress_updated_at", System.currentTimeMillis())
             .putLong("updated_at", System.currentTimeMillis())
             .apply()
     }
@@ -75,6 +78,7 @@ internal object BinLoaderTransferStore {
             totalBytes = values.getLong("total", 0L),
             startedAt = startedAt,
             updatedAt = updatedAt,
+            progressUpdatedAt = values.getLong("progress_updated_at", startedAt),
             active = values.getBoolean("active", false),
             successful = when (result) { 1 -> true; -1 -> false; else -> null }
         )
