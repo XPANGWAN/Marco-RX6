@@ -559,7 +559,8 @@ class MainActivity : ComponentActivity() {
             showFirstRunSetup = ::showFirstRunSetup,
             showProfileForStartup = { userExperienceRuntimeFeature.showProfile() },
             setContentView = ::showRootScreen,
-            onBack = ::createInterface
+            onBack = ::createInterface,
+            startupUpdateDecisionReady = { startupUpdateRequired != null }
         )
     }
 
