@@ -594,8 +594,9 @@ internal class DownloadUiController(
             if (binLoaderTitle.text.toString() != "BinLoader · $fileLabel") {
                 binLoaderTitle.text = "BinLoader · $fileLabel"
             }
-            if (binLoaderStatus.text.toString() != transfer.status) {
-                binLoaderStatus.text = transfer.status
+            val localizedBinLoaderStatus = translate(transfer.status)
+            if (binLoaderStatus.text.toString() != localizedBinLoaderStatus) {
+                binLoaderStatus.text = localizedBinLoaderStatus
             }
             val statusColor = when (transfer.successful) {
                 true -> Color.rgb(36, 170, 112)
