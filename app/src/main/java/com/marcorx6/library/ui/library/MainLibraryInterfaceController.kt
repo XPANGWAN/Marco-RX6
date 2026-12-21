@@ -1381,15 +1381,17 @@ internal class MainLibraryInterfaceController(
         filters = PlatformGridLayout()
         listOf("PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC", "PS4", "PS5", "BLOG").forEach { category ->
             val chip = object : TextView(context) {
-                private val controllerIcon = context.getDrawable(R.drawable.ic_platform_controller)?.mutate()?.apply {
-                    setTint(red)
-                }
+                private val platformIcon = context.getDrawable(
+                    if (category == "BLOG") R.drawable.ic_platform_blog
+                    else R.drawable.ic_platform_controller
+                )?.mutate()
 
                 override fun onDraw(canvas: android.graphics.Canvas) {
-                    // Draw the controller independently of TextView compound-drawable
-                    // placement so it is always centered above the platform label.
+                    // Keep every platform glyph centered and adapt its contrast to
+                    // the selected accent, including bright custom palettes.
                     super.onDraw(canvas)
-                    controllerIcon?.let { icon ->
+                    platformIcon?.let { icon ->
+                        icon.setTint(if (isSelected) AccentPalette.foregroundForColor(red) else red)
                         val iconSize = dp(38)
                         val left = (width - iconSize) / 2
                         val top = dp(6)
@@ -1428,9 +1430,14 @@ internal class MainLibraryInterfaceController(
                 isClickable = true
                 isFocusable = true
                 if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(Color.argb(75, Color.red(red), Color.green(red), Color.blue(red))),
+                    android.content.res.ColorStateList.valueOf(
+                        Color.argb(92, Color.red(red), Color.green(red), Color.blue(red))
+                    ),
                     null,
-                    GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(13).toFloat() }
+                    GradientDrawable().apply {
+                        setColor(Color.WHITE)
+                        cornerRadius = dp(14).toFloat()
+                    }
                 )
                 setOnClickListener {
                     selected = category
