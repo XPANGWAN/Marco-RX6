@@ -346,7 +346,47 @@ internal class DownloadUiController(
             text = translate("تابع حالة ملفات الألعاب التي أضفتها إلى التنزيلات")
             textSize = 12f
             setTextColor(muted)
-            setPadding(0, dp(7), 0, dp(18))
+            setPadding(0, dp(7), 0, dp(12))
+        })
+        val binLoaderCard = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+            background = MaterialGlassSurface.drawable(::dp, dark, primary, 16, 0.86f)
+            visibility = View.GONE
+        }
+        val binLoaderTitle = TextView(activity).apply {
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(heading)
+        }
+        val binLoaderStatus = TextView(activity).apply {
+            textSize = 11f
+            setTextColor(primary)
+            setPadding(0, dp(4), 0, 0)
+        }
+        val binLoaderDetails = TextView(activity).apply {
+            textSize = 10f
+            setTextColor(muted)
+            setPadding(0, dp(4), 0, 0)
+            textDirection = View.TEXT_DIRECTION_LTR
+        }
+        val binLoaderProgress = android.widget.ProgressBar(
+            activity, null, android.R.attr.progressBarStyleHorizontal
+        ).apply {
+            max = 100
+            progressTintList = android.content.res.ColorStateList.valueOf(primary)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(
+                if (dark) Color.rgb(62, 67, 77) else Color.rgb(215, 219, 226)
+            )
+        }
+        binLoaderCard.addView(binLoaderTitle)
+        binLoaderCard.addView(binLoaderStatus)
+        binLoaderCard.addView(binLoaderDetails)
+        binLoaderCard.addView(binLoaderProgress, LinearLayout.LayoutParams(-1, dp(6)).apply {
+            topMargin = dp(8)
+        })
+        root.addView(binLoaderCard, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(10)
         })
         var render: (() -> Unit)? = null
         var selectedFilter = "all"
@@ -536,6 +576,91 @@ internal class DownloadUiController(
         val speedGracePeriodMillis = 4_000L
         val handler = Handler(Looper.getMainLooper())
         var refreshInProgress = false
+        var lastBinLoaderSpeedSample: Pair<Long, Long>? = null
+        var lastBinLoaderSpeed = 0L
+        var lastBinLoaderSpeedAt = 0L
+
+        fun updateBinLoaderCard() {
+            val transfer = com.marcorx6.library.data.BinLoaderTransferStore.snapshot(activity)
+            if (transfer == null) {
+                binLoaderCard.visibility = View.GONE
+                lastBinLoaderSpeedSample = null
+                lastBinLoaderSpeed = 0L
+                lastBinLoaderSpeedAt = 0L
+                return
+            }
+            binLoaderCard.visibility = View.VISIBLE
+            val fileLabel = transfer.fileName.ifBlank { "PS4 PKG" }
+            if (binLoaderTitle.text.toString() != "BinLoader · $fileLabel") {
+                binLoaderTitle.text = "BinLoader · $fileLabel"
+            }
+            if (binLoaderStatus.text.toString() != transfer.status) {
+                binLoaderStatus.text = transfer.status
+            }
+            val statusColor = when (transfer.successful) {
+                true -> Color.rgb(36, 170, 112)
+                false -> Color.rgb(230, 85, 96)
+                null -> primary
+            }
+            if (binLoaderStatus.currentTextColor != statusColor) {
+                binLoaderStatus.setTextColor(statusColor)
+            }
+
+            val now = SystemClock.elapsedRealtime()
+            val previous = lastBinLoaderSpeedSample
+            if (transfer.active && previous != null &&
+                transfer.transferredBytes > previous.first && now > previous.second
+            ) {
+                lastBinLoaderSpeed = ((transfer.transferredBytes - previous.first) * 1000L) /
+                    (now - previous.second).coerceAtLeast(1L)
+                lastBinLoaderSpeedAt = now
+            } else if (!transfer.active) {
+                lastBinLoaderSpeed = 0L
+                lastBinLoaderSpeedAt = 0L
+            }
+            lastBinLoaderSpeedSample = transfer.transferredBytes to now
+            val speed = if (transfer.active && now - lastBinLoaderSpeedAt <= 4_000L) {
+                lastBinLoaderSpeed
+            } else 0L
+            val details = StringBuilder()
+            if (transfer.ps4Address.isNotBlank()) details.append("PS4 ").append(transfer.ps4Address)
+            if (transfer.totalBytes > 0L) {
+                if (details.isNotEmpty()) details.append("  •  ")
+                details.append(android.text.format.Formatter.formatFileSize(
+                    activity, transfer.transferredBytes.coerceAtMost(transfer.totalBytes)
+                )).append(" / ").append(android.text.format.Formatter.formatFileSize(
+                    activity, transfer.totalBytes
+                ))
+                val percent = ((transfer.transferredBytes.coerceAtLeast(0L).toDouble() /
+                    transfer.totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                if (details.isNotEmpty()) details.append("  •  ")
+                details.append("$percent%")
+                if (transfer.active) {
+                    if (details.isNotEmpty()) details.append("  •  ")
+                    details.append(android.text.format.Formatter.formatFileSize(activity, speed)).append("/s")
+                    if (speed > 0L && transfer.transferredBytes < transfer.totalBytes) {
+                        val remaining = transfer.totalBytes - transfer.transferredBytes
+                        val seconds = kotlin.math.ceil(remaining.toDouble() / speed.toDouble())
+                            .toLong().coerceAtLeast(0L)
+                        val eta = when {
+                            seconds < 60L -> "${seconds}s"
+                            seconds < 3600L -> "${seconds / 60L}m ${seconds % 60L}s"
+                            else -> "${seconds / 3600L}h ${(seconds % 3600L) / 60L}m"
+                        }
+                        details.append("  •  ").append(translate("متبقي")).append(" ").append(eta)
+                    }
+                }
+                binLoaderProgress.isIndeterminate = false
+                binLoaderProgress.progress = percent
+            } else {
+                binLoaderProgress.isIndeterminate = transfer.active
+                if (details.isNotEmpty()) details.append("  •  ")
+                details.append(translate("جارٍ فحص الحزمة وتجهيز الاتصال"))
+            }
+            if (binLoaderDetails.text.toString() != details.toString()) {
+                binLoaderDetails.text = details.toString()
+            }
+        }
 
         // Poll more frequently only while a transfer is active. An idle download
         // screen does not need to query the persistent queue several times per second.
@@ -997,6 +1122,7 @@ internal class DownloadUiController(
 
         render = renderBlock@{
             if (activity.isFinishing || activity.isDestroyed || refreshInProgress) return@renderBlock
+            updateBinLoaderCard()
             refreshInProgress = true
             refreshExecutor.execute {
                 val entriesResult = runCatching { downloadRepository.getDownloads() }
@@ -1012,7 +1138,9 @@ internal class DownloadUiController(
                         ).show()
                         return@post
                     }
-            refreshIntervalMillis = if (allEntries.any {
+            val binLoaderActive = com.marcorx6.library.data.BinLoaderTransferStore
+                .snapshot(activity)?.active == true
+            refreshIntervalMillis = if (binLoaderActive || allEntries.any {
                 it.status == DownloadManager.STATUS_RUNNING ||
                     it.status == com.marcorx6.library.data.DownloadDatabase.STATUS_PREPARING ||
                     it.status == com.marcorx6.library.data.DownloadDatabase.STATUS_INITIALIZING ||
