@@ -56,14 +56,13 @@ internal class StartupExperienceController(
         }
         val logo = ImageView(activity).apply {
             setImageResource(com.marcorx6.library.R.drawable.marco_splash)
-            // Preserve the complete splash artwork exactly as designed.
-            // FIT_CENTER prevents cropping on tall, short, and wide phone screens.
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            // Restore the original full-screen splash presentation.
+            scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = "MARCO RX6"
             setBackgroundColor(Color.BLACK)
             alpha = 0f
-            scaleX = 1f
-            scaleY = 1f
+            scaleX = 1.035f
+            scaleY = 1.035f
         }
         content.addView(logo, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         // Keep the splash artwork unobstructed: loading feedback stays in a
@@ -143,11 +142,13 @@ internal class StartupExperienceController(
         val motionEnabled = activity.getSharedPreferences("app_settings", Activity.MODE_PRIVATE)
             .getBoolean("animations", true)
         if (motionEnabled) {
-            // Fade in without scaling so no edge of the original artwork is cropped.
+            // Restore the original restrained camera push-in animation.
             logo.animate()
                 .alpha(1f)
-                .setDuration(900L)
-                .setInterpolator(android.view.animation.DecelerateInterpolator(1.2f))
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(1100L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.35f))
                 .start()
         } else {
             logo.alpha = 1f
