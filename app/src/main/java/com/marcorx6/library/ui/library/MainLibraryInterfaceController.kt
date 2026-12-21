@@ -422,7 +422,7 @@ internal class MainLibraryInterfaceController(
             marginStart = dp(14)
         })
         root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
-        root.addView(makeText(tr("اختر المنصة لعرض أقسامها الفرعية"), 13f, gray, false),
+        root.addView(makeText(tr("اختر المنصة لعرض ألعابها مباشرة"), 13f, gray, false),
             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 
         val cards = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -461,8 +461,10 @@ internal class MainLibraryInterfaceController(
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    if (LibrarySectionCatalog.platforms.any { it.id == key }) showPlatformSections(key)
-                    else showFullScreenCategory(key, label)
+                    // Open the selected platform's game list directly; skip the
+                    // intermediate subcategory screen while keeping catalog data intact.
+                    selected = key
+                    showFullScreenCategory(key, label)
                 }
             }
             val info = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
