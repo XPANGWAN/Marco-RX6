@@ -52,6 +52,7 @@ internal class BinLoaderForegroundService : Service() {
         val cookie = intent.getStringExtra(EXTRA_COOKIE).orEmpty()
         val disposition = intent.getStringExtra(EXTRA_DISPOSITION).orEmpty()
         val mimeType = intent.getStringExtra(EXTRA_MIME_TYPE).orEmpty()
+        BinLoaderTransferStore.begin(this, fileName, ps4Address)
 
         BinLoaderTransfer.send(
             applicationContext,
@@ -71,7 +72,11 @@ internal class BinLoaderForegroundService : Service() {
                 )
             },
             onStatus = { status ->
+                BinLoaderTransferStore.updateStatus(applicationContext, status)
                 updateNotification(status, ongoing = true)
+            },
+            onProgress = { transferred, total ->
+                BinLoaderTransferStore.updateProgress(applicationContext, transferred, total)
             }
         ) { result ->
             val message = result.fold(
@@ -82,6 +87,7 @@ internal class BinLoaderForegroundService : Service() {
                     "فشل BinLoader: ${error.message ?: "خطأ غير معروف"}"
                 }
             )
+            BinLoaderTransferStore.finish(applicationContext, result.isSuccess, message)
             updateNotification(message, ongoing = false)
             releaseTransferWakeLock()
             stopForeground(STOP_FOREGROUND_DETACH)
@@ -186,6 +192,14 @@ internal class BinLoaderForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        val transfer = BinLoaderTransferStore.snapshot(this)
+        if (transfer?.active == true) {
+            BinLoaderTransferStore.finish(
+                this,
+                false,
+                "انقطعت جلسة BinLoader قبل اكتمال النقل"
+            )
+        }
         releaseTransferWakeLock()
         super.onDestroy()
     }
