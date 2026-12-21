@@ -857,7 +857,7 @@ internal class MainLibraryInterfaceController(
             gravity = Gravity.CENTER_VERTICAL
         }
         val back = TextView(context).apply {
-            text = tr("رجوع إلى الأقسام")
+            text = tr("رجوع إلى المنصات")
             textSize = 12f
             setTextColor(silver)
             gravity = Gravity.CENTER
