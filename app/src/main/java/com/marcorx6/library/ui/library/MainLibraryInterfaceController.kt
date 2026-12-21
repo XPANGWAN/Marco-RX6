@@ -1134,16 +1134,16 @@ internal class MainLibraryInterfaceController(
                         }
                     )
                 }
-                surface.addView(coverFrame, LinearLayout.LayoutParams(dp(156), dp(200)))
+                surface.addView(coverFrame, LinearLayout.LayoutParams(dp(184), dp(244)))
                 surface.addView(makeText(game.name, 13f, silver, true).apply {
                     gravity = Gravity.CENTER
                     maxLines = 2
                     setPadding(dp(4), dp(6), dp(4), dp(1))
-                }, LinearLayout.LayoutParams(dp(156), -2))
+                }, LinearLayout.LayoutParams(dp(184), -2))
                 surface.addView(makeText(GameLibraryManager.normalizePlatform(game.platform) ?: game.platform,
                     10f, muted, true).apply { gravity = Gravity.CENTER },
                     LinearLayout.LayoutParams(-1, -2))
-                popularTrack.addView(card, LinearLayout.LayoutParams(dp(184), -2).apply {
+                popularTrack.addView(card, LinearLayout.LayoutParams(dp(212), -2).apply {
                     // Compact cards keep the centered cover prominent without oversized frames.
                     marginStart = dp(5)
                     marginEnd = dp(5)
@@ -1151,7 +1151,7 @@ internal class MainLibraryInterfaceController(
                 popularCards.add(card)
             }
             popularScroll.addView(popularTrack)
-            popularStage.addView(popularScroll, FrameLayout.LayoutParams(-1, dp(286), Gravity.CENTER))
+            popularStage.addView(popularScroll, FrameLayout.LayoutParams(-1, dp(334), Gravity.CENTER))
             var popularSnapRunnable: Runnable? = null
             var popularSnapInProgress = false
             var popularFingerDown = false
@@ -1226,7 +1226,7 @@ internal class MainLibraryInterfaceController(
                 // Wait until horizontal motion has genuinely stopped.
                 mainHandler.postDelayed(pendingSnap, 440L)
             }
-            popularContent.addView(popularStage, LinearLayout.LayoutParams(-1, dp(286)).apply {
+            popularContent.addView(popularStage, LinearLayout.LayoutParams(-1, dp(334)).apply {
                 bottomMargin = dp(8)
             })
             popularSection.addView(popularContent, FrameLayout.LayoutParams(-1, -2))
