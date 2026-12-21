@@ -155,6 +155,30 @@ internal object DownloadSourceResolver {
         val driveConfirm = Regex("""(?:href|action)\s*=\s*["']([^"'<>]*(?:export=download|confirm=)[^"'<>]*)["']""", RegexOption.IGNORE_CASE)
         driveConfirm.findAll(html).forEach { candidates += 95 to it.groupValues[1] }
 
+        // Many file hosts keep the real URL in data-* attributes instead of a normal href.
+        // Read only attributes whose names explicitly indicate a download target.
+        val dataUrlPatterns = listOf(
+            Regex("""(?:data-download-url|data-url|data-href|data-download|download_url|downloadUrl)\s*=\s*["']([^"'<>]+)["']""", RegexOption.IGNORE_CASE),
+            Regex("""["'](?:downloadUrl|download_url|directUrl|fileUrl|download_link)["']\s*:\s*["']([^"'<>]+)["']""", RegexOption.IGNORE_CASE)
+        )
+        dataUrlPatterns.forEach { pattern ->
+            pattern.findAll(html).forEach { candidates += 105 to it.groupValues[1] }
+        }
+
+        // Some hosts create the final endpoint through a location assignment or window.open.
+        val scriptRedirect = Regex(
+            """(?:window\s*\.\s*location(?:\s*\.\s*href)?|location(?:\s*\.\s*href)?|window\s*\.\s*open)\s*(?:=|\()\s*["']([^"'<>]+)["']""",
+            RegexOption.IGNORE_CASE
+        )
+        scriptRedirect.findAll(html).forEach { candidates += 90 to it.groupValues[1] }
+
+        // Handle standard meta-refresh download redirects without executing page scripts.
+        val metaRefresh = Regex(
+            """<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*content\s*=\s*["'][^"']*url\s*=\s*([^"']+)["']""",
+            RegexOption.IGNORE_CASE
+        )
+        metaRefresh.findAll(html).forEach { candidates += 85 to it.groupValues[1].trim().trim('"', '\'') }
+
         // Large Google Drive files may require a confirmation form with hidden id/token fields.
         val forms = Regex("""<form\b([^>]*)>(.*?)</form>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
         forms.findAll(html).forEach { form ->
@@ -214,9 +238,14 @@ internal object DownloadSourceResolver {
             .replace("&#38;", "&")
             .replace("&quot;", "\"")
             .replace("\\/", "/")
+        .replace("\\x2f", "/", true)
+        .replace("\\x3a", ":", true)
+        .replace("&#x2f;", "/", true)
+        .replace("&#47;", "/")
+        .replace("&sol;", "/", true)
         val resolved = runCatching { URI(base).resolve(cleaned).toString() }.getOrNull() ?: return null
         val uri = runCatching { URI(resolved) }.getOrNull() ?: return null
-        if (uri.scheme?.lowercase(Locale.ROOT) != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) return null
+        if (uri.host.isNullOrBlank() || uri.userInfo != null || !SecureUrlPolicy.isAllowedDownloadUrl(resolved)) return null
         return resolved
     }
 
