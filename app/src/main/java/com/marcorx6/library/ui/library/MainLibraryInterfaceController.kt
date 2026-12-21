@@ -1393,27 +1393,18 @@ internal class MainLibraryInterfaceController(
                     else -> category
                 }
                 tag = category
-                textSize = 10.5f
+                textSize = 9.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 minimumHeight = dp(104)
                 maxLines = 2
                 includeFontPadding = false
-                val iconRes = when (category) {
-                    "PS1" -> R.drawable.ic_platform_ps1
-                    "PS2", "PS2_ARABIC" -> R.drawable.ic_platform_ps2
-                    "PS3", "PS3_ARABIC" -> R.drawable.ic_platform_ps3
-                    "PS4" -> R.drawable.ic_platform_ps4
-                    "PS5" -> R.drawable.ic_platform_ps5
-                    "BLOG" -> R.drawable.ic_platform_blog
-                    else -> R.drawable.ic_section_games
-                }
-                val platformIcon = context.getDrawable(iconRes)?.mutate()?.apply {
-                    setBounds(0, 0, dp(42), dp(42))
+                val platformIcon = context.getDrawable(R.drawable.ic_platform_controller)?.mutate()?.apply {
+                    setBounds(0, 0, dp(48), dp(48))
                     setTint(red)
                 }
                 setCompoundDrawables(null, platformIcon, null, null)
-                compoundDrawablePadding = dp(8)
+                compoundDrawablePadding = dp(7)
                 contentDescription = text.toString()
                 setPadding(dp(3), dp(10), dp(3), dp(9))
                 background = MaterialGlassSurface.drawable(
