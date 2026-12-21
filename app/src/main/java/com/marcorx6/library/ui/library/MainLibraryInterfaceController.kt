@@ -1342,12 +1342,42 @@ internal class MainLibraryInterfaceController(
         }
         platformHeader.addView(makeText(tr("اختر المنصة"), 12f, silver, true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { bottomMargin = dp(8) })
+        val exploreAction = TextView(context).apply {
+            text = tr("اكتشف الألعاب")
+            textSize = 10.5f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(silver)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_nav_home, 0, 0, 0)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(silver)
+            compoundDrawablePadding = dp(6)
+            background = MaterialGlassSurface.drawable(
+                dp = dp, darkMode = isDarkMode(), accent = red,
+                cornerRadius = 12, strength = 0.9f
+            )
+            isClickable = true
+            isFocusable = true
+            contentDescription = tr("عرض جميع الألعاب")
+            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Color.argb(75, Color.red(red), Color.green(red), Color.blue(red))),
+                null,
+                GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() }
+            )
+            setOnClickListener {
+                selected = "ALL"
+                renderGames()
+            }
+        }
+        platformHeader.addView(exploreAction, LinearLayout.LayoutParams(-2, -2).apply {
+            marginStart = dp(8)
+        })
         root.addView(platformHeader, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(7)
         })
 
         filters = PlatformGridLayout()
-        listOf("PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC", "PS4", "PS5", "BLOG", "FAVORITES").forEach { category ->
+        listOf("PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC", "PS4", "PS5", "BLOG").forEach { category ->
             val chip = TextView(context).apply {
                 text = when (category) {
                     "PS5" -> "PS5"
@@ -1358,7 +1388,6 @@ internal class MainLibraryInterfaceController(
                     "PS3_ARABIC" -> "PS3 ARABIC"
                     "PS2_ARABIC" -> "PS2 ARABIC"
                     "BLOG" -> "BLOG"
-                    "FAVORITES" -> tr("المفضلة")
                     else -> category
                 }
                 tag = category
@@ -1371,7 +1400,6 @@ internal class MainLibraryInterfaceController(
                 compoundDrawablePadding = dp(5)
                 val iconRes = when (category) {
                     "BLOG" -> R.drawable.ic_platform_blog
-                    "FAVORITES" -> R.drawable.ic_nav_favorites
                     else -> R.drawable.ic_section_games
                 }
                 setCompoundDrawablesWithIntrinsicBounds(null, context.getDrawable(iconRes)?.mutate(), null, null)
@@ -1404,20 +1432,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val exploreTitle = makeText(tr("اكتشف الألعاب"), 21f, silver, true).apply {
-            isClickable = true
-            isFocusable = true
-            contentDescription = tr("عرض جميع الألعاب")
-            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Color.argb(65, Color.red(red), Color.green(red), Color.blue(red))),
-                null,
-                GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(8).toFloat() }
-            )
-            setOnClickListener {
-                selected = "ALL"
-                renderGames()
-            }
-        }
+        val exploreTitle = makeText(tr("اكتشف الألعاب"), 21f, silver, true)
         section.addView(exploreTitle, LinearLayout.LayoutParams(0, -2, 1f))
         countText = makeText("0 " + tr("لعبة"), 10f, muted, true)
         section.addView(countText)
