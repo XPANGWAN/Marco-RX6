@@ -1342,39 +1342,6 @@ internal class MainLibraryInterfaceController(
         }
         platformHeader.addView(makeText(tr("اختر المنصة"), 12f, silver, true),
             LinearLayout.LayoutParams(0, -2, 1f).apply { bottomMargin = dp(8) })
-        val allButton = TextView(context).apply {
-            text = tr("الكل")
-            textSize = 11f
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            minWidth = dp(66)
-            minimumHeight = dp(42)
-            setPadding(dp(15), dp(8), dp(15), dp(8))
-            isClickable = true
-            isFocusable = true
-            contentDescription = tr("عرض جميع الألعاب")
-            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Color.argb(75, Color.red(red), Color.green(red), Color.blue(red))),
-                null,
-                GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(14).toFloat() }
-            )
-        }
-        fun updateAllButton() {
-            val active = selected == "ALL"
-            allButton.background = MaterialGlassSurface.drawable(
-                dp = dp, darkMode = isDarkMode(), accent = red,
-                cornerRadius = 14, strength = if (active) 1.0f else 0.72f
-            )
-            allButton.setTextColor(if (active) AccentPalette.foregroundForColor(red) else muted)
-        }
-        allButton.setOnClickListener {
-            selected = "ALL"
-            updateAllButton()
-            renderGames()
-        }
-        platformHeader.addView(allButton, LinearLayout.LayoutParams(-2, -2).apply {
-            bottomMargin = dp(8)
-        })
         root.addView(platformHeader, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(7)
         })
@@ -1395,13 +1362,21 @@ internal class MainLibraryInterfaceController(
                     else -> category
                 }
                 tag = category
-                textSize = 10.5f
+                textSize = 9.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
-                minimumHeight = dp(50)
+                minimumHeight = dp(82)
                 maxLines = 2
+                includeFontPadding = false
+                compoundDrawablePadding = dp(5)
+                val iconRes = when (category) {
+                    "BLOG" -> R.drawable.ic_platform_blog
+                    "FAVORITES" -> R.drawable.ic_nav_favorites
+                    else -> R.drawable.ic_section_games
+                }
+                setCompoundDrawablesWithIntrinsicBounds(null, context.getDrawable(iconRes)?.mutate(), null, null)
                 contentDescription = text.toString()
-                setPadding(dp(3), dp(7), dp(3), dp(7))
+                setPadding(dp(2), dp(8), dp(2), dp(7))
                 background = MaterialGlassSurface.drawable(
                     dp = dp, darkMode = isDarkMode(), accent = red,
                     cornerRadius = 15, strength = 0.78f
@@ -1416,13 +1391,11 @@ internal class MainLibraryInterfaceController(
                 )
                 setOnClickListener {
                     selected = category
-                    updateAllButton()
                     renderGames()
                 }
             }
             filters.addView(chip, LinearLayout.LayoutParams(0, -2))
         }
-        updateAllButton()
         root.addView(filters, LinearLayout.LayoutParams(-1, -2).apply {
             bottomMargin = dp(17)
         })
@@ -1431,8 +1404,21 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        section.addView(makeText(tr("اكتشف الألعاب"), 21f, silver, true),
-            LinearLayout.LayoutParams(0, -2, 1f))
+        val exploreTitle = makeText(tr("اكتشف الألعاب"), 21f, silver, true).apply {
+            isClickable = true
+            isFocusable = true
+            contentDescription = tr("عرض جميع الألعاب")
+            if (android.os.Build.VERSION.SDK_INT >= 23) foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(Color.argb(65, Color.red(red), Color.green(red), Color.blue(red))),
+                null,
+                GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(8).toFloat() }
+            )
+            setOnClickListener {
+                selected = "ALL"
+                renderGames()
+            }
+        }
+        section.addView(exploreTitle, LinearLayout.LayoutParams(0, -2, 1f))
         countText = makeText("0 " + tr("لعبة"), 10f, muted, true)
         section.addView(countText)
         val browseSections = TextView(context).apply {
@@ -1630,11 +1616,11 @@ internal class MainLibraryInterfaceController(
             })
         }
         dockItem("HOME", R.drawable.ic_nav_home, tr("الرئيسية")) {
-            selected = "ALL"; updateAllButton(); renderGames(); pageScroll.smoothScrollTo(0, 0)
+            selected = "ALL"; renderGames(); pageScroll.smoothScrollTo(0, 0)
         }
         dockItem("SEARCH", R.drawable.ic_action_search, tr("بحث")) { showSmartSearch() }
         dockItem("FAVORITES", R.drawable.ic_nav_favorites, tr("المفضلة")) {
-            selected = "FAVORITES"; updateAllButton(); renderGames(); pageScroll.smoothScrollTo(0, 0)
+            selected = "FAVORITES"; renderGames(); pageScroll.smoothScrollTo(0, 0)
         }
         dockItem("DOWNLOADS", R.drawable.ic_nav_downloads, tr("التنزيلات")) { showDownloads() }
         // Secondary destinations remain available from More; the dock itself

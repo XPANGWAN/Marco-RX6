@@ -166,6 +166,9 @@ internal class GameLibraryRenderer(
                 cornerRadius = dp(18).toFloat()
             }
             chip.setTextColor(if (active) accentForeground() else gray)
+            chip.compoundDrawables.forEach { drawable ->
+                drawable?.mutate()?.setTint(if (active) accentForeground() else gray)
+            }
         }
 
         val sorted = GameLibraryManager.filterAndSort(
