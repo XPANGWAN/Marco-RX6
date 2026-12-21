@@ -28,6 +28,7 @@ import com.marcorx6.library.network.SecureUrlPolicy
 internal object BinLoaderTransfer {
     private const val BINLOADER_PORT = 9090
     private const val PKG_MAGIC = "\u007fCNT"
+    private const val PS3_PKG_MAGIC = "\u007fPKG"
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Marco-DPI-BinLoader").apply { isDaemon = true }
     }
@@ -51,14 +52,20 @@ internal object BinLoaderTransfer {
         cookie: String = "",
         sourceResolver: (() -> BinLoaderSource)? = null,
         onStatus: (String) -> Unit = {},
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
         onResult: (Result<Long>) -> Unit
     ) {
         executor.execute {
             fun status(message: String) { main.post { onStatus(message) } }
             val result = runCatching {
                 status("جارٍ التحقق من ملف PKG وحجمه ورأسه…")
-                require(fileName.substringAfterLast('.', "").equals("pkg", true)) {
-                    "BinLoader يقبل ملفات PS4 بصيغة .pkg فقط"
+                val extension = fileName.substringAfterLast('.', "").lowercase()
+                require(extension == "pkg") {
+                    when (extension) {
+                        "zip", "rar", "7z" -> "ملفات ZIP/RAR/7Z أرشيفات وليست حزم PS4 مباشرة؛ استخرج ملف PS4 PKG أولاً ثم أرسله"
+                        "pkg" -> "ملف PKG غير صالح"
+                        else -> "BinLoader يقبل حزم PS4 PKG فقط؛ هذا النوع غير قابل للإرسال"
+                    }
                 }
                 val ps4Ip = validateIpv4(ps4Address)
                 // Resolve landing pages and provider redirects exactly like the phone-download path.
@@ -106,7 +113,8 @@ internal object BinLoaderTransfer {
                             referrer,
                             effectiveCookie,
                             stagedFile = stagedPackage,
-                            onActivity = { message -> status(message) }
+                            onActivity = { message -> status(message) },
+                            onProgress = onProgress
                         )
                         val manifestUrl = proxy.manifestUrl(phoneIp)
                         val payload = loadAndPatchPayload(
@@ -240,8 +248,12 @@ internal object BinLoaderTransfer {
         require(header.size >= 0x1000) {
             "مصدر PKG لا يدعم قراءة أجزاء الملف (HTTP Range)"
         }
-        require(String(header, 0, 4, Charsets.US_ASCII) == PKG_MAGIC) {
-            "الملف ليس حزمة PS4 PKG صالحة"
+        val packageMagic = String(header, 0, 4, Charsets.US_ASCII)
+        require(packageMagic != PS3_PKG_MAGIC) {
+            "هذه حزمة PS3 PKG وليست PS4؛ تم رفضها ولن تُرسل عبر BinLoader"
+        }
+        require(packageMagic == PKG_MAGIC) {
+            "محتوى الملف ليس حزمة PS4 PKG صالحة؛ لن يتم إرسال ملفات PS3 أو الأرشيفات أو الملفات الأخرى"
         }
 
         // The PKG header is the authoritative source for the package's exact byte size.
