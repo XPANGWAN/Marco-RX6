@@ -78,6 +78,18 @@ internal class MainLibraryInterfaceController(
         get() = getSortMode()
         set(value) = setSortMode(value)
     private var activeDockTab: String = "HOME"
+    // Keep the exact home view tree while a discovery list is open. Reusing it
+    // preserves scroll offsets, decoded covers and in-flight image requests.
+    private var cachedHomeShell: View? = null
+    private var discoveryListOpen: Boolean = false
+
+    fun restoreHomeIfDiscoveryList(): Boolean {
+        if (!discoveryListOpen) return false
+        val home = cachedHomeShell ?: return false
+        discoveryListOpen = false
+        setContentView(home)
+        return true
+    }
 
     fun updatePalette(bg: Int, panel: Int, red: Int, white: Int, gray: Int) {
         this.bg = bg
@@ -908,6 +920,7 @@ internal class MainLibraryInterfaceController(
     }
 
     fun create() {
+        discoveryListOpen = false
         // Home always opens on ALL. The saved Favorite Platform preference is
         // managed separately in Settings and is never changed by this temporary filter.
         selected = "ALL"
@@ -1353,7 +1366,7 @@ internal class MainLibraryInterfaceController(
             heading.addView(TextView(context).apply {
                 text = tr("رجوع"); textSize = 12f; setTextColor(silver)
                 setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(panel, 12)
-                isClickable = true; setOnClickListener { create() }
+                isClickable = true; setOnClickListener { restoreHomeIfDiscoveryList() }
             })
             heading.addView(makeText(tr(title), 19f, silver, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
             screen.addView(heading, LinearLayout.LayoutParams(-1, -2))
@@ -1418,7 +1431,10 @@ internal class MainLibraryInterfaceController(
             scroll.setOnScrollChangeListener { view: View, _: Int, y: Int, _: Int, _: Int ->
                 if (rendered < items.size && y + view.height >= content.height - dp(360)) appendBatch()
             }
-            applyTypography(screen); setContentView(screen); ViewCompat.requestApplyInsets(screen)
+            applyTypography(screen)
+            discoveryListOpen = true
+            setContentView(screen)
+            ViewCompat.requestApplyInsets(screen)
             applyUnifiedSkin(screen); applyMotionPreferences(screen)
         }
         fun addDiscoveryShelf(title: String, items: List<Game>, ranked: Boolean, allItems: List<Game> = items) {
@@ -2111,6 +2127,7 @@ internal class MainLibraryInterfaceController(
             pageScroll.setPadding(0, effectiveSafeTop, 0, bottomContentSpace)
             insets
         }
+        cachedHomeShell = shell
         setContentView(shell)
         applyMotionPreferences(shell)
         ViewCompat.requestApplyInsets(shell)
