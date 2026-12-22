@@ -1553,15 +1553,33 @@ internal class MainLibraryInterfaceController(
                         background = rounded(ink, 12)
                         clipToOutline = true
                     }
+                    val hasCover = game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()
+                    if (hasCover) {
+                        // Fill the unused FIT_CENTER edges with a softened version of
+                        // the same artwork, so portrait covers never leave empty bands.
+                        val blurredBackdrop = SoftBlurImageView(context).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            alpha = 0.78f
+                            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                                setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                                    dp(20).toFloat(), dp(20).toFloat(),
+                                    android.graphics.Shader.TileMode.CLAMP
+                                ))
+                            }
+                        }
+                        loadCover(blurredBackdrop, game.coverLocalPath, game.coverUrl)
+                        blurredBackdrop.scaleType = ImageView.ScaleType.CENTER_CROP
+                        frame.addView(blurredBackdrop, FrameLayout.LayoutParams(-1, -1))
+                    }
                     val cover = ImageView(context).apply {
                         background = rounded(ink, 12)
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         clipToOutline = false
                         adjustViewBounds = false
                     }
-                    if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
+                    if (hasCover) {
                         loadCover(cover, game.coverLocalPath, game.coverUrl)
-                        // Keep the complete artwork visible after the shared loader configures the request.
+                        // Keep the full original cover sharp above the blurred fill.
                         cover.scaleType = ImageView.ScaleType.FIT_CENTER
                     } else {
                         cover.setImageResource(R.drawable.ic_game_cover_placeholder)
