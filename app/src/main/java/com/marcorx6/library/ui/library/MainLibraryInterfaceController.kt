@@ -62,7 +62,8 @@ internal class MainLibraryInterfaceController(
     private val applyUnifiedSkin: (View) -> Unit,
     private val applyMotionPreferences: (View) -> Unit,
     private val showNotifications: () -> Unit,
-    private val showMessages: () -> Unit
+    private val showMessages: () -> Unit,
+    private val loadDownloadCount: (Game, (Long) -> Unit) -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var searchRenderRunnable: Runnable? = null
@@ -1337,6 +1338,166 @@ internal class MainLibraryInterfaceController(
             }
         }
 
+
+        // Cross-platform discovery shelves: never inherit the selected platform filter.
+        val discoveryGames = games().distinctBy { it.bloggerPostId.ifBlank { it.name + "|" + it.platform } }
+        fun addDiscoveryShelf(title: String, items: List<Game>, ranked: Boolean) {
+            if (items.isEmpty()) return
+            val header = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                setPadding(dp(4), dp(12), dp(4), dp(8))
+            }
+            header.addView(makeText(tr(title), 18f, silver, true), LinearLayout.LayoutParams(0, -2, 1f))
+            header.addView(makeText(tr("عرض الكل") + "  ›", 12f, gray, true).apply {
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { selected = "ALL"; showFullScreenCategory("ALL", tr(title)) }
+            })
+            root.addView(header, LinearLayout.LayoutParams(-1, -2))
+            val horizontal = HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                clipToPadding = false
+                setPadding(dp(2), dp(2), dp(2), dp(12))
+            }
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            items.forEachIndexed { index, game ->
+                val card = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { showDetails(game) }
+                }
+                val frame = FrameLayout(context).apply { background = rounded(ink, 12); clipToOutline = true }
+                val cover = ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = rounded(ink, 12)
+                    clipToOutline = true
+                    contentDescription = game.name
+                }
+                if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCover(cover, game.coverLocalPath, game.coverUrl)
+                else { cover.setImageResource(R.drawable.ic_game_cover_placeholder); cover.scaleType = ImageView.ScaleType.CENTER_INSIDE }
+                frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
+                frame.addView(TextView(context).apply {
+                    text = GameLibraryManager.normalizePlatform(game.platform) ?: game.platform
+                    textSize = 9f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                    setTextColor(AccentPalette.foregroundForColor(red))
+                    gravity = Gravity.CENTER
+                    setPadding(dp(7), dp(4), dp(7), dp(4))
+                    background = rounded(red, 10)
+                }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                    leftMargin = dp(7); topMargin = dp(7)
+                })
+                if (ranked) frame.addView(TextView(context).apply {
+                    text = (index + 1).toString()
+                    textSize = 26f
+                    typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                    setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver)
+                    gravity = Gravity.CENTER
+                    setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
+                }, FrameLayout.LayoutParams(dp(36), dp(40), Gravity.BOTTOM or Gravity.START))
+                card.addView(frame, LinearLayout.LayoutParams(dp(142), dp(190)))
+                card.addView(makeText(game.name, 12f, silver, true).apply {
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(2), dp(7), dp(2), 0)
+                }, LinearLayout.LayoutParams(dp(142), dp(38)))
+                row.addView(card, LinearLayout.LayoutParams(dp(148), -2).apply { marginEnd = dp(8) })
+            }
+            horizontal.addView(row)
+            root.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
+        }
+
+        // Blogger post IDs are used as the available chronology signal; games without
+        // a Blogger ID remain after dated Blogger entries instead of using link-update time.
+        val latestGames = discoveryGames
+            .sortedWith(compareByDescending<Game> { it.bloggerPostId.toLongOrNull() ?: Long.MIN_VALUE })
+            .take(12)
+        addDiscoveryShelf("أحدث الإضافات", latestGames, false)
+
+        val mostDownloadedShelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(mostDownloadedShelf, LinearLayout.LayoutParams(-1, -2))
+        val downloadCounts = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        val pendingStats = java.util.concurrent.atomic.AtomicInteger(discoveryGames.size)
+        val statsRendered = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun renderMostDownloaded() {
+            if (pendingStats.get() != 0 || !statsRendered.compareAndSet(false, true)) return
+            mainHandler.post {
+                mostDownloadedShelf.removeAllViews()
+                val header = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                    setPadding(dp(4), dp(12), dp(4), dp(8))
+                }
+                header.addView(makeText(tr("الأكثر تنزيلاً"), 18f, silver, true), LinearLayout.LayoutParams(0, -2, 1f))
+                header.addView(makeText(tr("عرض الكل") + "  ›", 12f, gray, true).apply {
+                    isClickable = true
+                    setOnClickListener { selected = "ALL"; showFullScreenCategory("ALL", tr("الأكثر تنزيلاً")) }
+                })
+                mostDownloadedShelf.addView(header)
+                val rankedGames = discoveryGames.sortedWith(
+                    compareByDescending<Game> { downloadCounts[it.bloggerPostId.ifBlank { it.name + "|" + it.platform }] }
+                        .thenBy { it.name.lowercase() }
+                ).take(10)
+                val horizontal = HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
+                    clipToPadding = false
+                    setPadding(dp(2), dp(2), dp(2), dp(12))
+                }
+                val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                rankedGames.forEachIndexed { index, game ->
+                    val card = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener { showDetails(game) }
+                    }
+                    val frame = FrameLayout(context).apply { background = rounded(ink, 12); clipToOutline = true }
+                    val cover = ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        background = rounded(ink, 12)
+                        clipToOutline = true
+                    }
+                    if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCover(cover, game.coverLocalPath, game.coverUrl)
+                    else { cover.setImageResource(R.drawable.ic_game_cover_placeholder); cover.scaleType = ImageView.ScaleType.CENTER_INSIDE }
+                    frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
+                    frame.addView(TextView(context).apply {
+                        text = (index + 1).toString()
+                        textSize = 26f
+                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                        setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver)
+                        gravity = Gravity.CENTER
+                        setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
+                    }, FrameLayout.LayoutParams(dp(36), dp(40), Gravity.BOTTOM or Gravity.START))
+                    card.addView(frame, LinearLayout.LayoutParams(dp(142), dp(190)))
+                    card.addView(makeText(game.name, 12f, silver, true).apply {
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setPadding(dp(2), dp(7), dp(2), 0)
+                    }, LinearLayout.LayoutParams(dp(142), dp(38)))
+                    card.addView(makeText("↓ " + (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L), 11f, gray, false))
+                    row.addView(card, LinearLayout.LayoutParams(dp(148), -2).apply { marginEnd = dp(8) })
+                }
+                horizontal.addView(row)
+                mostDownloadedShelf.addView(horizontal)
+            }
+        }
+        if (discoveryGames.isEmpty()) {
+            pendingStats.set(0)
+            renderMostDownloaded()
+        } else discoveryGames.forEach { game ->
+            loadDownloadCount(game) { count ->
+                downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] = count.coerceAtLeast(0L)
+                if (pendingStats.decrementAndGet() == 0) renderMostDownloaded()
+            }
+        }
 
         val platformHeader = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
