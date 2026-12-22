@@ -948,7 +948,7 @@ internal class MainLibraryInterfaceController(
                 WindowInsetsCompat.Type.navigationBars() or
                     WindowInsetsCompat.Type.mandatorySystemGestures()
             ).bottom
-            view.setPadding(dp(12), dp(8), dp(12), dp(104) + safeBottom)
+            view.setPadding(dp(12), dp(8), dp(12), dp(18) + safeBottom)
             insets
         }
 
@@ -2151,7 +2151,7 @@ internal class MainLibraryInterfaceController(
             val effectiveSafeTop = 0
             // Keep a little more clearance than the dock's measured visual height,
             // including its bottom margin, so the final card is never trapped underneath it.
-            val bottomContentSpace = if (imeVisible) dp(16) + safeBottom else dp(104) + safeBottom
+            val bottomContentSpace = if (imeVisible) dp(16) + safeBottom else dp(84) + safeBottom
             pageScroll.setPadding(0, effectiveSafeTop, 0, bottomContentSpace)
             insets
         }
