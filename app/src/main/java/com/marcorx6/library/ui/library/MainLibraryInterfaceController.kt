@@ -1458,6 +1458,11 @@ internal class MainLibraryInterfaceController(
             if (pendingStats.get() != 0 || !statsRendered.compareAndSet(false, true)) return
             mainHandler.post {
                 mostDownloadedShelf.removeAllViews()
+                val allRankedGames = discoveryGames.sortedWith(
+                    compareByDescending<Game> { downloadCounts[it.bloggerPostId.ifBlank { it.name + "|" + it.platform }] }
+                        .thenBy { it.name.lowercase() }
+                )
+                val rankedGames = allRankedGames.take(10)
                 val header = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -1470,11 +1475,6 @@ internal class MainLibraryInterfaceController(
                     setOnClickListener { openDiscoveryList("الأكثر تنزيلاً", allRankedGames, downloadCounts) }
                 })
                 mostDownloadedShelf.addView(header)
-                val allRankedGames = discoveryGames.sortedWith(
-                    compareByDescending<Game> { downloadCounts[it.bloggerPostId.ifBlank { it.name + "|" + it.platform }] }
-                        .thenBy { it.name.lowercase() }
-                )
-                val rankedGames = allRankedGames.take(10)
                 val horizontal = HorizontalScrollView(context).apply {
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
