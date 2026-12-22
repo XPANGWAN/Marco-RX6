@@ -45,6 +45,7 @@ internal class MainLibraryRuntimeFeature(
     private val showNotifications: () -> Unit,
     private val showMessages: () -> Unit,
     private val loadEngagementSummary: (Game, (Long, Double, Long) -> Unit) -> Unit,
+    private val loadDownloadCount: (Game, (Long) -> Unit) -> Unit,
 ) {
     val viewState = MainLibraryViewState()
     val filterState = LibraryFilterState()
@@ -131,7 +132,8 @@ internal class MainLibraryRuntimeFeature(
             applyUnifiedSkin = applyUnifiedSkin,
             applyMotionPreferences = applyMotionPreferences,
             showNotifications = showNotifications,
-            showMessages = showMessages
+            showMessages = showMessages,
+            loadDownloadCount = loadDownloadCount
         )
     }
 
