@@ -1572,7 +1572,9 @@ internal class MainLibraryInterfaceController(
                         frame.addView(blurredBackdrop, FrameLayout.LayoutParams(-1, -1))
                     }
                     val cover = ImageView(context).apply {
-                        background = rounded(ink, 12)
+                        // Keep this layer transparent: an opaque ImageView background
+                        // would cover the blurred artwork placed underneath it.
+                        background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         clipToOutline = false
                         adjustViewBounds = false
