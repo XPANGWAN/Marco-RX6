@@ -8,5 +8,30 @@
         <item name="android:navigationBarColor">#08090C</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:colorAccent">#BEC6D2</item>
+        <item name="android:alertDialogTheme">@style/MarcoAlertDialogTheme</item>
+    </style>
+
+    <style name="MarcoAlertDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/marco_dialog_surface</item>
+        <item name="android:windowMinWidthMajor">87%</item>
+        <item name="android:windowMinWidthMinor">87%</item>
+        <item name="android:colorAccent">#BEC6D2</item>
+        <item name="android:colorControlActivated">#BEC6D2</item>
+        <item name="android:textColorPrimary">#F1F3F6</item>
+        <item name="android:textColorSecondary">#B7BEC9</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/MarcoDialogActionButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/MarcoDialogActionButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/MarcoDialogActionButton</item>
+    </style>
+
+    <style name="MarcoDialogActionButton" parent="@android:style/Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:textColor">#DCE2EC</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
     </style>
 </resources>
