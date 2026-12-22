@@ -1340,7 +1340,38 @@ internal class MainLibraryInterfaceController(
 
 
         // Cross-platform discovery shelves: never inherit the selected platform filter.
-        val discoveryGames = games().distinctBy { it.bloggerPostId.ifBlank { it.name + "|" + it.platform } }
+        val discoveryGames = games().filter { GameLibraryManager.normalizePlatform(it.platform) != null }
+            .distinctBy { it.bloggerPostId.ifBlank { it.name + "|" + it.platform } }
+        fun openDiscoveryList(title: String, items: List<Game>, counts: Map<String, Long>? = null) {
+            val page = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR; setPadding(dp(14), dp(12), dp(14), dp(20)) }
+            val heading = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            heading.addView(TextView(context).apply { text = tr("رجوع"); textSize = 12f; setTextColor(silver); setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(panel, 12); isClickable = true; setOnClickListener { create() } })
+            heading.addView(makeText(tr(title), 19f, silver, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+            page.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+            page.addView(makeText(items.size.toString() + " " + tr("لعبة"), 11f, gray, false), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            items.forEachIndexed { index, game ->
+                val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR; background = rounded(panel, 14); setPadding(dp(9), dp(9), dp(9), dp(9)); isClickable = true; isFocusable = true; setOnClickListener { showDetails(game) } }
+                if (counts != null) row.addView(TextView(context).apply { text = (index + 1).toString(); textSize = 29f; typeface = Typeface.create("sans-serif-black", Typeface.BOLD); setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(64)).apply { marginEnd = dp(8) })
+                val frame = FrameLayout(context).apply { background = rounded(ink, 9); clipToOutline = true }
+                val cover = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = game.name }
+                if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCover(cover, game.coverLocalPath, game.coverUrl) else cover.setImageResource(R.drawable.ic_game_cover_placeholder)
+                frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
+                row.addView(frame, LinearLayout.LayoutParams(dp(76), dp(98)).apply { marginEnd = dp(11) })
+                val details = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                details.addView(makeText(game.name, 13f, silver, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+                val badges = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(4)) }
+                badges.addView(TextView(context).apply { text = "PS  " + (GameLibraryManager.normalizePlatform(game.platform) ?: game.platform); textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8) })
+                val language = GameLanguageBadge.resolve(game)
+                if (language.isNotBlank()) badges.addView(TextView(context).apply { text = language; textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+                details.addView(badges)
+                val key = game.bloggerPostId.ifBlank { game.name + "|" + game.platform }
+                if (counts != null) details.addView(makeText("↓ " + (counts[key] ?: 0L), 11f, gray, false))
+                row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            }
+            val scroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(page, ViewGroup.LayoutParams(-1, -2)) }
+            applyTypography(scroll); setContentView(scroll); ViewCompat.requestApplyInsets(scroll); applyUnifiedSkin(scroll); applyMotionPreferences(scroll)
+        }
         fun addDiscoveryShelf(title: String, items: List<Game>, ranked: Boolean) {
             if (items.isEmpty()) return
             val header = LinearLayout(context).apply {
@@ -1353,7 +1384,7 @@ internal class MainLibraryInterfaceController(
             header.addView(makeText(tr("عرض الكل") + "  ›", 12f, gray, true).apply {
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { selected = "ALL"; showFullScreenCategory("ALL", tr(title)) }
+                setOnClickListener { openDiscoveryList(title, items) }
             })
             root.addView(header, LinearLayout.LayoutParams(-1, -2))
             val horizontal = HorizontalScrollView(context).apply {
@@ -1382,16 +1413,16 @@ internal class MainLibraryInterfaceController(
                 else { cover.setImageResource(R.drawable.ic_game_cover_placeholder); cover.scaleType = ImageView.ScaleType.CENTER_INSIDE }
                 frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
                 frame.addView(TextView(context).apply {
-                    text = GameLibraryManager.normalizePlatform(game.platform) ?: game.platform
+                    text = "PS  " + (GameLibraryManager.normalizePlatform(game.platform) ?: game.platform)
                     textSize = 9f
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                     setTextColor(AccentPalette.foregroundForColor(red))
                     gravity = Gravity.CENTER
                     setPadding(dp(7), dp(4), dp(7), dp(4))
                     background = rounded(red, 10)
-                }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-                    leftMargin = dp(7); topMargin = dp(7)
-                })
+                }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = dp(7); topMargin = dp(7) })
+                val languageLabel = GameLanguageBadge.resolve(game)
+                if (languageLabel.isNotBlank()) frame.addView(TextView(context).apply { text = languageLabel; textSize = 8f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setTextColor(AccentPalette.foregroundForColor(red)); gravity = Gravity.CENTER; setPadding(dp(6), dp(3), dp(6), dp(3)); background = rounded(red, 8) }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(5); bottomMargin = dp(5) })
                 if (ranked) frame.addView(TextView(context).apply {
                     text = (index + 1).toString()
                     textSize = 26f
@@ -1416,8 +1447,7 @@ internal class MainLibraryInterfaceController(
         // a Blogger ID remain after dated Blogger entries instead of using link-update time.
         val latestGames = discoveryGames
             .sortedWith(compareByDescending<Game> { it.bloggerPostId.toLongOrNull() ?: Long.MIN_VALUE })
-            .take(12)
-        addDiscoveryShelf("أحدث الإضافات", latestGames, false)
+        addDiscoveryShelf("أحدث الإضافات", latestGames.take(12), false)
 
         val mostDownloadedShelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         root.addView(mostDownloadedShelf, LinearLayout.LayoutParams(-1, -2))
@@ -1437,7 +1467,7 @@ internal class MainLibraryInterfaceController(
                 header.addView(makeText(tr("الأكثر تنزيلاً"), 18f, silver, true), LinearLayout.LayoutParams(0, -2, 1f))
                 header.addView(makeText(tr("عرض الكل") + "  ›", 12f, gray, true).apply {
                     isClickable = true
-                    setOnClickListener { selected = "ALL"; showFullScreenCategory("ALL", tr("الأكثر تنزيلاً")) }
+                    setOnClickListener { openDiscoveryList("الأكثر تنزيلاً", rankedGames, downloadCounts) }
                 })
                 mostDownloadedShelf.addView(header)
                 val rankedGames = discoveryGames.sortedWith(
@@ -1468,20 +1498,14 @@ internal class MainLibraryInterfaceController(
                     if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCover(cover, game.coverLocalPath, game.coverUrl)
                     else { cover.setImageResource(R.drawable.ic_game_cover_placeholder); cover.scaleType = ImageView.ScaleType.CENTER_INSIDE }
                     frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
-                    frame.addView(TextView(context).apply {
-                        text = (index + 1).toString()
-                        textSize = 26f
-                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                        setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver)
-                        gravity = Gravity.CENTER
-                        setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
-                    }, FrameLayout.LayoutParams(dp(36), dp(40), Gravity.BOTTOM or Gravity.START))
+                    card.orientation = LinearLayout.HORIZONTAL
+                    card.gravity = Gravity.CENTER_VERTICAL
+                    card.addView(TextView(context).apply { text = (index + 1).toString(); textSize = 34f; typeface = Typeface.create("sans-serif-black", Typeface.BOLD); setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(190)).apply { marginEnd = dp(5) })
                     card.addView(frame, LinearLayout.LayoutParams(dp(142), dp(190)))
-                    card.addView(makeText(game.name, 12f, silver, true).apply {
-                        maxLines = 2
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                        setPadding(dp(2), dp(7), dp(2), 0)
-                    }, LinearLayout.LayoutParams(dp(142), dp(38)))
+                    val titleAndCount = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(9), 0, dp(2), 0) }
+                    titleAndCount.addView(makeText(game.name, 12f, silver, true).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    titleAndCount.addView(makeText("↓ " + (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L), 11f, gray, false).apply { setPadding(0, dp(7), 0, 0) })
+                    card.addView(titleAndCount, LinearLayout.LayoutParams(dp(118), dp(190)))
                     card.addView(makeText("↓ " + (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L), 11f, gray, false))
                     row.addView(card, LinearLayout.LayoutParams(dp(148), -2).apply { marginEnd = dp(8) })
                 }
