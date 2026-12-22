@@ -305,7 +305,9 @@ internal class GameLibraryRenderer(
 
             val grid = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(2), 0, dp(2))
+                // The final BLOG grid keeps a 1dp visual edge; other sections retain 2dp.
+                val gridBottomGap = if (selected == "BLOG" && platform == sections.last().first) dp(1) else dp(2)
+                setPadding(0, dp(2), 0, gridBottomGap)
             }
             var currentGridRow: LinearLayout? = null
             val horizontal = HorizontalScrollView(activity).apply {
