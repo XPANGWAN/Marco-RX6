@@ -890,7 +890,9 @@ internal class MainLibraryInterfaceController(
         val sectionCount = makeText("0 " + tr("لعبة"), 11f, gray, true)
         val sectionGames = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(4), 0, dp(18))
+            // BLOG has only a small final content gap; reclaim 16dp below its last card.
+            val bottomGap = if (category.equals("BLOG", ignoreCase = true)) dp(2) else dp(18)
+            setPadding(0, dp(4), 0, bottomGap)
         }
         setFilters(sectionFilters)
         setCountText(sectionCount)
