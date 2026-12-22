@@ -1549,7 +1549,10 @@ internal class MainLibraryInterfaceController(
                         isFocusable = true
                         setOnClickListener { showDetails(game) }
                     }
-                    val frame = FrameLayout(context).apply { background = rounded(ink, 12); clipToOutline = true }
+                    val frame = FrameLayout(context).apply {
+                        background = rounded(ink, 12)
+                        clipToOutline = true
+                    }
                     val cover = ImageView(context).apply {
                         background = rounded(ink, 12)
                         scaleType = ImageView.ScaleType.FIT_CENTER
@@ -1558,25 +1561,45 @@ internal class MainLibraryInterfaceController(
                     }
                     if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
                         loadCover(cover, game.coverLocalPath, game.coverUrl)
-                        // The shared cover loader defaults thumbnails to CENTER_CROP.
-                        // Set FIT_CENTER after the request is configured to preserve all artwork edges.
+                        // Keep the complete artwork visible after the shared loader configures the request.
                         cover.scaleType = ImageView.ScaleType.FIT_CENTER
                     } else {
                         cover.setImageResource(R.drawable.ic_game_cover_placeholder)
                         cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
                     }
                     frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
-                    card.orientation = LinearLayout.HORIZONTAL
-                    card.gravity = Gravity.CENTER_VERTICAL
-                    card.addView(TextView(context).apply { text = (index + 1).toString(); textSize = 34f; typeface = Typeface.create("sans-serif-black", Typeface.BOLD); setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(190)).apply { marginEnd = dp(5) })
+                    frame.addView(TextView(context).apply {
+                        text = (index + 1).toString()
+                        textSize = 25f
+                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                        setTextColor(if (index == 0) Color.rgb(52, 211, 153) else Color.WHITE)
+                        gravity = Gravity.CENTER
+                        setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
+                    }, FrameLayout.LayoutParams(dp(36), dp(40), Gravity.BOTTOM or Gravity.START))
                     card.addView(frame, LinearLayout.LayoutParams(dp(142), dp(190)))
-                    val titleAndCount = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(9), 0, dp(2), 0) }
-                    titleAndCount.addView(makeText(game.name, 12f, silver, true).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
-                    titleAndCount.addView(makeText("↓ " + (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L), 11f, gray, false).apply { setPadding(0, dp(7), 0, 0) })
-                    card.addView(titleAndCount, LinearLayout.LayoutParams(dp(118), dp(190)))
-                    // The card contains rank + cover + title/count; wrap its full width
-                    // instead of forcing it into the old 148dp poster-only width.
-                    row.addView(card, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+                    card.addView(makeText(game.name, 12f, silver, true).apply {
+                        maxLines = 2
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        gravity = Gravity.CENTER
+                        setPadding(dp(3), dp(7), dp(3), 0)
+                    }, LinearLayout.LayoutParams(dp(142), dp(38)))
+                    val downloadInfo = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER
+                        setPadding(0, dp(5), 0, 0)
+                    }
+                    downloadInfo.addView(ImageView(context).apply {
+                        setImageResource(R.drawable.ic_action_download)
+                        imageTintList = android.content.res.ColorStateList.valueOf(gray)
+                        scaleType = ImageView.ScaleType.CENTER_INSIDE
+                        contentDescription = tr("التنزيلات")
+                    }, LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(5) })
+                    downloadInfo.addView(makeText(
+                        (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L).toString(),
+                        11f, gray, false
+                    ))
+                    card.addView(downloadInfo, LinearLayout.LayoutParams(dp(142), dp(24)))
+                    row.addView(card, LinearLayout.LayoutParams(dp(150), -2).apply { marginEnd = dp(8) })
                 }
                 horizontal.addView(row)
                 mostDownloadedShelf.addView(horizontal)
