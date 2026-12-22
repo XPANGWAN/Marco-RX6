@@ -1,4 +1,5 @@
 name: Build Marco RX6 APK
+# Rebuild 8.85 after its release notes were committed separately.
 
 on:
   pull_request:
