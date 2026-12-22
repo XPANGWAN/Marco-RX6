@@ -580,24 +580,34 @@ internal class AppearanceUiFactory(
     }
 
     fun styleAlertDialog(dialog: AlertDialog) {
-        dialog.window?.setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            if (isDarkMode()) intArrayOf(
-                AccentPalette.surface(Color.rgb(25, 28, 34), red(), 0.22f, selectedAccentId()),
-                AccentPalette.surface(Color.rgb(8, 9, 12), red(), 0.16f, selectedAccentId())
-            ) else intArrayOf(
-                AccentPalette.surface(Color.WHITE, red(), 0.10f, selectedAccentId()),
-                AccentPalette.surface(Color.rgb(242, 244, 247), red(), 0.14f, selectedAccentId())
-            )).apply {
+        // Keep the dialog surface genuinely translucent: an opaque gradient hides
+        // the glass/blur language used by the rebuilt MARCO interface.
+        val glassColors = if (isDarkMode()) intArrayOf(
+            AccentPalette.surface(Color.rgb(25, 28, 34), red(), 0.22f, selectedAccentId()),
+            AccentPalette.surface(Color.rgb(8, 9, 12), red(), 0.16f, selectedAccentId())
+        ) else intArrayOf(
+            AccentPalette.surface(Color.WHITE, red(), 0.10f, selectedAccentId()),
+            AccentPalette.surface(Color.rgb(242, 244, 247), red(), 0.14f, selectedAccentId())
+        )
+        val glassSurface = GradientDrawable(GradientDrawable.Orientation.TL_BR, glassColors.map { color ->
+            Color.argb(if (isDarkMode()) 218 else 226, Color.red(color), Color.green(color), Color.blue(color))
+        }.toIntArray()).apply {
             cornerRadius = dp(28).toFloat()
-        })
+            setStroke(dp(1), Color.argb(112, Color.red(red()), Color.green(red()), Color.blue(red())))
+        }
+        dialog.window?.setBackgroundDrawable(glassSurface)
         dialog.window?.let { window ->
-            // Dialogs are separate Windows: apply the same immersive/IME policy
-            // instead of clearing fullscreen flags and relying on a one-time hide.
+            // Android 12+ supports real system background blur behind translucent
+            // windows. Older Android versions keep the translucent glass fallback.
             WindowCompat.setDecorFitsSystemWindows(window, true)
             window.navigationBarColor = bg()
             SystemBarPolicy.apply(window, isDarkMode())
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            window.attributes = window.attributes.apply { dimAmount = 0.58f }
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.setBackgroundBlurRadius(dp(30))
+            }
+            window.attributes = window.attributes.apply { dimAmount = 0.48f }
             KeyboardLayoutController.install(window, window.decorView)
         }
         dialog.findViewById<TextView>(activity.resources.getIdentifier("alertTitle", "id", "android"))?.apply {
