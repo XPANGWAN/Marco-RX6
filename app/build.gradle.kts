@@ -13,7 +13,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.79: Most Downloaded ranking metrics moved beside full, uncropped covers; preserve artwork geometry.
+    // MARCO 8.80: unify popup dialogs with a Material 3-inspired visual system.
     splits {
         abi {
             isEnable = true
@@ -28,8 +28,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 96
-        versionName = "8.79"
+        versionCode = 97
+        versionName = "8.80"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++17", "-fstack-protector-strong") }
