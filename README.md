@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/github/v/release/XPANGWAN/Marco-RX6?style=flat-square&label=Latest%20release&color=777777" alt="Latest release">
   <img src="https://img.shields.io/badge/Android-8.0%2B-777777?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later">
-  <img src="https://img.shields.io/badge/Current%20work-8.84-777777?style=flat-square" alt="Current development version 8.82">
+  <img src="https://img.shields.io/badge/Current%20version-8.85-777777?style=flat-square" alt="Current version 8.85">
   <img src="https://img.shields.io/badge/Languages-4-777777?style=flat-square" alt="Four languages">
 </p>
 
@@ -36,6 +36,17 @@
 Whether you are browsing the catalog as a guest or using an account, MARCO helps you find game information and keep the items you care about organized.
 
 > **Please note:** MARCO RX6 is a game-library and download-management companion. It is not a PlayStation emulator, does not run console games, and does not provide PlayStation Network access or online play.
+
+## Latest release: 8.85
+
+The 8.85 release includes a focused layout correction on the home screen:
+
+- Reduced the unused space below the **Explore games** content on the **HOME / ALL** screen by 19dp in total.
+- Applied the adjustment only to the ALL view; other platform/category screens retain their existing spacing.
+- Preserved the system safe-bottom inset so content remains clear of Android system navigation.
+- The full-screen category pages and game-cover sizing were not changed as part of this spacing fix.
+
+The release was built from `main`. Unit tests, Android lint, signed APK checks, certificate checks, and payload-integrity checks completed successfully. All three APK variants were uploaded and the stable GitHub Release publishing step succeeded.
 
 ## Explore the app
 
@@ -88,7 +99,7 @@ The app also provides supported light and dark appearance options. The exact set
 
 ### Get the latest version
 
-**Current development version: 8.84** · Version code **101** · [Release notes](docs/RELEASE_NOTES_V8.84.md)
+**Latest verified release: 8.85** · Version code **102** · [Release notes](docs/RELEASE_NOTES_V8.85.md)
 
 <a href="https://marcorx6app.dpdns.org/#download"><strong>Download from the official MARCO website</strong></a>
 
@@ -155,10 +166,10 @@ When reporting a problem, include your app version, Android version, device mode
 |---|---|
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
-| Latest version worked on | **8.82** ([release notes](docs/RELEASE_NOTES_V8.82.md)) |
-| Version configured in the current source | **8.82** (current development build) |
-| Version code | **97** |
-| Release channel | **Development / pending build verification** |
+| Latest verified release | **8.85** ([release notes](docs/RELEASE_NOTES_V8.85.md)) |
+| Version configured in the current source | **8.85** |
+| Version code | **102** |
+| Release channel | **Stable GitHub Release published; build and APK artifacts verified** |
 | Minimum Android | 8.0 (API 26) |
 | Compile / target SDK | 36 |
 | Main development language | Kotlin |
@@ -212,6 +223,17 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 يمكنك استخدام التطبيق كزائر أو تسجيل الدخول للاستفادة من الميزات التي تتطلب حساباً.
 
 > **تنبيه مهم:** MARCO RX6 تطبيق لإدارة مكتبة الألعاب ومعلوماتها وروابطها. ليس محاكي PlayStation، ولا يشغّل ألعاب أجهزة PlayStation، ولا يوفر خدمة PlayStation Network أو اللعب عبر الإنترنت.
+
+## أحدث إصدار: 8.85
+
+يتضمن الإصدار 8.85 تصحيحاً محدداً للمسافات في الصفحة الرئيسية:
+
+- تقليل الفراغ أسفل محتوى **Explore games** في شاشة **HOME / ALL** بمقدار 19dp إجمالاً.
+- تطبيق التعديل على شاشة ALL فقط، مع الحفاظ على المسافات الأصلية في شاشات المنصات والتصنيفات الأخرى.
+- الإبقاء على مساحة الأمان السفلية الخاصة بنظام Android حتى لا يتداخل المحتوى مع شريط التنقل.
+- لم يشمل هذا الإصلاح صفحات التصنيفات التي تفتح بملء الشاشة، ولم يغيّر أحجام أغلفة الألعاب.
+
+تم بناء الإصدار من فرع `main بنجاح. اجتازت الاختبارات وفحوصات Android lint والتحقق من توقيع APK وسلامة الملفات، وتم رفع حزم APK الثلاث ونشر إصدار GitHub المستقر.
 
 ## أهم مزايا التطبيق
 
@@ -317,10 +339,10 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 |---|---|
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
-| آخر إصدار عملنا عليه | **8.82** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.82.md)) |
-| إصدار المصدر الحالي | **8.82** (آخر إصدار عملنا عليه) |
-| رمز الإصدار | **97** |
-| قناة الإصدار | **قيد التحقق من نجاح البناء** |
+| أحدث إصدار تم التحقق من بنائه ونشره | **8.85** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.85.md)) |
+| إصدار المصدر الحالي | **8.85** |
+| رمز الإصدار | **102** |
+| قناة الإصدار | **تم نشر إصدار GitHub والتحقق من نجاح البناء وملفات APK** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
 | Compile / Target SDK | 36 |
 | لغة التطوير الأساسية | Kotlin |
