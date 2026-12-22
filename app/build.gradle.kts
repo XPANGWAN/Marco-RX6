@@ -13,7 +13,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.82: remove the ranking number panel and emphasize clean typography.
+    // MARCO 8.83: preserve cover artwork across lifecycle changes and smooth library startup.
     splits {
         abi {
             isEnable = true
@@ -28,8 +28,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 99
-        versionName = "8.82"
+        versionCode = 100
+        versionName = "8.83"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++17", "-fstack-protector-strong") }
