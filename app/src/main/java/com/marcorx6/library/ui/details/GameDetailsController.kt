@@ -160,11 +160,18 @@ internal class GameDetailsController(
         applyUnifiedSkin(root)
         reader.setContentView(root)
         reader.window?.let { window ->
-            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bg()))
+            // Keep the full-screen reader transparent at the window edge so its
+            // accent-tinted Material glass surface and system blur remain visible.
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.setBackgroundBlurRadius(dp(26))
+            }
             window.statusBarColor = bg()
             window.navigationBarColor = bg()
-            window.setDimAmount(0f)
+            window.setDimAmount(0.34f)
             if (android.os.Build.VERSION.SDK_INT >= 29) {
                 window.isNavigationBarContrastEnforced = false
                 window.isStatusBarContrastEnforced = false
