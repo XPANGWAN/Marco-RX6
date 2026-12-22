@@ -810,6 +810,9 @@ class LanguageTranslatorTest {
     @Test
     fun translatesAllPushNotificationTitlesAndChannelTextIntoAllFourLanguages() {
         val cases = listOf(
+            "أحدث الإضافات" to listOf("Latest additions", "Derniers ajouts", "Últimas incorporaciones"),
+            "الأكثر تنزيلاً" to listOf("Most downloaded", "Les plus téléchargés", "Más descargados"),
+            "عرض الكل" to listOf("View all", "Tout voir", "Ver todo"),
             "لعبة جديدة في MARCO RX6" to listOf(
                 "A new game in MARCO RX6",
                 "Un nouveau jeu dans MARCO RX6",
