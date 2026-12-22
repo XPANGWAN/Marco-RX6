@@ -1360,7 +1360,7 @@ internal class MainLibraryInterfaceController(
                 val details = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
                 details.addView(makeText(game.name, 13f, silver, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
                 val badges = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(4)) }
-                badges.addView(TextView(context).apply { text = "PS  " + (GameLibraryManager.normalizePlatform(game.platform) ?: game.platform); textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8) })
+                badges.addView(TextView(context).apply { text =  (GameLibraryManager.normalizePlatform(game.platform) ?: game.platform); textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8) })
                 val language = GameLanguageBadge.resolve(game)
                 if (language.isNotBlank()) badges.addView(TextView(context).apply { text = language; textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
                 details.addView(badges)
@@ -1413,7 +1413,7 @@ internal class MainLibraryInterfaceController(
                 else { cover.setImageResource(R.drawable.ic_game_cover_placeholder); cover.scaleType = ImageView.ScaleType.CENTER_INSIDE }
                 frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
                 frame.addView(TextView(context).apply {
-                    text = "PS  " + (GameLibraryManager.normalizePlatform(game.platform) ?: game.platform)
+                    text =  (GameLibraryManager.normalizePlatform(game.platform) ?: game.platform)
                     textSize = 9f
                     typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                     setTextColor(AccentPalette.foregroundForColor(red))
