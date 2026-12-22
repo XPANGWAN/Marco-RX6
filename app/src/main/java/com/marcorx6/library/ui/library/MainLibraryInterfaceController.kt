@@ -934,7 +934,7 @@ internal class MainLibraryInterfaceController(
             orientation = LinearLayout.VERTICAL
             layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             textDirection = if (currentLanguage() == "ar") View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
-            setPadding(dp(12), dp(8), dp(12), dp(104))
+            setPadding(dp(12), dp(8), dp(12), dp(18))
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             // Allow the featured backdrop to bleed beyond the content padding.
             clipChildren = false
