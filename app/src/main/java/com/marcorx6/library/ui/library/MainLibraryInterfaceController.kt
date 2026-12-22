@@ -1349,12 +1349,20 @@ internal class MainLibraryInterfaceController(
             heading.addView(makeText(tr(title), 19f, silver, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
             page.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
             page.addView(makeText(items.size.toString() + " " + tr("لعبة"), 11f, gray, false), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-            items.forEachIndexed { index, game ->
-                val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR; background = rounded(panel, 14); setPadding(dp(9), dp(9), dp(9), dp(9)); isClickable = true; isFocusable = true; setOnClickListener { showDetails(game) } }
+            val listScroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+            val listContent = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            page.addView(listContent, LinearLayout.LayoutParams(-1, -2))
+            val batchSize = 16
+            var renderedCount = 0
+            fun appendNextBatch() {
+                val end = minOf(renderedCount + batchSize, items.size)
+                for (index in renderedCount until end) {
+                    val game = items[index]
+                    val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR; background = rounded(panel, 14); setPadding(dp(9), dp(9), dp(9), dp(9)); isClickable = true; isFocusable = true; setOnClickListener { showDetails(game) } }
                 if (counts != null) row.addView(TextView(context).apply { text = (index + 1).toString(); textSize = 29f; typeface = Typeface.create("sans-serif-black", Typeface.BOLD); setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(64)).apply { marginEnd = dp(8) })
                 val frame = FrameLayout(context).apply { background = rounded(ink, 9); clipToOutline = true }
                 val cover = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = game.name }
-                if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCover(cover, game.coverLocalPath, game.coverUrl) else cover.setImageResource(R.drawable.ic_game_cover_placeholder)
+                if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCoverWhenVisible(cover, game.coverLocalPath, game.coverUrl) else cover.setImageResource(R.drawable.ic_game_cover_placeholder)
                 frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
                 row.addView(frame, LinearLayout.LayoutParams(dp(76), dp(98)).apply { marginEnd = dp(11) })
                 val details = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -1517,11 +1525,27 @@ internal class MainLibraryInterfaceController(
         if (discoveryGames.isEmpty()) {
             pendingStats.set(0)
             renderMostDownloaded()
-        } else discoveryGames.forEach { game ->
-            loadDownloadCount(game) { count ->
-                downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] = count.coerceAtLeast(0L)
-                if (pendingStats.decrementAndGet() == 0) renderMostDownloaded()
+        } else {
+            // Avoid launching hundreds of Firestore aggregate reads at once.
+            // A small rolling window keeps the home screen responsive and prevents quota spikes.
+            val nextStatIndex = java.util.concurrent.atomic.AtomicInteger(0)
+            val activeStatReads = java.util.concurrent.atomic.AtomicInteger(0)
+            lateinit var requestNextStat: () -> Unit
+            requestNextStat = {
+                while (activeStatReads.get() < 3) {
+                    val index = nextStatIndex.getAndIncrement()
+                    if (index >= discoveryGames.size) break
+                    activeStatReads.incrementAndGet()
+                    val game = discoveryGames[index]
+                    loadDownloadCount(game) { count ->
+                        downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] = count.coerceAtLeast(0L)
+                        activeStatReads.decrementAndGet()
+                        if (pendingStats.decrementAndGet() == 0) renderMostDownloaded()
+                        else mainHandler.post { requestNextStat() }
+                    }
+                }
             }
+            requestNextStat()
         }
 
         val platformHeader = LinearLayout(context).apply {
