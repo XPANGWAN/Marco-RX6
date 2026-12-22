@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity() {
 
     private val secondaryScreenBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            createInterface()
+            if (!libraryRuntimeFeature.restoreHomeIfDiscoveryList()) createInterface()
         }
     }
 
@@ -214,6 +214,9 @@ class MainActivity : ComponentActivity() {
         // Several legacy pages also install their own system-bar listeners; without
         // isolating the content subtree they apply the same top inset a second time,
         // exposing the host's dark backing surface as a temporary black gap.
+        // A cached library root may still belong to the detached page host from
+        // the previous screen. Detach it before reusing the same view tree.
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
         val pageHost = android.widget.FrameLayout(this).apply {
             clipToPadding = false
             clipChildren = false
