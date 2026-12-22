@@ -890,8 +890,8 @@ internal class MainLibraryInterfaceController(
         val sectionCount = makeText("0 " + tr("لعبة"), 11f, gray, true)
         val sectionGames = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            // BLOG has only a small final content gap; reclaim 16dp below its last card.
-            val bottomGap = if (category.equals("BLOG", ignoreCase = true)) dp(2) else dp(18)
+            // BLOG's excess bottom space is removed at the category container; keep only safe system inset.
+            val bottomGap = if (category.equals("BLOG", ignoreCase = true)) 0 else dp(18)
             setPadding(0, dp(4), 0, bottomGap)
         }
         setFilters(sectionFilters)
@@ -911,7 +911,8 @@ internal class MainLibraryInterfaceController(
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { _, insets ->
             val safeTop = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top
             val safeBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.mandatorySystemGestures()).bottom
-            root.setPadding(dp(14), dp(10), dp(14), dp(18) + safeBottom)
+            val contentBottomGap = if (category.equals("BLOG", ignoreCase = true)) 0 else dp(18)
+            root.setPadding(dp(14), dp(10), dp(14), contentBottomGap + safeBottom)
             insets
         }
         applyTypography(scroll)
