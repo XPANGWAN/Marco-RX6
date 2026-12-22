@@ -315,7 +315,7 @@ internal class DownloadPageDialog(
                         Toast.makeText(activity, translate("يجب إبقاء تبويب واحد على الأقل"), Toast.LENGTH_SHORT).show()
                     }
                 }
-                .show()
+                .show().also(::styleBrowserAlert)
         }
         fun toolbarAction(label: String, onClick: () -> Unit, iconRes: Int = 0): TextView =
             TextView(activity).apply {
@@ -844,22 +844,7 @@ internal class DownloadPageDialog(
                 }
                 .create()
                 .also { settingsDialog ->
-                    settingsDialog.setOnShowListener {
-                        settingsDialog.window?.setBackgroundDrawable(GradientDrawable().apply {
-                            setColor(surface)
-                            cornerRadius = dp(20).toFloat()
-                                })
-                        listOf(
-                            android.app.AlertDialog.BUTTON_NEGATIVE,
-                            android.app.AlertDialog.BUTTON_POSITIVE
-                        ).forEach { which ->
-                            settingsDialog.getButton(which)?.apply {
-                                setTextColor(accentText)
-                                isAllCaps = false
-                                setTypeface(typeface, Typeface.BOLD)
-                            }
-                        }
-                    }
+                    settingsDialog.setOnShowListener { styleBrowserAlert(settingsDialog) }
                     settingsDialog.show()
                 }
         }
