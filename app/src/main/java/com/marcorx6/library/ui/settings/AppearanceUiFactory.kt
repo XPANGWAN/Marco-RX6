@@ -588,7 +588,7 @@ internal class AppearanceUiFactory(
                 AccentPalette.surface(Color.WHITE, red(), 0.10f, selectedAccentId()),
                 AccentPalette.surface(Color.rgb(242, 244, 247), red(), 0.14f, selectedAccentId())
             )).apply {
-            cornerRadius = dp(24).toFloat()
+            cornerRadius = dp(28).toFloat()
         })
         dialog.window?.let { window ->
             // Dialogs are separate Windows: apply the same immersive/IME policy
@@ -597,7 +597,7 @@ internal class AppearanceUiFactory(
             window.navigationBarColor = bg()
             SystemBarPolicy.apply(window, isDarkMode())
             window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            window.attributes = window.attributes.apply { dimAmount = 0.66f }
+            window.attributes = window.attributes.apply { dimAmount = 0.58f }
             KeyboardLayoutController.install(window, window.decorView)
         }
         dialog.findViewById<TextView>(activity.resources.getIdentifier("alertTitle", "id", "android"))?.apply {
