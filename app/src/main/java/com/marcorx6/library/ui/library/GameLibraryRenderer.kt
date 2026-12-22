@@ -211,9 +211,9 @@ internal class GameLibraryRenderer(
         // library section, while preserving its original portrait proportions.
         val coverDisplayWidthDp = (coverCardWidthDp * 0.92f).toInt().coerceAtLeast(1)
         val coverDisplayHeightDp = (coverHeightDp * 0.92f).toInt().coerceAtLeast(1)
-        val cardSlotMinHeightDp = coverDisplayHeightDp + 82
+        val cardSlotMinHeightDp = coverDisplayHeightDp + 58
         val sectioned = selected == "ALL" || selected == "BLOG"
-        val priority = listOf("PS1", "PS2", "PS3", "PS4", "PS5", "PS3_ARABIC", "BLOG")
+        val priority = listOf("PS1", "PS2", "PS2_ARABIC", "PS3", "PS3_ARABIC", "PS4", "PS5", "BLOG")
         // Remove invisible bidi/zero-width marks before grouping so visually identical
         // platform names cannot produce duplicate sections in Arabic locale.
         fun canonicalPlatform(raw: String): String {
@@ -238,6 +238,7 @@ internal class GameLibraryRenderer(
 
         sections.forEach { (platform, sectionGames) ->
             val sectionTitle = when (platform) {
+                "PS2_ARABIC" -> "PS2 ARABIC"
                 "PS3_ARABIC" -> "PS3 ARABIC"
                 else -> platform
             }
@@ -250,7 +251,7 @@ internal class GameLibraryRenderer(
                 background = null
                 elevation = 0f
             }
-            val platformTitle = makeText(platform, 17f, white, true).apply {
+            val platformTitle = makeText(sectionTitle, 17f, white, true).apply {
                 textDirection = View.TEXT_DIRECTION_LTR
                 gravity = Gravity.CENTER_VERTICAL
             }
@@ -304,7 +305,7 @@ internal class GameLibraryRenderer(
 
             val grid = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(2), 0, dp(8))
+                setPadding(0, dp(2), 0, dp(2))
             }
             var currentGridRow: LinearLayout? = null
             val horizontal = HorizontalScrollView(activity).apply {
@@ -312,13 +313,13 @@ internal class GameLibraryRenderer(
                 overScrollMode = View.OVER_SCROLL_NEVER
                 clipToPadding = false
                 layoutDirection = activity.resources.configuration.layoutDirection
-                setPadding(0, 0, 0, dp(5))
+                setPadding(0, 0, 0, dp(1))
             }
             val carousel = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.TOP
                 layoutDirection = activity.resources.configuration.layoutDirection
-                setPadding(dp(2), dp(2), dp(2), dp(3))
+                setPadding(dp(2), dp(2), dp(2), 0)
             }
 
             sectionGames.forEach { game ->
