@@ -47,6 +47,34 @@ internal class DownloadPageDialog(
     private val activity: Activity,
     private val translate: (String) -> String
 ) {
+    /** Apply the active app palette and glass/blur treatment to browser alerts. */
+    private fun styleBrowserAlert(dialog: AlertDialog) {
+        fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val dark = AppearancePreferencesStore.isDarkMode(appearance)
+        val accentId = appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?: AccentPalette.DEFAULT_ID
+        val accent = AccentPalette.color(accentId)
+        val foreground = if (dark) Color.rgb(239, 242, 247) else Color.rgb(27, 31, 38)
+        val muted = if (dark) Color.rgb(165, 173, 185) else Color.rgb(103, 111, 123)
+        dialog.window?.apply {
+            setBackgroundDrawable(MaterialGlassSurface.drawable(::dp, dark, accent, 22, 0.90f))
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                setBackgroundBlurRadius(dp(28))
+            }
+            attributes = attributes.apply { dimAmount = 0.48f }
+        }
+        dialog.findViewById<TextView>(activity.resources.getIdentifier("alertTitle", "id", "android"))
+            ?.setTextColor(foreground)
+        (dialog.findViewById<View>(android.R.id.message) as? TextView)?.setTextColor(muted)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(foreground)
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent)
+        dialog.listView?.setBackgroundColor(if (dark) Color.rgb(18, 21, 27) else Color.rgb(247, 249, 252))
+    }
+
     fun show(
         startUrl: String,
         gameTitle: String,
@@ -179,7 +207,7 @@ internal class DownloadPageDialog(
                     persistBookmarks()
                     Toast.makeText(activity, translate("تم مسح المواقع المحفوظة"), Toast.LENGTH_SHORT).show()
                 }
-                .show()
+                .show().also(::styleBrowserAlert)
         }
 
         fun clearBrowsingData() {
@@ -197,7 +225,7 @@ internal class DownloadPageDialog(
                     webView.clearFormData()
                     Toast.makeText(activity, translate("تم مسح بيانات التصفح"), Toast.LENGTH_SHORT).show()
                 }
-                .show()
+                .show().also(::styleBrowserAlert)
         }
 
         fun rememberPage(url: String, title: String) {
@@ -230,7 +258,7 @@ internal class DownloadPageDialog(
                     persistBrowserHistory()
                     Toast.makeText(activity, translate("تم مسح سجل التصفح"), Toast.LENGTH_SHORT).show()
                 }
-                .show()
+                .show().also(::styleBrowserAlert)
         }
 
         fun openBrowserTabs() {
@@ -269,7 +297,7 @@ internal class DownloadPageDialog(
                                         restoreBrowserTab(browserTabs.lastIndex)
                                     }
                                 }
-                                .show()
+                                .show().also(::styleBrowserAlert)
                         }
                     } else if (which in browserTabs.indices && which != activeTabIndex) {
                         saveActiveTabState()
