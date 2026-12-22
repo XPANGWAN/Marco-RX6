@@ -1110,6 +1110,9 @@ class MainActivity : ComponentActivity() {
                     callback(summary.views, summary.ratingAverage, summary.ratingCount)
                 })
             },
+            loadDownloadCount = { game, callback ->
+                gameEngagementRepository.loadSummary(game, { summary -> callback(summary.downloads) })
+            },
         )
     }
     private val libraryRuntimeFeature: MainLibraryRuntimeFeature by libraryRuntimeFeatureDelegate
