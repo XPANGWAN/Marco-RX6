@@ -1541,7 +1541,8 @@ internal class MainLibraryInterfaceController(
                     }
                     val frame = FrameLayout(context).apply { background = rounded(ink, 12); clipToOutline = true }
                     val cover = ImageView(context).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        // Preserve the full game artwork; CENTER_CROP cuts off cover edges.
+                        scaleType = ImageView.ScaleType.FIT_CENTER
                         background = rounded(ink, 12)
                         clipToOutline = true
                     }
