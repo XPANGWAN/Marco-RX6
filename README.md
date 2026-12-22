@@ -88,7 +88,7 @@ The app also provides supported light and dark appearance options. The exact set
 
 ### Get the latest version
 
-**Current development version: 8.79** · Version code **96** · [Release notes](docs/RELEASE_NOTES_V8.79.md) · [GitHub Actions build](https://github.com/XPANGWAN/Marco-RX6/actions/runs/50779086435)
+**Current development version: 8.80** · Version code **97** · [Release notes](docs/RELEASE_NOTES_V8.80.md) · [GitHub Actions build](https://github.com/XPANGWAN/Marco-RX6/actions/runs/50779086435)
 
 <a href="https://marcorx6app.dpdns.org/#download"><strong>Download from the official MARCO website</strong></a>
 
@@ -155,9 +155,9 @@ When reporting a problem, include your app version, Android version, device mode
 |---|---|
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
-| Latest version worked on | **8.79** ([release notes](docs/RELEASE_NOTES_V8.79.md)) |
-| Version configured in the current source | **8.79** (current development build) |
-| Version code | **96** |
+| Latest version worked on | **8.80** ([release notes](docs/RELEASE_NOTES_V8.80.md)) |
+| Version configured in the current source | **8.80** (current development build) |
+| Version code | **97** |
 | Release channel | **Development / pending build verification** |
 | Minimum Android | 8.0 (API 26) |
 | Compile / target SDK | 36 |
@@ -317,9 +317,9 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 |---|---|
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
-| آخر إصدار عملنا عليه | **8.79** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.79.md)) |
-| إصدار المصدر الحالي | **8.79** (آخر إصدار عملنا عليه) |
-| رمز الإصدار | **96** |
+| آخر إصدار عملنا عليه | **8.80** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.80.md)) |
+| إصدار المصدر الحالي | **8.80** (آخر إصدار عملنا عليه) |
+| رمز الإصدار | **97** |
 | قناة الإصدار | **قيد التحقق من نجاح البناء** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
 | Compile / Target SDK | 36 |
