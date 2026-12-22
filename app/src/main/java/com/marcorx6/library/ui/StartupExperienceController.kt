@@ -231,11 +231,12 @@ internal class StartupExperienceController(
                         settings.edit().putBoolean("profile_prompted", true).apply()
                         showProfile()
                     }
-                    splash.dismiss()
-                    dialog = null
-                    // The Activity content is composed only after the destination
-                    // dialog is already visible above it.
+                    // Compose the real destination underneath the splash first.
+                    // Dismissing the splash before setContentView exposed the Activity's
+                    // plain theme window for a frame, producing a visible blank flash.
                     onStartupFinished()
+                    dialog = null
+                    splash.dismiss()
                 }
             }
             val decor = splash.window?.decorView
