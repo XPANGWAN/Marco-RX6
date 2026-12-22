@@ -27,6 +27,8 @@ internal class MainActivityLifecycleCoordinator(
     private val closeCoverRuntime: () -> Unit
 ) {
     private var created = false
+    private var started = false
+    private var resumed = false
     private var destroyed = false
 
     fun onCreate() {
@@ -54,14 +56,35 @@ internal class MainActivityLifecycleCoordinator(
         }
     }
 
+    fun onStart() {
+        if (!created || destroyed || started) return
+        started = true
+        applySystemBarAppearance()
+    }
+
     fun onResume() {
         if (!created || destroyed) return
+        if (!started) started = true
+        resumed = true
         applySystemBarAppearance()
         ViewCompat.requestApplyInsets(activity.window.decorView)
     }
 
+    fun onPause() {
+        if (destroyed || !resumed) return
+        resumed = false
+    }
+
+    fun onStop() {
+        if (destroyed || !started) return
+        resumed = false
+        started = false
+    }
+
     fun onDestroy() {
         if (destroyed) return
+        resumed = false
+        started = false
         destroyed = true
         disposeAccount()
         dismissUserExperience()
