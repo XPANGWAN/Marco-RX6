@@ -1372,7 +1372,7 @@ internal class MainLibraryInterfaceController(
             val scroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(page, ViewGroup.LayoutParams(-1, -2)) }
             applyTypography(scroll); setContentView(scroll); ViewCompat.requestApplyInsets(scroll); applyUnifiedSkin(scroll); applyMotionPreferences(scroll)
         }
-        fun addDiscoveryShelf(title: String, items: List<Game>, ranked: Boolean) {
+        fun addDiscoveryShelf(title: String, items: List<Game>, ranked: Boolean, allItems: List<Game> = items) {
             if (items.isEmpty()) return
             val header = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1384,7 +1384,7 @@ internal class MainLibraryInterfaceController(
             header.addView(makeText(tr("عرض الكل") + "  ›", 12f, gray, true).apply {
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { openDiscoveryList(title, items) }
+                setOnClickListener { openDiscoveryList(title, allItems) }
             })
             root.addView(header, LinearLayout.LayoutParams(-1, -2))
             val horizontal = HorizontalScrollView(context).apply {
@@ -1447,7 +1447,7 @@ internal class MainLibraryInterfaceController(
         // a Blogger ID remain after dated Blogger entries instead of using link-update time.
         val latestGames = discoveryGames
             .sortedWith(compareByDescending<Game> { it.bloggerPostId.toLongOrNull() ?: Long.MIN_VALUE })
-        addDiscoveryShelf("أحدث الإضافات", latestGames.take(12), false)
+        addDiscoveryShelf("أحدث الإضافات", latestGames.take(12), false, latestGames)
 
         val mostDownloadedShelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         root.addView(mostDownloadedShelf, LinearLayout.LayoutParams(-1, -2))
@@ -1467,13 +1467,14 @@ internal class MainLibraryInterfaceController(
                 header.addView(makeText(tr("الأكثر تنزيلاً"), 18f, silver, true), LinearLayout.LayoutParams(0, -2, 1f))
                 header.addView(makeText(tr("عرض الكل") + "  ›", 12f, gray, true).apply {
                     isClickable = true
-                    setOnClickListener { openDiscoveryList("الأكثر تنزيلاً", rankedGames, downloadCounts) }
+                    setOnClickListener { openDiscoveryList("الأكثر تنزيلاً", allRankedGames, downloadCounts) }
                 })
                 mostDownloadedShelf.addView(header)
-                val rankedGames = discoveryGames.sortedWith(
+                val allRankedGames = discoveryGames.sortedWith(
                     compareByDescending<Game> { downloadCounts[it.bloggerPostId.ifBlank { it.name + "|" + it.platform }] }
                         .thenBy { it.name.lowercase() }
-                ).take(10)
+                )
+                val rankedGames = allRankedGames.take(10)
                 val horizontal = HorizontalScrollView(context).apply {
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
