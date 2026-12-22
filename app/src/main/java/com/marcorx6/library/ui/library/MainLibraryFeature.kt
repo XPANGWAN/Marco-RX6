@@ -48,7 +48,8 @@ internal class MainLibraryFeature(
     applyUnifiedSkin: (android.view.View) -> Unit,
     applyMotionPreferences: (android.view.View) -> Unit,
     showNotifications: () -> Unit,
-    showMessages: () -> Unit
+    showMessages: () -> Unit,
+    loadDownloadCount: (Game, (Long) -> Unit) -> Unit
 ) {
     private val controller = MainLibraryInterfaceController(
         context = context,
@@ -88,7 +89,8 @@ internal class MainLibraryFeature(
         applyUnifiedSkin = applyUnifiedSkin,
         applyMotionPreferences = applyMotionPreferences,
         showNotifications = showNotifications,
-        showMessages = showMessages
+        showMessages = showMessages,
+        loadDownloadCount = loadDownloadCount
     )
 
     fun openCategoryFromSection(category: String, title: String) = controller.openCategoryFromSection(category, title)
