@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.work.WorkManager
 import com.marcorx6.library.data.auth.FirebasePushTokenRepository
+import com.marcorx6.library.ui.LanguageTranslator
 
 /**
  * Stores the opt-in preference and syncs it to the Cloudflare push service.
@@ -36,12 +37,15 @@ internal class BlogNotificationScheduler(context: Context) {
 
     fun createNotificationChannel() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val language = appContext.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+                .getString("language", "ar") ?: "ar"
+            val localize: (String) -> String = { LanguageTranslator.translate(it, language) }
             val channel = NotificationChannel(
                 BlogNotificationWorker.CHANNEL_ID,
-                "New MARCO posts",
+                localize("منشورات MARCO الجديدة"),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Alerts when a new post is published on the MARCO blog"
+                description = localize("تنبيهات عند نشر منشور جديد في مدونة MARCO")
             }
             appContext.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
