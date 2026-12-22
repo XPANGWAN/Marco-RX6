@@ -1512,9 +1512,9 @@ internal class MainLibraryInterfaceController(
         root.addView(mostDownloadedShelf, LinearLayout.LayoutParams(-1, -2))
         val downloadCounts = java.util.concurrent.ConcurrentHashMap<String, Long>()
         val pendingStats = java.util.concurrent.atomic.AtomicInteger(discoveryGames.size)
-        val statsRendered = java.util.concurrent.atomic.AtomicBoolean(false)
         fun renderMostDownloaded() {
-            if (pendingStats.get() != 0 || !statsRendered.compareAndSet(false, true)) return
+            // Render the shelf immediately with the counts already available (initially
+            // zero). A slow or failed stats request must never hide the whole section.
             mainHandler.post {
                 mostDownloadedShelf.removeAllViews()
                 val allRankedGames = discoveryGames.sortedWith(
@@ -1623,9 +1623,10 @@ internal class MainLibraryInterfaceController(
                 mostDownloadedShelf.addView(horizontal)
             }
         }
+        // Show the section before starting any network/statistics work.
+        renderMostDownloaded()
         if (discoveryGames.isEmpty()) {
             pendingStats.set(0)
-            renderMostDownloaded()
         } else {
             // Avoid launching hundreds of Firestore aggregate reads at once.
             // A small rolling window keeps the home screen responsive and prevents quota spikes.
