@@ -168,7 +168,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showRootScreen(view: View) {
-        secondaryScreenBackCallback.isEnabled = !renderingMainLibrary
+        secondaryScreenBackCallback.isEnabled = !renderingMainLibrary &&
+            (view.tag as? String) != "marco_screen:main_library"
         // Finish outgoing transitions before replacing the screen, then normalize the incoming root.
         val content = findViewById<android.view.ViewGroup>(android.R.id.content)
         for (index in 0 until content.childCount) cancelScreenMotion(content.getChildAt(index))
