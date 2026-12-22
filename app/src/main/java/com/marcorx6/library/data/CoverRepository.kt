@@ -16,6 +16,20 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Process-wide bitmap cache. Activity-owned repositories may be recreated during
+ * configuration changes or process-level Activity recreation, but already decoded
+ * artwork should remain available so the library never flashes placeholders again.
+ */
+private object CoverBitmapMemoryCache {
+    val cache = object : LruCache<String, Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 1024 / 16).toInt().coerceAtLeast(1024)
+    ) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.byteCount / 1024).coerceAtLeast(1)
+    }
+}
+
 /** Loads and caches cover bitmaps independently of UI widgets. */
 internal class CoverRepository(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
@@ -24,12 +38,7 @@ internal class CoverRepository(context: Context) : AutoCloseable {
     // Cover identity is resolved by both the display controller and loader; cache
     // SHA-256 names so the same URL is not hashed/formatted repeatedly on the UI thread.
     private val stableNames = ConcurrentHashMap<String, String>()
-    private val bitmapCache = object : LruCache<String, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 1024 / 16).toInt().coerceAtLeast(1024)
-    ) {
-        override fun sizeOf(key: String, value: Bitmap): Int =
-            (value.byteCount / 1024).coerceAtLeast(1)
-    }
+    private val bitmapCache = CoverBitmapMemoryCache.cache
 
     // Multiple visible rows can request the same cover at once. Share one decode/download
     // operation and fan its result out to every waiting ImageView callback.
@@ -58,7 +67,10 @@ internal class CoverRepository(context: Context) : AutoCloseable {
             return key
         }
         bitmapCache.get(key)?.let { cached ->
-            mainHandler.post { onLoaded(cached) }
+            // Deliver a warm bitmap in the current UI pass when possible. This
+            // replaces the temporary placeholder before the next frame is drawn.
+            if (Looper.myLooper() == Looper.getMainLooper()) onLoaded(cached)
+            else mainHandler.post { onLoaded(cached) }
             return key
         }
 
@@ -208,6 +220,7 @@ internal class CoverRepository(context: Context) : AutoCloseable {
         synchronized(inFlightLock) {
             inFlightCallbacks.clear()
         }
-        bitmapCache.evictAll()
+        // Keep decoded covers in the process-wide LRU cache. A replacement
+        // Activity can reuse them immediately instead of downloading/decoding again.
     }
 }
