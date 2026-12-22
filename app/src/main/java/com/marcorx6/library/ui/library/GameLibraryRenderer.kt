@@ -315,7 +315,7 @@ internal class GameLibraryRenderer(
                 overScrollMode = View.OVER_SCROLL_NEVER
                 clipToPadding = false
                 layoutDirection = activity.resources.configuration.layoutDirection
-                setPadding(0, 0, 0, dp(1))
+                setPadding(0, 0, 0, if (selected == "ALL") dp(0) else dp(1))
             }
             val carousel = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
