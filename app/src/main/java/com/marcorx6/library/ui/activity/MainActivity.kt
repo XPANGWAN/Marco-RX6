@@ -936,7 +936,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
-        automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
         lifecycleCoordinator.onPause()
         com.marcorx6.library.ui.UiDiagnosticsMonitor.logLifecycle(this, "onPause")
         super.onPause()
