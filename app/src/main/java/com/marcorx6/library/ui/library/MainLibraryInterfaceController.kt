@@ -1567,19 +1567,20 @@ internal class MainLibraryInterfaceController(
                         isFocusable = true
                         setOnClickListener { showDetails(game) }
                     }
-                    val rankRail = FrameLayout(context).apply {
-                        background = rounded(if (index == 0) Color.rgb(25, 78, 65) else panel, 12)
-                    }
-                    rankRail.addView(TextView(context).apply {
+                    // A clean editorial rank: no pill, panel, badge, or colored
+                    // background. Let the larger numeral itself carry the hierarchy.
+                    val rankNumber = TextView(context).apply {
                         text = (index + 1).toString()
-                        textSize = 34f
-                        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-                        setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver)
+                        textSize = 46f
+                        typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+                        setTextColor(silver)
                         gravity = Gravity.CENTER
                         includeFontPadding = false
-                        setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
-                    }, FrameLayout.LayoutParams(-1, -1))
-                    card.addView(rankRail, LinearLayout.LayoutParams(dp(44), dp(190)).apply {
+                        letterSpacing = -0.035f
+                        maxLines = 1
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }
+                    card.addView(rankNumber, LinearLayout.LayoutParams(dp(44), dp(190)).apply {
                         marginEnd = dp(7)
                     })
 
