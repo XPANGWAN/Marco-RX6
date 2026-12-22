@@ -13,7 +13,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.80: unify popup dialogs with a Material 3-inspired visual system.
+    // MARCO 8.81: restore translucent glassmorphism and blur on popup dialogs.
     splits {
         abi {
             isEnable = true
@@ -28,8 +28,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 97
-        versionName = "8.80"
+        versionCode = 98
+        versionName = "8.81"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++17", "-fstack-protector-strong") }
