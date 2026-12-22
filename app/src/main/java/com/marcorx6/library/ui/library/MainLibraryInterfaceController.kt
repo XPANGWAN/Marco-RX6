@@ -1584,13 +1584,17 @@ internal class MainLibraryInterfaceController(
                         marginEnd = dp(7)
                     })
 
+                    val coverColumn = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    }
                     val frame = FrameLayout(context).apply {
                         background = rounded(ink, 12)
                         clipToOutline = true
                     }
                     val hasCover = game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()
                     if (hasCover) {
-                        // Preserve the existing blurred fill behind the complete sharp cover.
+                        // Preserve the blurred fill behind the complete sharp cover.
                         val blurredBackdrop = SoftBlurImageView(context).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
                             alpha = 0.78f
@@ -1618,40 +1622,40 @@ internal class MainLibraryInterfaceController(
                         cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
                     }
                     frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
-                    card.addView(frame, LinearLayout.LayoutParams(dp(142), dp(190)).apply {
-                        marginEnd = dp(10)
-                    })
+                    coverColumn.addView(frame, LinearLayout.LayoutParams(dp(142), dp(190)))
 
+                    // Keep title and download count directly underneath their own cover.
                     val info = LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(2), dp(8), dp(5), dp(8))
+                        gravity = Gravity.TOP or Gravity.START
+                        setPadding(dp(2), dp(7), dp(2), 0)
                     }
-                    info.addView(makeText(game.name, 13f, silver, true).apply {
-                        maxLines = 3
+                    info.addView(makeText(game.name, 12f, silver, true).apply {
+                        maxLines = 2
                         ellipsize = android.text.TextUtils.TruncateAt.END
-                    }, LinearLayout.LayoutParams(dp(112), -2))
+                    }, LinearLayout.LayoutParams(dp(138), dp(34)))
                     val downloadInfo = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, dp(12), 0, 0)
+                        setPadding(0, dp(4), 0, 0)
                     }
                     downloadInfo.addView(ImageView(context).apply {
                         setImageResource(R.drawable.ic_action_download)
                         imageTintList = android.content.res.ColorStateList.valueOf(gray)
                         scaleType = ImageView.ScaleType.CENTER_INSIDE
                         contentDescription = tr("التنزيلات")
-                    }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(6) })
+                    }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
                     downloadInfo.addView(makeText(
                         (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L).toString(),
-                        16f, silver, true
+                        14f, silver, true
                     ).apply {
                         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
                         includeFontPadding = false
                         maxLines = 1
                     })
                     info.addView(downloadInfo)
-                    card.addView(info, LinearLayout.LayoutParams(dp(118), dp(190)))
+                    coverColumn.addView(info, LinearLayout.LayoutParams(dp(142), -2))
+                    card.addView(coverColumn, LinearLayout.LayoutParams(dp(142), -2))
                     row.addView(card, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
                 }
                 horizontal.addView(row)
