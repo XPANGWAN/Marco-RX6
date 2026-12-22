@@ -1891,6 +1891,7 @@ internal class MainLibraryInterfaceController(
             addView(root, ViewGroup.LayoutParams(-1, -2))
         }
         val shell = FrameLayout(context).apply {
+            tag = "marco_screen:main_library"
             background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             addView(pageScroll, FrameLayout.LayoutParams(-1, -1))
         }
