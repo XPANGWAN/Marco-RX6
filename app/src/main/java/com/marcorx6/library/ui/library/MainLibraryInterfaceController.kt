@@ -1897,7 +1897,7 @@ internal class MainLibraryInterfaceController(
 
         gameList = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(4), 0, dp(18))
+            setPadding(0, dp(4), 0, if (selected == "ALL") dp(0) else dp(18))
         }
 
         // Publish the newly created views to the host before the first render.
