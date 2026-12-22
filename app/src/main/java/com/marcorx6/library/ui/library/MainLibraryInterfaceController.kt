@@ -2151,7 +2151,7 @@ internal class MainLibraryInterfaceController(
             val effectiveSafeTop = 0
             // Keep a little more clearance than the dock's measured visual height,
             // including its bottom margin, so the final card is never trapped underneath it.
-            val bottomContentSpace = if (imeVisible) dp(16) + safeBottom else dp(84) + safeBottom
+            val bottomContentSpace = if (imeVisible) dp(16) + safeBottom else dp(68) + safeBottom
             pageScroll.setPadding(0, effectiveSafeTop, 0, bottomContentSpace)
             insets
         }
