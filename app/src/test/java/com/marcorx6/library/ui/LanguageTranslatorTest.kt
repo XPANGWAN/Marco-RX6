@@ -806,4 +806,38 @@ class LanguageTranslatorTest {
         }
     }
 
+
+    @Test
+    fun translatesAllPushNotificationTitlesAndChannelTextIntoAllFourLanguages() {
+        val cases = listOf(
+            "لعبة جديدة في MARCO RX6" to listOf(
+                "A new game in MARCO RX6",
+                "Un nouveau jeu dans MARCO RX6",
+                "Un juego nuevo en MARCO RX6"
+            ),
+            "تم تحديث رابط تحميل لعبة" to listOf(
+                "A game download link has been updated",
+                "Le lien de téléchargement d’un jeu a été mis à jour",
+                "Se ha actualizado el enlace de descarga de un juego"
+            ),
+            "منشورات MARCO الجديدة" to listOf(
+                "New MARCO posts",
+                "Nouvelles publications MARCO",
+                "Nuevas publicaciones de MARCO"
+            ),
+            "تنبيهات عند نشر منشور جديد في مدونة MARCO" to listOf(
+                "Alerts when a new post is published on the MARCO blog",
+                "Alertes lors de la publication d’un nouvel article sur le blog MARCO",
+                "Avisos cuando se publique una nueva entrada en el blog de MARCO"
+            )
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+
 }
