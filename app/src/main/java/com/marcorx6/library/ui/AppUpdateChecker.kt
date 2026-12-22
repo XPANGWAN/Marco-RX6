@@ -27,8 +27,15 @@ internal class AppUpdateChecker(
     private val activity: Activity,
     private val translate: (String) -> String
 ) {
-    private var updateDialogAlreadyShown = false
+    private val checkLock = Any()
     @Volatile private var checkInProgress = false
+    @Volatile private var pendingDialogRequested = false
+    private val pendingCallbacks = mutableListOf<(Boolean) -> Unit>()
+    private var updateDialog: Dialog? = null
+
+    private fun isActivityResumed(): Boolean =
+        activity is androidx.lifecycle.LifecycleOwner &&
+            activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
 
     /** Check cached mandatory state without showing it; startup controls when it appears. */
     fun hasCachedRequiredUpdate(): Boolean {
@@ -43,7 +50,7 @@ internal class AppUpdateChecker(
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val version = preferences.getString(REQUIRED_UPDATE_VERSION, null)?.trim().orEmpty()
         val notes = preferences.getString(REQUIRED_UPDATE_NOTES, "").orEmpty()
-        showFullScreenUpdate(version, preferredVariant(), notes)
+        if (isActivityResumed()) showFullScreenUpdate(version, preferredVariant(), notes)
         return true
     }
 
@@ -52,31 +59,41 @@ internal class AppUpdateChecker(
         showDialog: Boolean = true,
         onComplete: ((Boolean) -> Unit)? = null
     ) {
-        if (checkInProgress) return
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
-        val lastCheck = preferences.getLong(LAST_CHECK_KEY, 0L)
-        if (!force && System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) {
-            val cachedVersion = preferences.getString(REQUIRED_UPDATE_VERSION, null)
-            val hasUpdate = !cachedVersion.isNullOrBlank() &&
-                compareVersions(cachedVersion, BuildConfig.VERSION_NAME) > 0
-            if (hasUpdate && showDialog) {
-                val cachedNotes = preferences.getString(REQUIRED_UPDATE_NOTES, "").orEmpty()
-                activity.runOnUiThread {
-                    if (!activity.isFinishing && !activity.isDestroyed) {
-                        showFullScreenUpdate(cachedVersion!!, preferredVariant(), cachedNotes)
+        synchronized(checkLock) {
+            // Do not drop a foreground request while the startup request is still
+            // running with showDialog=false. Queue the prompt and callbacks.
+            if (checkInProgress) {
+                if (showDialog) pendingDialogRequested = true
+                onComplete?.let { pendingCallbacks.add(it) }
+                return
+            }
+
+            val lastCheck = preferences.getLong(LAST_CHECK_KEY, 0L)
+            if (!force && System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) {
+                val hasUpdate = hasCachedRequiredUpdate()
+                if (hasUpdate && showDialog) {
+                    activity.runOnUiThread {
+                        if (!activity.isFinishing && !activity.isDestroyed && isActivityResumed()) {
+                            showCachedRequiredUpdateIfPresent()
+                        }
                     }
                 }
+                onComplete?.let { callback ->
+                    activity.runOnUiThread {
+                        if (!activity.isFinishing && !activity.isDestroyed) callback(hasUpdate)
+                    }
+                }
+                return
             }
-            onComplete?.let { callback ->
-                activity.runOnUiThread { if (!activity.isFinishing && !activity.isDestroyed) callback(hasUpdate) }
-            }
-            return
+            checkInProgress = true
+            if (showDialog) pendingDialogRequested = true
         }
 
-        checkInProgress = true
         Thread({
             var connection: HttpURLConnection? = null
-            var mandatoryUpdateFound = false
+            var shouldShowDialog = false
+            var callbacks: List<(Boolean) -> Unit> = emptyList()
             try {
                 val updateApiUrl = NativeSecurityConfig.updateApiUrl() ?: return@Thread
                 connection = (URL("$updateApiUrl?_=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
@@ -87,6 +104,7 @@ internal class AppUpdateChecker(
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("User-Agent", "MARCO-RX6-Android")
                     setRequestProperty("Cache-Control", "no-cache")
+                    setRequestProperty("Pragma", "no-cache")
                 }
                 if (connection.responseCode !in 200..299) return@Thread
 
@@ -100,8 +118,6 @@ internal class AppUpdateChecker(
                 val downloadPage = update.optString("downloadPageUrl").ifBlank { officialDownloadPage }
                 if (!downloadPage.startsWith(officialDownloadPrefix)) return@Thread
 
-                // Cache the exact APK URLs published for each ABI. This avoids relying
-                // on an intermediate Pages redirect during DownloadManager transfers.
                 val downloadMap = update.optJSONObject("downloads")
                 if (downloadMap != null) {
                     val editor = preferences.edit()
@@ -116,40 +132,40 @@ internal class AppUpdateChecker(
                     editor.apply()
                 }
 
-                // Only a valid API response counts as a completed check. Network, JSON,
-                // or malformed-response failures remain immediately retryable.
                 preferences.edit().putLong(LAST_CHECK_KEY, System.currentTimeMillis()).apply()
-
                 if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) <= 0) {
                     preferences.edit()
                         .remove(REQUIRED_UPDATE_VERSION)
                         .remove(REQUIRED_UPDATE_NOTES)
                         .apply()
-                    return@Thread
+                } else {
+                    val notes = update.optString("releaseNotes").trim().take(MAX_NOTES_LENGTH)
+                    preferences.edit()
+                        .putString(REQUIRED_UPDATE_VERSION, latestVersion)
+                        .putString(REQUIRED_UPDATE_NOTES, notes)
+                        .apply()
                 }
-                val notes = update.optString("releaseNotes").trim().take(MAX_NOTES_LENGTH)
-                // Every published version newer than the installed one is mandatory.
-                preferences.edit()
-                    .putString(REQUIRED_UPDATE_VERSION, latestVersion)
-                    .putString(REQUIRED_UPDATE_NOTES, notes)
-                    .apply()
-                mandatoryUpdateFound = true
-
-                if (showDialog) {
-                    activity.runOnUiThread {
-                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
-                        val variant = preferredVariant()
-                        showFullScreenUpdate(latestVersion, variant, notes)
-                    }
-                }
-            } catch (_: Exception) {
-                // Keep automatic checks silent when offline or when the website is unavailable.
+            } catch (error: Exception) {
+                android.util.Log.w("MarcoAppUpdate", "Automatic update check failed; cached mandatory state is retained", error)
             } finally {
                 connection?.disconnect()
-                checkInProgress = false
-                onComplete?.let { callback ->
-                    activity.runOnUiThread {
-                        if (!activity.isFinishing && !activity.isDestroyed) callback(mandatoryUpdateFound)
+                synchronized(checkLock) {
+                    checkInProgress = false
+                    shouldShowDialog = pendingDialogRequested
+                    pendingDialogRequested = false
+                    callbacks = pendingCallbacks.toList()
+                    pendingCallbacks.clear()
+                }
+                val hasUpdate = hasCachedRequiredUpdate()
+                activity.runOnUiThread {
+                    if (!activity.isFinishing && !activity.isDestroyed) {
+                        // Persisted mandatory state is authoritative. If backgrounded,
+                        // onResume presents it before the user continues using the app.
+                        if (hasUpdate && shouldShowDialog && isActivityResumed()) {
+                            showCachedRequiredUpdateIfPresent()
+                        }
+                        callbacks.forEach { callback -> runCatching { callback(hasUpdate) } }
+                        onComplete?.let { callback -> runCatching { callback(hasUpdate) } }
                     }
                 }
             }
@@ -161,8 +177,7 @@ internal class AppUpdateChecker(
      * hand-off remain unchanged; this only replaces the old compact alert.
      */
     private fun showFullScreenUpdate(version: String, variant: String, notes: String) {
-        if (updateDialogAlreadyShown) return
-        updateDialogAlreadyShown = true
+        if (updateDialog?.isShowing == true || !isActivityResumed()) return
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val appearance = AppearancePreferencesStore.appearance(activity)
         val dark = AppearancePreferencesStore.isDarkMode(appearance)
@@ -266,7 +281,9 @@ internal class AppUpdateChecker(
         dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
         dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(screenBackground))
+        dialog.setOnDismissListener { if (updateDialog === dialog) updateDialog = null }
         dialog.show()
+        updateDialog = dialog
         dialog.window?.setLayout(-1, -1)
         dialog.window?.statusBarColor = screenBackground
         dialog.window?.navigationBarColor = screenBackground
