@@ -139,6 +139,21 @@ internal class GameDownloadLinksViewFactory(
             .setPositiveButton(translate("بدء التنزيل")) { _, _ ->
                 enqueueDownload(item.url, downloadTitle, sourcePostUrl)
             }
-            .show()
+            .show().also { dialog ->
+                val dark = Color.luminance(panel()) < 0.5f
+                dialog.window?.apply {
+                    setBackgroundDrawable(
+                        MaterialGlassSurface.drawable(dp, dark, red(), 22, 0.90f)
+                    )
+                    addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        setBackgroundBlurRadius(dp(28))
+                    }
+                    attributes = attributes.apply { dimAmount = 0.48f }
+                }
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(red())
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(white())
+            }
     }
 }
