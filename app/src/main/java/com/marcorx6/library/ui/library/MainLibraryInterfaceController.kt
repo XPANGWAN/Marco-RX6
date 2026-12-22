@@ -1429,12 +1429,22 @@ internal class MainLibraryInterfaceController(
                 layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
                 setPadding(dp(4), dp(12), dp(4), dp(8))
             }
-            header.addView(makeText(tr(title), 18f, silver, true), LinearLayout.LayoutParams(0, -2, 1f))
+            header.addView(makeText(tr(title), 18f, silver, true).apply {
+                maxLines = 1
+                isSingleLine = true
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL
+            }, LinearLayout.LayoutParams(0, -2, 1f))
             header.addView(makeText(tr("عرض الكل") + "  ›", 12f, gray, true).apply {
+                maxLines = 1
+                isSingleLine = true
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                minWidth = dp(64)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { openDiscoveryList(title, allItems) }
-            })
+            }, LinearLayout.LayoutParams(-2, dp(36)))
             root.addView(header, LinearLayout.LayoutParams(-1, -2))
             val horizontal = HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
