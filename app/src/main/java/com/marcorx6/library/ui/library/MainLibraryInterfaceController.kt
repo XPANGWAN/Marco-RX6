@@ -2153,11 +2153,11 @@ internal class MainLibraryInterfaceController(
             // and the final form controls remain reachable above the keyboard.
             val effectiveSafeTop = 0
             // Explore games had an oversized empty tail below its final content.
-            // Reduce only the HOME/ALL screen's reserved tail by 21dp; preserve the
+            // Remove the remaining HOME/ALL reserved tail; preserve the
             // dock clearance for other destinations and always retain the system inset.
             val bottomContentSpace = when {
                 imeVisible -> dp(16) + safeBottom
-                activeDockTab == "HOME" && selected == "ALL" -> dp(10) + safeBottom
+                activeDockTab == "HOME" && selected == "ALL" -> dp(0) + safeBottom
                 else -> dp(52) + safeBottom
             }
             pageScroll.setPadding(0, effectiveSafeTop, 0, bottomContentSpace)
