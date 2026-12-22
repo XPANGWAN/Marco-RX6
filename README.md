@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/github/v/release/XPANGWAN/Marco-RX6?style=flat-square&label=Latest%20release&color=777777" alt="Latest release">
   <img src="https://img.shields.io/badge/Android-8.0%2B-777777?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later">
-  <img src="https://img.shields.io/badge/Current%20work-8.82-777777?style=flat-square" alt="Current development version 8.82">
+  <img src="https://img.shields.io/badge/Current%20work-8.84-777777?style=flat-square" alt="Current development version 8.82">
   <img src="https://img.shields.io/badge/Languages-4-777777?style=flat-square" alt="Four languages">
 </p>
 
@@ -88,7 +88,7 @@ The app also provides supported light and dark appearance options. The exact set
 
 ### Get the latest version
 
-**Current development version: 8.82** · Version code **99** · [Release notes](docs/RELEASE_NOTES_V8.82.md) · [GitHub Actions build](https://github.com/XPANGWAN/Marco-RX6/actions/runs/50779086435)
+**Current development version: 8.84** · Version code **101** · [Release notes](docs/RELEASE_NOTES_V8.84.md)
 
 <a href="https://marcorx6app.dpdns.org/#download"><strong>Download from the official MARCO website</strong></a>
 
