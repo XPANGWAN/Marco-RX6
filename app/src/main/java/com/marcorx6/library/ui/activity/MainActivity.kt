@@ -1117,8 +1117,7 @@ class MainActivity : ComponentActivity() {
                     { error ->
                         // A failed stats read must still complete this game's slot;
                         // otherwise the home ranking waits forever and appears missing.
-                        AppDiagnostics.log(
-                            "WARN",
+                        android.util.Log.w(
                             "GameEngagement",
                             "Download ranking count unavailable for ${game.name}",
                             error
