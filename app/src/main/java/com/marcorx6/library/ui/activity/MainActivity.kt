@@ -1111,7 +1111,21 @@ class MainActivity : ComponentActivity() {
                 })
             },
             loadDownloadCount = { game, callback ->
-                gameEngagementRepository.loadSummary(game, { summary -> callback(summary.downloads) })
+                gameEngagementRepository.loadSummary(
+                    game,
+                    { summary -> callback(summary.downloads) },
+                    { error ->
+                        // A failed stats read must still complete this game's slot;
+                        // otherwise the home ranking waits forever and appears missing.
+                        AppDiagnostics.log(
+                            "WARN",
+                            "GameEngagement",
+                            "Download ranking count unavailable for ${game.name}",
+                            error
+                        )
+                        callback(0L)
+                    }
+                )
             },
         )
     }
