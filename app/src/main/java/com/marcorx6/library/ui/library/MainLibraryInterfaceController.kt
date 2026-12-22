@@ -1558,21 +1558,38 @@ internal class MainLibraryInterfaceController(
                 }
                 val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
                 rankedGames.forEachIndexed { index, game ->
+                    // Keep the cover as an independent, fixed-size FIT_CENTER surface.
+                    // Ranking and download metrics live beside it, never on top of artwork.
                     val card = LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER_HORIZONTAL
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
                         isClickable = true
                         isFocusable = true
                         setOnClickListener { showDetails(game) }
                     }
+                    val rankRail = FrameLayout(context).apply {
+                        background = rounded(if (index == 0) Color.rgb(25, 78, 65) else panel, 12)
+                    }
+                    rankRail.addView(TextView(context).apply {
+                        text = (index + 1).toString()
+                        textSize = 34f
+                        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                        setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver)
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                        setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+                    }, FrameLayout.LayoutParams(-1, -1))
+                    card.addView(rankRail, LinearLayout.LayoutParams(dp(44), dp(190)).apply {
+                        marginEnd = dp(7)
+                    })
+
                     val frame = FrameLayout(context).apply {
                         background = rounded(ink, 12)
                         clipToOutline = true
                     }
                     val hasCover = game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()
                     if (hasCover) {
-                        // Fill the unused FIT_CENTER edges with a softened version of
-                        // the same artwork, so portrait covers never leave empty bands.
+                        // Preserve the existing blurred fill behind the complete sharp cover.
                         val blurredBackdrop = SoftBlurImageView(context).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
                             alpha = 0.78f
@@ -1584,12 +1601,9 @@ internal class MainLibraryInterfaceController(
                             }
                         }
                         loadCover(blurredBackdrop, game.coverLocalPath, game.coverUrl)
-                        blurredBackdrop.scaleType = ImageView.ScaleType.CENTER_CROP
                         frame.addView(blurredBackdrop, FrameLayout.LayoutParams(-1, -1))
                     }
                     val cover = ImageView(context).apply {
-                        // Keep this layer transparent: an opaque ImageView background
-                        // would cover the blurred artwork placed underneath it.
                         background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         clipToOutline = false
@@ -1597,45 +1611,47 @@ internal class MainLibraryInterfaceController(
                     }
                     if (hasCover) {
                         loadCover(cover, game.coverLocalPath, game.coverUrl)
-                        // Keep the full original cover sharp above the blurred fill.
                         cover.scaleType = ImageView.ScaleType.FIT_CENTER
                     } else {
                         cover.setImageResource(R.drawable.ic_game_cover_placeholder)
                         cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
                     }
                     frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
-                    frame.addView(TextView(context).apply {
-                        text = (index + 1).toString()
-                        textSize = 25f
-                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                        setTextColor(if (index == 0) Color.rgb(52, 211, 153) else Color.WHITE)
-                        gravity = Gravity.CENTER
-                        setShadowLayer(dp(5).toFloat(), 0f, dp(2).toFloat(), Color.BLACK)
-                    }, FrameLayout.LayoutParams(dp(36), dp(40), Gravity.BOTTOM or Gravity.START))
-                    card.addView(frame, LinearLayout.LayoutParams(dp(142), dp(190)))
-                    card.addView(makeText(game.name, 12f, silver, true).apply {
-                        maxLines = 2
+                    card.addView(frame, LinearLayout.LayoutParams(dp(142), dp(190)).apply {
+                        marginEnd = dp(10)
+                    })
+
+                    val info = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(2), dp(8), dp(5), dp(8))
+                    }
+                    info.addView(makeText(game.name, 13f, silver, true).apply {
+                        maxLines = 3
                         ellipsize = android.text.TextUtils.TruncateAt.END
-                        gravity = Gravity.CENTER
-                        setPadding(dp(3), dp(7), dp(3), 0)
-                    }, LinearLayout.LayoutParams(dp(142), dp(38)))
+                    }, LinearLayout.LayoutParams(dp(112), -2))
                     val downloadInfo = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER
-                        setPadding(0, dp(5), 0, 0)
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(12), 0, 0)
                     }
                     downloadInfo.addView(ImageView(context).apply {
                         setImageResource(R.drawable.ic_action_download)
                         imageTintList = android.content.res.ColorStateList.valueOf(gray)
                         scaleType = ImageView.ScaleType.CENTER_INSIDE
                         contentDescription = tr("التنزيلات")
-                    }, LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(5) })
+                    }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(6) })
                     downloadInfo.addView(makeText(
                         (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L).toString(),
-                        11f, gray, false
-                    ))
-                    card.addView(downloadInfo, LinearLayout.LayoutParams(dp(142), dp(24)))
-                    row.addView(card, LinearLayout.LayoutParams(dp(150), -2).apply { marginEnd = dp(8) })
+                        16f, silver, true
+                    ).apply {
+                        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                        includeFontPadding = false
+                        maxLines = 1
+                    })
+                    info.addView(downloadInfo)
+                    card.addView(info, LinearLayout.LayoutParams(dp(118), dp(190)))
+                    row.addView(card, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
                 }
                 horizontal.addView(row)
                 mostDownloadedShelf.addView(horizontal)
