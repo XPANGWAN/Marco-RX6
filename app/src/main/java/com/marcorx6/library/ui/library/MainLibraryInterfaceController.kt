@@ -1569,8 +1569,9 @@ internal class MainLibraryInterfaceController(
                     }
                     // A clean editorial rank: no pill, panel, badge, or colored
                     // background. Let the larger numeral itself carry the hierarchy.
+                    val rankLabel = (index + 1).toString()
                     val rankNumber = TextView(context).apply {
-                        text = (index + 1).toString()
+                        text = rankLabel
                         textSize = 46f
                         typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
                         setTextColor(silver)
@@ -1578,9 +1579,14 @@ internal class MainLibraryInterfaceController(
                         includeFontPadding = false
                         letterSpacing = -0.035f
                         maxLines = 1
+                        // Measure the rendered numeral, not the character count:
+                        // 10, 11, 12 and larger ranks must remain fully visible.
+                        val measuredRankWidth = paint.measureText(rankLabel).toInt() + dp(10)
+                        tag = measuredRankWidth
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }
-                    card.addView(rankNumber, LinearLayout.LayoutParams(dp(44), dp(190)).apply {
+                    val rankWidth = maxOf(dp(44), (rankNumber.tag as? Int) ?: dp(44))
+                    card.addView(rankNumber, LinearLayout.LayoutParams(rankWidth, dp(190)).apply {
                         marginEnd = dp(7)
                     })
 
