@@ -1541,13 +1541,20 @@ internal class MainLibraryInterfaceController(
                     }
                     val frame = FrameLayout(context).apply { background = rounded(ink, 12); clipToOutline = true }
                     val cover = ImageView(context).apply {
-                        // Preserve the full game artwork; CENTER_CROP cuts off cover edges.
-                        scaleType = ImageView.ScaleType.FIT_CENTER
                         background = rounded(ink, 12)
-                        clipToOutline = true
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        clipToOutline = false
+                        adjustViewBounds = false
                     }
-                    if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCover(cover, game.coverLocalPath, game.coverUrl)
-                    else { cover.setImageResource(R.drawable.ic_game_cover_placeholder); cover.scaleType = ImageView.ScaleType.CENTER_INSIDE }
+                    if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) {
+                        loadCover(cover, game.coverLocalPath, game.coverUrl)
+                        // The shared cover loader defaults thumbnails to CENTER_CROP.
+                        // Set FIT_CENTER after the request is configured to preserve all artwork edges.
+                        cover.scaleType = ImageView.ScaleType.FIT_CENTER
+                    } else {
+                        cover.setImageResource(R.drawable.ic_game_cover_placeholder)
+                        cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    }
                     frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
                     card.orientation = LinearLayout.HORIZONTAL
                     card.gravity = Gravity.CENTER_VERTICAL
@@ -1557,8 +1564,9 @@ internal class MainLibraryInterfaceController(
                     titleAndCount.addView(makeText(game.name, 12f, silver, true).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
                     titleAndCount.addView(makeText("↓ " + (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L), 11f, gray, false).apply { setPadding(0, dp(7), 0, 0) })
                     card.addView(titleAndCount, LinearLayout.LayoutParams(dp(118), dp(190)))
-                    card.addView(makeText("↓ " + (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L), 11f, gray, false))
-                    row.addView(card, LinearLayout.LayoutParams(dp(148), -2).apply { marginEnd = dp(8) })
+                    // The card contains rank + cover + title/count; wrap its full width
+                    // instead of forcing it into the old 148dp poster-only width.
+                    row.addView(card, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
                 }
                 horizontal.addView(row)
                 mostDownloadedShelf.addView(horizontal)
