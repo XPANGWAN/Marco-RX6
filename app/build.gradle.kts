@@ -13,7 +13,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.79: Most Downloaded ranking metrics moved beside full, uncropped covers.
+    // MARCO 8.79: Most Downloaded ranking metrics moved beside full, uncropped covers; preserve artwork geometry.
     splits {
         abi {
             isEnable = true
