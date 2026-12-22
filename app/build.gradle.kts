@@ -13,7 +13,7 @@ android {
 
     buildFeatures { buildConfig = true }
 
-    // MARCO 8.81: restore translucent glassmorphism and blur on popup dialogs.
+    // MARCO 8.82: remove the ranking number panel and emphasize clean typography.
     splits {
         abi {
             isEnable = true
@@ -28,8 +28,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 98
-        versionName = "8.81"
+        versionCode = 99
+        versionName = "8.82"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++17", "-fstack-protector-strong") }
