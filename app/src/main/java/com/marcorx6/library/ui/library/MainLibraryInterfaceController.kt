@@ -1343,42 +1343,83 @@ internal class MainLibraryInterfaceController(
         val discoveryGames = games().filter { GameLibraryManager.normalizePlatform(it.platform) != null }
             .distinctBy { it.bloggerPostId.ifBlank { it.name + "|" + it.platform } }
         fun openDiscoveryList(title: String, items: List<Game>, counts: Map<String, Long>? = null) {
-            val page = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR; setPadding(dp(14), dp(12), dp(14), dp(20)) }
-            val heading = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            heading.addView(TextView(context).apply { text = tr("رجوع"); textSize = 12f; setTextColor(silver); setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(panel, 12); isClickable = true; setOnClickListener { create() } })
-            heading.addView(makeText(tr(title), 19f, silver, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
-            page.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-            page.addView(makeText(items.size.toString() + " " + tr("لعبة"), 11f, gray, false), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-            val listScroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
-            val listContent = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            page.addView(listContent, LinearLayout.LayoutParams(-1, -2))
-            val batchSize = 16
-            var renderedCount = 0
-            fun appendNextBatch() {
-                val end = minOf(renderedCount + batchSize, items.size)
-                for (index in renderedCount until end) {
-                    val game = items[index]
-                    val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR; background = rounded(panel, 14); setPadding(dp(9), dp(9), dp(9), dp(9)); isClickable = true; isFocusable = true; setOnClickListener { showDetails(game) } }
-                if (counts != null) row.addView(TextView(context).apply { text = (index + 1).toString(); textSize = 29f; typeface = Typeface.create("sans-serif-black", Typeface.BOLD); setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(64)).apply { marginEnd = dp(8) })
-                val frame = FrameLayout(context).apply { background = rounded(ink, 9); clipToOutline = true }
-                val cover = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = game.name }
-                if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCoverWhenVisible(cover, game.coverLocalPath, game.coverUrl) else cover.setImageResource(R.drawable.ic_game_cover_placeholder)
-                frame.addView(cover, FrameLayout.LayoutParams(-1, -1))
-                row.addView(frame, LinearLayout.LayoutParams(dp(76), dp(98)).apply { marginEnd = dp(11) })
-                val details = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-                details.addView(makeText(game.name, 13f, silver, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-                val badges = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(4)) }
-                badges.addView(TextView(context).apply { text =  (GameLibraryManager.normalizePlatform(game.platform) ?: game.platform); textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8) })
-                val language = GameLanguageBadge.resolve(game)
-                if (language.isNotBlank()) badges.addView(TextView(context).apply { text = language; textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
-                details.addView(badges)
-                val key = game.bloggerPostId.ifBlank { game.name + "|" + game.platform }
-                if (counts != null) details.addView(makeText("↓ " + (counts[key] ?: 0L), 11f, gray, false))
-                row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
-                page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            val screen = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            val heading = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                setPadding(dp(14), dp(12), dp(14), dp(10))
             }
-            val scroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(page, ViewGroup.LayoutParams(-1, -2)) }
-            applyTypography(scroll); setContentView(scroll); ViewCompat.requestApplyInsets(scroll); applyUnifiedSkin(scroll); applyMotionPreferences(scroll)
+            heading.addView(TextView(context).apply {
+                text = tr("رجوع"); textSize = 12f; setTextColor(silver)
+                setPadding(dp(12), dp(9), dp(12), dp(9)); background = rounded(panel, 12)
+                isClickable = true; setOnClickListener { create() }
+            })
+            heading.addView(makeText(tr(title), 19f, silver, true), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+            screen.addView(heading, LinearLayout.LayoutParams(-1, -2))
+            screen.addView(makeText(items.size.toString() + " " + tr("لعبة"), 11f, gray, false).apply {
+                setPadding(dp(16), 0, dp(16), dp(10))
+            })
+            val scroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+            val content = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                setPadding(dp(14), 0, dp(14), dp(20))
+            }
+            scroll.addView(content, ViewGroup.LayoutParams(-1, -2))
+            screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            var rendered = 0
+            val batchSize = 14
+            fun appendBatch() {
+                val endIndex = minOf(rendered + batchSize, items.size)
+                for (index in rendered until endIndex) {
+                    val game = items[index]
+                    val item = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                        layoutDirection = if (currentLanguage() == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                        background = rounded(panel, 14); setPadding(dp(9), dp(9), dp(9), dp(9))
+                        isClickable = true; isFocusable = true; setOnClickListener { showDetails(game) }
+                    }
+                    if (counts != null) item.addView(TextView(context).apply {
+                        text = (index + 1).toString(); textSize = 29f
+                        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                        setTextColor(if (index == 0) Color.rgb(52, 211, 153) else silver); gravity = Gravity.CENTER
+                    }, LinearLayout.LayoutParams(dp(42), dp(64)).apply { marginEnd = dp(8) })
+                    val coverFrame = FrameLayout(context).apply { background = rounded(ink, 9); clipToOutline = true }
+                    val cover = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = game.name }
+                    if (game.coverUrl.isNotBlank() || game.coverLocalPath.isNotBlank()) loadCoverWhenVisible(cover, game.coverLocalPath, game.coverUrl)
+                    else cover.setImageResource(R.drawable.ic_game_cover_placeholder)
+                    coverFrame.addView(cover, FrameLayout.LayoutParams(-1, -1))
+                    item.addView(coverFrame, LinearLayout.LayoutParams(dp(76), dp(98)).apply { marginEnd = dp(11) })
+                    val info = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                    info.addView(makeText(game.name, 13f, silver, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    val badges = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(4)) }
+                    badges.addView(TextView(context).apply {
+                        text = GameLibraryManager.normalizePlatform(game.platform) ?: game.platform
+                        textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8)
+                    })
+                    val language = GameLanguageBadge.resolve(game)
+                    if (language.isNotBlank()) badges.addView(TextView(context).apply {
+                        text = language; textSize = 9f; typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        setTextColor(AccentPalette.foregroundForColor(red)); setPadding(dp(7), dp(4), dp(7), dp(4)); background = rounded(red, 8)
+                    }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+                    info.addView(badges)
+                    if (counts != null) {
+                        val key = game.bloggerPostId.ifBlank { game.name + "|" + game.platform }
+                        info.addView(makeText("↓ " + (counts[key] ?: 0L), 11f, gray, false))
+                    }
+                    item.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+                    content.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                }
+                rendered = endIndex
+            }
+            appendBatch()
+            scroll.setOnScrollChangeListener { view: View, _: Int, y: Int, _: Int, _: Int ->
+                if (rendered < items.size && y + view.height >= content.height - dp(360)) appendBatch()
+            }
+            applyTypography(screen); setContentView(screen); ViewCompat.requestApplyInsets(screen)
+            applyUnifiedSkin(screen); applyMotionPreferences(screen)
         }
         fun addDiscoveryShelf(title: String, items: List<Game>, ranked: Boolean, allItems: List<Game> = items) {
             if (items.isEmpty()) return
