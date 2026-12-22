@@ -282,7 +282,12 @@ internal class AppUpdateChecker(
         dialog.setCanceledOnTouchOutside(false)
         dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(screenBackground))
         dialog.setOnDismissListener { if (updateDialog === dialog) updateDialog = null }
-        dialog.show()
+        try {
+            dialog.show()
+        } catch (error: Exception) {
+            android.util.Log.w("MarcoAppUpdate", "Could not display mandatory update dialog; it will be retried on foreground", error)
+            return
+        }
         updateDialog = dialog
         dialog.window?.setLayout(-1, -1)
         dialog.window?.statusBarColor = screenBackground
