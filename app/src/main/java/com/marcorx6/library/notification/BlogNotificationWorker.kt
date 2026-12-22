@@ -95,7 +95,9 @@ open class BlogNotificationWorker(context: Context, params: WorkerParameters) : 
             PackageManager.PERMISSION_GRANTED
         ) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, localize("إشعارات المقالات الجديدة"), NotificationManager.IMPORTANCE_DEFAULT)
+            val channel = NotificationChannel(CHANNEL_ID, localize("منشورات MARCO الجديدة"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = localize("تنبيهات عند نشر منشور جديد في مدونة MARCO")
+            }
             applicationContext.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
         val openTarget = if (postUrl.startsWith("https://")) {
@@ -114,7 +116,7 @@ open class BlogNotificationWorker(context: Context, params: WorkerParameters) : 
         )
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(com.marcorx6.library.R.drawable.ic_notification_marco)
-            .setContentTitle(localize("لعبة جديدة في المكتبة"))
+            .setContentTitle(localize("لعبة جديدة في MARCO RX6"))
             .setContentText(postTitle)
             .setStyle(NotificationCompat.BigTextStyle().bigText(postTitle))
             .setContentIntent(pendingIntent)
