@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         var startupExperienceShown = false
-        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 10_000L
+        const val AUTOMATIC_UPDATE_CHECK_INTERVAL_MS = 15_000L
         const val STARTUP_UPDATE_RETRY_INTERVAL_MS = 2_000L
     }
 
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
 
             // Check repeatedly while the Activity remains visible. A release published
             // after launch is therefore enforced without requiring an app restart.
-            appUpdateChecker.checkAutomatically(force = true, showDialog = true)
+            appUpdateChecker.checkAutomatically(force = false, showDialog = true)
             if (userExperienceRuntimeFeature.isSetupCompleted()) {
                 bloggerRuntimeFeature.syncIfStale()
             }
@@ -782,9 +782,15 @@ class MainActivity : ComponentActivity() {
             if (hasFocus && startupReady &&
                 lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
             ) {
-                appUpdateChecker.checkAutomatically(force = true, showDialog = true)
+                appUpdateChecker.checkAutomatically(force = false, showDialog = true)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        com.marcorx6.library.ui.UiDiagnosticsMonitor.logLifecycle(this, "onStart")
+        lifecycleCoordinator.onStart()
     }
 
     override fun onResume() {
@@ -793,6 +799,12 @@ class MainActivity : ComponentActivity() {
         FirebasePushTokenRepository(this).syncCurrentToken()
         firebaseSessionCoordinator.ensureGuestSession()
         lifecycleCoordinator.onResume()
+        // A mandatory update may have been discovered while this Activity was stopped.
+        // Present the persisted gate immediately on every foreground return.
+        if (startupReady) {
+            appUpdateChecker.showCachedRequiredUpdateIfPresent()
+            appUpdateChecker.checkAutomatically(force = true, showDialog = true)
+        }
         // Android may reclaim image drawables while this Activity remains in RAM.
         // Re-request only attached cover views whose drawable is actually missing;
         // existing covers stay in place and never flash a placeholder on resume.
@@ -924,11 +936,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
+        automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
+        lifecycleCoordinator.onPause()
         com.marcorx6.library.ui.UiDiagnosticsMonitor.logLifecycle(this, "onPause")
         super.onPause()
     }
 
     override fun onStop() {
+        automaticUpdateCheckHandler.removeCallbacks(automaticUpdateCheckRunnable)
+        lifecycleCoordinator.onStop()
         com.marcorx6.library.ui.UiDiagnosticsMonitor.logLifecycle(this, "onStop")
         super.onStop()
     }
