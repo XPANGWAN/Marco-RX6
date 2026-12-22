@@ -2157,7 +2157,7 @@ internal class MainLibraryInterfaceController(
             // dock clearance for other destinations and always retain the system inset.
             val bottomContentSpace = when {
                 imeVisible -> dp(16) + safeBottom
-                activeDockTab == "HOME" && selected == "ALL" -> dp(31) + safeBottom
+                activeDockTab == "HOME" && selected == "ALL" -> dp(10) + safeBottom
                 else -> dp(52) + safeBottom
             }
             pageScroll.setPadding(0, effectiveSafeTop, 0, bottomContentSpace)
