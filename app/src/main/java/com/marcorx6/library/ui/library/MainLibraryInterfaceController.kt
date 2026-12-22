@@ -2152,9 +2152,14 @@ internal class MainLibraryInterfaceController(
             // When typing, reclaim the dock's reserved space so the focused field
             // and the final form controls remain reachable above the keyboard.
             val effectiveSafeTop = 0
-            // Keep a little more clearance than the dock's measured visual height,
-            // including its bottom margin, so the final card is never trapped underneath it.
-            val bottomContentSpace = if (imeVisible) dp(16) + safeBottom else dp(52) + safeBottom
+            // Explore games had an oversized empty tail below its final content.
+            // Reduce only the HOME/ALL screen's reserved tail by 21dp; preserve the
+            // dock clearance for other destinations and always retain the system inset.
+            val bottomContentSpace = when {
+                imeVisible -> dp(16) + safeBottom
+                activeDockTab == "HOME" && selected == "ALL" -> dp(31) + safeBottom
+                else -> dp(52) + safeBottom
+            }
             pageScroll.setPadding(0, effectiveSafeTop, 0, bottomContentSpace)
             insets
         }
