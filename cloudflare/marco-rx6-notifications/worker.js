@@ -523,6 +523,23 @@ async function saveLinkWatch(env, id, post, linkHash) {
   });
   if (!response.ok) throw new Error("Unable to save link watch state: " + response.status);
 }
+async function saveLinkWatches(env, posts) {
+  const checkedAt = new Date().toISOString();
+  const writes = await Promise.all(posts.map(async post => ({
+    update: {
+      name: "projects/marco-rx6-v2/databases/(default)/documents/linkWatch/" + encodeURIComponent(post.id),
+      fields: {
+        postId: { stringValue: post.id },
+        postUrl: { stringValue: post.link || "" },
+        gameName: { stringValue: post.title || "" },
+        platform: { stringValue: post.platform || "" },
+        linkHash: { stringValue: await sha256(JSON.stringify(post.downloadLinks || [])) },
+        checkedAt: { timestampValue: checkedAt }
+      }
+    }
+  })));
+  await firestoreBatchWrite(env, writes, "link watch");
+}
 async function publishLinkUpdate(env, id, post, links, linkHash) {
   const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/linkUpdates/" + encodeURIComponent(id), {
     method: "PATCH",
@@ -599,19 +616,41 @@ async function pollLinkUpdates(env, storage) {
   const cacheKey = "linkWatchCache:v1";
   const snapshots = storage ? (await storage.get(cacheKey) || {}) : null;
   if (storage && Object.keys(snapshots).length === 0) {
-    const baseline = {};
+    // Durable Object storage can be reset independently from Firestore. Recover
+    // the last known hashes before deciding to establish a new baseline, or an
+    // update made during a DO reset would silently disappear.
+    const persisted = await getLinkWatches(env, posts.map(post => post.id));
+    let recovered = 0;
     for (const post of posts) {
-      baseline[post.id] = {
-        hash: await sha256(JSON.stringify(post.downloadLinks)),
-        linkCount: post.downloadLinks.length,
-        postUrl: post.link || "",
-        title: post.title || "",
-        platform: post.platform || ""
-      };
+      const fields = persisted.get(post.id);
+      const persistedHash = fields?.linkHash?.stringValue || "";
+      if (persistedHash) {
+        snapshots[post.id] = {
+          hash: persistedHash,
+          linkCount: Number(fields?.linkCount?.integerValue || 0),
+          postUrl: fields?.postUrl?.stringValue || post.link || "",
+          title: fields?.gameName?.stringValue || post.title || "",
+          platform: fields?.platform?.stringValue || post.platform || ""
+        };
+        recovered++;
+      } else {
+        snapshots[post.id] = {
+          hash: await sha256(JSON.stringify(post.downloadLinks)),
+          linkCount: post.downloadLinks.length,
+          postUrl: post.link || "",
+          title: post.title || "",
+          platform: post.platform || ""
+        };
+      }
     }
-    await storage.put(cacheKey, baseline);
-    console.log("MARCO link-watch cache initialized in Durable Object storage", JSON.stringify({ baseline: posts.length }));
-    return { scanned: posts.length, changed: 0, baseline: posts.length, queued: 0, localCache: true };
+    if (recovered === 0) {
+      await saveLinkWatches(env, posts);
+      await storage.put(cacheKey, snapshots);
+      console.log("MARCO link-watch cache initialized from current Blogger baseline", JSON.stringify({ baseline: posts.length }));
+      return { scanned: posts.length, pagesFetched, changed: 0, baseline: posts.length, queued: 0, localCache: true, recovered: 0 };
+    }
+    await storage.put(cacheKey, snapshots);
+    console.log("MARCO link-watch cache restored from Firestore", JSON.stringify({ recovered, baseline: posts.length - recovered }));
   }
   const changed = [];
   const emptyLinksHash = await sha256("[]");
@@ -681,6 +720,9 @@ async function pollLinkUpdates(env, storage) {
       }
     }], "link update");
     await queueLinkUpdateBatch(env, users, item.post, item.links, item.linkHash, item.updateId, storage);
+    // Persist the acknowledged snapshot outside Durable Object storage too.
+    // The deterministic notification ID makes a retry safe if this write fails.
+    await saveLinkWatches(env, [{ ...item.post, downloadLinks: item.links }]);
     if (storage) snapshots[item.post.id] = {
       hash: item.linkHash, linkCount: item.links.length,
       postUrl: item.post.link || "", title: item.post.title || "", platform: item.post.platform || ""
