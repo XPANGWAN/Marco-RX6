@@ -47,12 +47,10 @@ internal class BlogSyncController(
                 postToUi {
                     if (blogId.isNotBlank()) setBlogId(blogId)
                     setSyncing(false)
-                    // Do not refresh the visible library after a no-op feed sync.
-                    // A render is needed only when the merge changed actual records.
-                    if (added > 0 || updated > 0) {
-                        refreshAccess()
-                        renderGames()
-                    }
+                    // Keep Blogger access/session verification independent from
+                    // library rendering. A no-op feed must not rebuild visible cards.
+                    refreshAccess()
+                    if (added > 0 || updated > 0) renderGames()
                     if (showResult) {
                         Toast.makeText(
                             context,
@@ -64,9 +62,9 @@ internal class BlogSyncController(
             } catch (_: Exception) {
                 postToUi {
                     setSyncing(false)
-                    if (receivedBatches > 0 && (added > 0 || updated > 0)) {
+                    if (receivedBatches > 0) {
                         refreshAccess()
-                        renderGames()
+                        if (added > 0 || updated > 0) renderGames()
                     }
                     if (showResult) {
                         val message = if (receivedBatches > 0) {
