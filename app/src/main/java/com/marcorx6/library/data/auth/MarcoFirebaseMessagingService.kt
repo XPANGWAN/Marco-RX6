@@ -144,7 +144,10 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
             return
         }
 
-        notifyOnce(notificationKey, notification)
+        if (!notifyOnce(notificationKey, notification)) {
+            android.util.Log.i("MarcoFCM", "Duplicate push ignored before image decoration")
+            return
+        }
         android.util.Log.i(
             "MarcoFCM",
             "Push notification posted immediately: type=${data["type"].orEmpty()} " +
@@ -179,13 +182,13 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
      * update is delayed. A stable ID updates the same Android notification, while
      * this bounded local ledger prevents a dismissed notification from reappearing.
      */
-    private fun notifyOnce(key: String, notification: android.app.Notification) {
+    private fun notifyOnce(key: String, notification: android.app.Notification): Boolean {
         synchronized(notificationLock) {
             val preferences = getSharedPreferences("marco_push_dedupe", Context.MODE_PRIVATE)
             val delivered = preferences.getStringSet("delivered_ids", emptySet()).orEmpty()
             if (key in delivered) {
                 android.util.Log.i("MarcoFCM", "Duplicate push ignored")
-                return
+                return false
             }
             try {
                 val stableId = (key.hashCode() and Int.MAX_VALUE).let { if (it == 0) 1 else it }
@@ -194,8 +197,10 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
                 updated.add(key)
                 while (updated.size > 300) updated.remove(updated.first())
                 preferences.edit().putStringSet("delivered_ids", updated).apply()
+                true
             } catch (_: SecurityException) {
                 // Permission may be revoked between the check and notify call.
+                false
             }
         }
     }
