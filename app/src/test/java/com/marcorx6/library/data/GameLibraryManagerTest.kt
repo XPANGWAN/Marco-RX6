@@ -1,6 +1,7 @@
 package com.marcorx6.library.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,12 +11,16 @@ class GameLibraryManagerTest {
             sourcePostUrl = if (imported) "https://example.com/$name" else "",
             blogImported = imported, isFavorite = favorite)
 
-    @Test fun mergePreservesManualCorrectionAndFavoriteState() {
-        val current = mutableListOf(game("Game A", "PS2", true).copy(
-            platformManuallyCorrected = true))
+    @Test fun unchangedFeedKeepsExistingGameInstanceAndDoesNotCountAnUpdate() {
+        val original = game("Game A", "PS2", true).copy(
+            platformManuallyCorrected = true)
+        val current = mutableListOf(original)
+
         val result = GameLibraryManager.merge(current, listOf(game("Game A", "PS4")))
+
         assertEquals(0, result.added)
-        assertEquals(1, result.updated)
+        assertEquals(0, result.updated)
+        assertSame(original, current.single())
         assertEquals("PS2", current.single().platform)
         assertTrue(current.single().platformManuallyCorrected)
         assertTrue(current.single().isFavorite)
