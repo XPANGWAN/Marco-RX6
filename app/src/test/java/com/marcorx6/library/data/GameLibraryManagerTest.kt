@@ -220,4 +220,26 @@ class GameLibraryManagerTest {
         assertEquals(0L, current.single().linkUpdatedAt)
     }
 
+    @Test fun reorderedDownloadLinksDoNotCreateALinkUpdateBadge() {
+        val oldLinks = """[{"label":"Download A","url":"https://files.example/a.pkg"},{"label":"Download B","url":"https://files.example/b.pkg"}]"""
+        val reordered = """[{"label":"Télécharger B","url":"https://files.example/b.pkg"},{"label":"Télécharger A","url":"https://files.example/a.pkg"}]"""
+        val old = game("Game A", "PS4").copy(downloadLinks = oldLinks)
+        val current = mutableListOf(old)
+
+        GameLibraryManager.merge(current, listOf(old.copy(downloadLinks = reordered)))
+
+        assertEquals(0L, current.single().linkUpdatedAt)
+    }
+
+    @Test fun emptyPartialDownloadExtractionDoesNotEraseKnownLinksOrCreateBadge() {
+        val oldLinks = """[{"label":"Download","url":"https://files.example/game.pkg"}]"""
+        val old = game("Game A", "PS4").copy(downloadLinks = oldLinks)
+        val current = mutableListOf(old)
+
+        GameLibraryManager.merge(current, listOf(old.copy(downloadLinks = "")))
+
+        assertEquals(oldLinks, current.single().downloadLinks)
+        assertEquals(0L, current.single().linkUpdatedAt)
+    }
+
 }
