@@ -49,7 +49,7 @@ The 8.86 release fixes the updated-download-link notification and badge lifecycl
 - Compared normalized download destinations rather than JSON order or translated labels, and preserved known links when a partial feed extraction is empty.
 - Preserved existing game library layout and navigation.
 
-The release was built from `main`. Unit tests, Android lint, signed APK checks, certificate checks, and payload-integrity checks completed successfully. All three APK variants were uploaded and the stable GitHub Release publishing step succeeded.
+The release workflow builds from `main` after running unit tests, Android lint, signed APK and certificate checks, and native payload-integrity validation. The official download API reads the latest stable release and exposes its uploaded APK variants through the MARCO RX6 website.
 
 ## Explore the app
 
