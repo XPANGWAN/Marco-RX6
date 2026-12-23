@@ -1,6 +1,8 @@
 package com.marcorx6.library.data
 
 import java.util.Locale
+import java.net.URI
+import org.json.JSONArray
 
 internal data class GameMergeResult(
     val added: Int,
@@ -12,6 +14,34 @@ internal data class GameMergeResult(
  */
 internal object GameLibraryManager {
     private val platformSeparators = Regex("[\\s_-]+")
+
+    /** Compare download destinations, not JSON ordering or translated button labels. */
+    private fun normalizedDownloadLinks(value: String): List<String> {
+        if (value.isBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(value)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val url = array.optJSONObject(index)?.optString("url").orEmpty().trim()
+                    if (url.isNotBlank()) {
+                        val normalized = runCatching {
+                            val uri = URI(url)
+                            val scheme = uri.scheme?.lowercase(Locale.ROOT).orEmpty()
+                            val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+                            if (scheme.isBlank() || host.isBlank()) url
+                            else buildString {
+                                append(scheme).append("://").append(host)
+                                if (uri.port >= 0) append(':').append(uri.port)
+                                append(uri.rawPath.orEmpty())
+                                uri.rawQuery?.let { append('?').append(it) }
+                            }
+                        }.getOrDefault(url)
+                        add(normalized)
+                    }
+                }
+            }.distinct().sorted()
+        }.getOrElse { listOf(value.trim()) }
+    }
 
     fun merge(current: MutableList<Game>, imported: List<Game>): GameMergeResult {
         var added = 0
@@ -68,7 +98,8 @@ internal object GameLibraryManager {
                     bloggerPostId = incoming.bloggerPostId.ifBlank { old.bloggerPostId },
                     bloggerHtml = incoming.bloggerHtml,
                     bloggerLabels = incoming.bloggerLabels.ifEmpty { old.bloggerLabels },
-                    linkUpdatedAt = maxOf(old.linkUpdatedAt, incoming.linkUpdatedAt, if (old.downloadLinks.trim() != incoming.downloadLinks.trim() && incoming.downloadLinks.isNotBlank()) System.currentTimeMillis() else 0L)
+                    downloadLinks = incoming.downloadLinks.ifBlank { old.downloadLinks },
+                    linkUpdatedAt = maxOf(old.linkUpdatedAt, incoming.linkUpdatedAt, if (incoming.downloadLinks.isNotBlank() && normalizedDownloadLinks(old.downloadLinks) != normalizedDownloadLinks(incoming.downloadLinks)) System.currentTimeMillis() else 0L)
                 )
                 val updatedGame = current[byPost]
                 if (updatedGame.bloggerPostId.isNotBlank()) {
