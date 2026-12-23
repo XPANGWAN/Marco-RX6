@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/github/v/release/XPANGWAN/Marco-RX6?style=flat-square&label=Latest%20release&color=777777" alt="Latest release">
   <img src="https://img.shields.io/badge/Android-8.0%2B-777777?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later">
-  <img src="https://img.shields.io/badge/Current%20version-8.85-777777?style=flat-square" alt="Current version 8.85">
+  <img src="https://img.shields.io/badge/Current%20version-8.86-777777?style=flat-square" alt="Current version 8.86">
   <img src="https://img.shields.io/badge/Languages-4-777777?style=flat-square" alt="Four languages">
 </p>
 
@@ -37,14 +37,17 @@ Whether you are browsing the catalog as a guest or using an account, MARCO helps
 
 > **Please note:** MARCO RX6 is a game-library and download-management companion. It is not a PlayStation emulator, does not run console games, and does not provide PlayStation Network access or online play.
 
-## Latest release: 8.85
+## Latest release: 8.86
 
-The 8.85 release includes a focused layout correction on the home screen:
+The 8.86 release fixes the updated-download-link notification and badge lifecycle:
 
-- Reduced the unused space below the **Explore games** content on the **HOME / ALL** screen by 19dp in total.
-- Applied the adjustment only to the ALL view; other platform/category screens retain their existing spacing.
-- Preserved the system safe-bottom inset so content remains clear of Android system navigation.
-- The full-screen category pages and game-cover sizing were not changed as part of this spacing fix.
+- Added Blogger feed thumbnail fallback so link-update pushes can carry the game cover when `media$content` is missing.
+- Gave each link-change event a revision-aware identity, so returning to a previously used URL set can generate a fresh notification.
+- Expanded link-change discovery to scan multiple updated-feed pages per cycle.
+- Prevented duplicate FCM deliveries from downloading and re-posting the cover after a notification was already handled.
+- Paginated Android link-update metadata reads so older games do not disappear from the badge lookup after the first 500 records.
+- Compared normalized download destinations rather than JSON order or translated labels, and preserved known links when a partial feed extraction is empty.
+- Preserved existing game library layout and navigation.
 
 The release was built from `main`. Unit tests, Android lint, signed APK checks, certificate checks, and payload-integrity checks completed successfully. All three APK variants were uploaded and the stable GitHub Release publishing step succeeded.
 
@@ -99,7 +102,7 @@ The app also provides supported light and dark appearance options. The exact set
 
 ### Get the latest version
 
-**Latest verified release: 8.85** · Version code **102** · [Release notes](docs/RELEASE_NOTES_V8.85.md)
+**Latest verified release: 8.86** · Version code **102** · [Release notes](docs/RELEASE_NOTES_V8.86.md)
 
 <a href="https://marcorx6app.dpdns.org/#download"><strong>Download from the official MARCO website</strong></a>
 
@@ -166,8 +169,8 @@ When reporting a problem, include your app version, Android version, device mode
 |---|---|
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
-| Latest verified release | **8.85** ([release notes](docs/RELEASE_NOTES_V8.85.md)) |
-| Version configured in the current source | **8.85** |
+| Latest verified release | **8.86** ([release notes](docs/RELEASE_NOTES_V8.86.md)) |
+| Version configured in the current source | **8.86** |
 | Version code | **102** |
 | Release channel | **Stable GitHub Release published; build and APK artifacts verified** |
 | Minimum Android | 8.0 (API 26) |
@@ -224,9 +227,9 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 
 > **تنبيه مهم:** MARCO RX6 تطبيق لإدارة مكتبة الألعاب ومعلوماتها وروابطها. ليس محاكي PlayStation، ولا يشغّل ألعاب أجهزة PlayStation، ولا يوفر خدمة PlayStation Network أو اللعب عبر الإنترنت.
 
-## أحدث إصدار: 8.85
+## أحدث إصدار: 8.86
 
-يتضمن الإصدار 8.85 تصحيحاً محدداً للمسافات في الصفحة الرئيسية:
+يتضمن الإصدار 8.86 تصحيحاً محدداً للمسافات في الصفحة الرئيسية:
 
 - تقليل الفراغ أسفل محتوى **Explore games** في شاشة **HOME / ALL** بمقدار 19dp إجمالاً.
 - تطبيق التعديل على شاشة ALL فقط، مع الحفاظ على المسافات الأصلية في شاشات المنصات والتصنيفات الأخرى.
@@ -339,8 +342,8 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 |---|---|
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
-| أحدث إصدار تم التحقق من بنائه ونشره | **8.85** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.85.md)) |
-| إصدار المصدر الحالي | **8.85** |
+| أحدث إصدار تم التحقق من بنائه ونشره | **8.86** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.86.md)) |
+| إصدار المصدر الحالي | **8.86** |
 | رمز الإصدار | **102** |
 | قناة الإصدار | **تم نشر إصدار GitHub والتحقق من نجاح البناء وملفات APK** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
