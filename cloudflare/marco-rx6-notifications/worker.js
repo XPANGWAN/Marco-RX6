@@ -171,8 +171,10 @@ async function sha256(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
-export async function makeLinkUpdateId(postId, linkHash) {
-  return (await sha256(String(postId) + ":" + String(linkHash))).slice(0, 40);
+export async function makeLinkUpdateId(postId, linkHash, revision = "") {
+  // Blogger's updated timestamp distinguishes a later return to an older link set
+  // from the original event, while remaining stable across retries of one edit.
+  return (await sha256(String(postId) + ":" + String(linkHash) + ":" + String(revision || ""))).slice(0, 40);
 }
 
 function decodeHtml(value) {
@@ -209,7 +211,7 @@ export function largestSrcsetImage(srcset) {
   candidates.sort((a, b) => b.score - a.score);
   return candidates[0]?.url || "";
 }
-function extractPostImage(entry, html) {
+export function extractPostImage(entry, html) {
   const mediaContent = Array.isArray(entry?.["media$content"]) ? entry["media$content"] : [];
   const candidates = [...mediaContent.map(item => item?.url)];
   for (const tag of String(html || "").match(/<img\b[^>]*>/gi) || []) {
@@ -223,6 +225,9 @@ function extractPostImage(entry, html) {
       if (largest) candidates.push(largest);
     }
   }
+  // Blogger feeds often expose the only usable artwork through media$thumbnail.
+  // Keep it as a fallback after original media and inline full-size images.
+  candidates.push(entry?.["media$thumbnail"]?.url);
   for (const candidate of candidates) {
     const image = fullSizeBloggerImage(candidate);
     if (image) return image;
@@ -245,7 +250,8 @@ function parsePost(entry) {
   const imageUrl = extractPostImage(entry, html);
   const platform = platformLabel(entry);
   const publishedAt = entry?.published?.$t || "";
-  return id && title ? { id, title: title.slice(0, 120), link, imageUrl, platform, publishedAt } : null;
+  const updatedAt = entry?.updated?.$t || publishedAt;
+  return id && title ? { id, title: title.slice(0, 120), link, imageUrl, platform, publishedAt, updatedAt } : null;
 }
 async function getBlogCursor(env, storage, fallbackPost) {
   if (storage) {
@@ -550,7 +556,7 @@ export function buildLinkUpdateNotificationData(post, links, updateId) {
 async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId, storage) {
   const createdAt = new Date().toISOString();
   const entries = await Promise.all(users.map(async userId => {
-    const id = (await sha256("link-update:" + userId + ":" + post.id + ":" + linkHash)).slice(0, 40);
+    const id = (await sha256("link-update:" + userId + ":" + updateId)).slice(0, 40);
     const name = "projects/marco-rx6-v2/databases/(default)/documents/users/" +
       encodeURIComponent(userId) + "/notifications/" + id;
     const notificationFields = {
@@ -571,12 +577,22 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
 
 async function pollLinkUpdates(env, storage) {
   const url = new URL(FEED_URL);
-  url.searchParams.set("max-results", "30");
+  url.searchParams.set("max-results", String(FEED_PAGE_SIZE));
   url.searchParams.set("orderby", "updated");
-  const response = await fetch(url.toString(), { headers: { accept: "application/json" } });
-  if (!response.ok) throw new Error("Blogger updated feed returned HTTP " + response.status);
-  const feed = await response.json();
-  const posts = (feed?.feed?.entry || []).map(entry => {
+  const feedEntries = [];
+  let pagesFetched = 0;
+  for (let page = 0; page < MAX_FEED_PAGES_PER_RUN; page++) {
+    const pageUrl = new URL(url);
+    pageUrl.searchParams.set("start-index", String(page * FEED_PAGE_SIZE + 1));
+    const response = await fetch(pageUrl.toString(), { headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error("Blogger updated feed returned HTTP " + response.status);
+    const feed = await response.json();
+    const entries = feed?.feed?.entry || [];
+    feedEntries.push(...entries);
+    pagesFetched++;
+    if (entries.length < FEED_PAGE_SIZE) break;
+  }
+  const posts = feedEntries.map(entry => {
     const post = parsePost(entry);
     return post ? { ...post, downloadLinks: extractDownloadLinks(entry) } : null;
   }).filter(Boolean);
@@ -621,7 +637,7 @@ async function pollLinkUpdates(env, storage) {
       // The hash check also protects snapshots written before linkCount existed.
       skippedEmptyExtractions++;
     } else if (previous.hash !== linkHash) {
-      changed.push({ post, links: post.downloadLinks, linkHash, updateId: await makeLinkUpdateId(post.id, linkHash) });
+      changed.push({ post, links: post.downloadLinks, linkHash, updateId: await makeLinkUpdateId(post.id, linkHash, post.updatedAt) });
     }
   }
   const linkDiagnostics = {
@@ -632,7 +648,7 @@ async function pollLinkUpdates(env, storage) {
   if (!changed.length) {
     if (storage) await storage.put(cacheKey, snapshots);
     return {
-      scanned: posts.length, changed: 0, baseline: 0, queued: 0,
+      scanned: posts.length, pagesFetched, changed: 0, baseline: 0, queued: 0,
       localCache: Boolean(storage), ...linkDiagnostics
     };
   }
@@ -642,7 +658,7 @@ async function pollLinkUpdates(env, storage) {
   if (!users.length) {
     // Keep old hashes so changes remain discoverable when notifications are enabled later.
     return {
-      scanned: posts.length, changed: changesToProcess.length, deferredChanges,
+      scanned: posts.length, pagesFetched, changed: changesToProcess.length, deferredChanges,
       optedInUsers: 0, queued: 0, awaitingOptedInUsers: true,
       localCache: Boolean(storage), ...linkDiagnostics
     };
@@ -672,7 +688,7 @@ async function pollLinkUpdates(env, storage) {
   }
   if (storage) await storage.put(cacheKey, snapshots);
   return {
-    scanned: posts.length, changed: changesToProcess.length, deferredChanges,
+    scanned: posts.length, pagesFetched, changed: changesToProcess.length, deferredChanges,
     optedInUsers: users.length, queued: changesToProcess.length * users.length,
     localCache: Boolean(storage), ...linkDiagnostics
   };
