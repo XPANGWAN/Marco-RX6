@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
+import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -26,10 +26,24 @@ test("link update notifications start in sending state to avoid immediate/queue 
   assert.equal(LINK_UPDATE_INITIAL_PUSH_STATUS, "sending");
 });
 
-test("link update identity is stable per actual link change", async () => {
-  const first = await makeLinkUpdateId("post-123", "hash-a");
-  assert.equal(first, await makeLinkUpdateId("post-123", "hash-a"));
-  assert.notEqual(first, await makeLinkUpdateId("post-123", "hash-b"));
+test("link update identity is stable for retries but unique when a post returns to an older link set", async () => {
+  const first = await makeLinkUpdateId("post-123", "hash-a", "2026-12-01T10:00:00Z");
+  assert.equal(first, await makeLinkUpdateId("post-123", "hash-a", "2026-12-01T10:00:00Z"));
+  assert.notEqual(first, await makeLinkUpdateId("post-123", "hash-b", "2026-12-02T10:00:00Z"));
+  const returnedToOldLinks = await makeLinkUpdateId("post-123", "hash-a", "2026-12-03T10:00:00Z");
+  assert.notEqual(first, returnedToOldLinks);
+});
+
+test("Blogger media thumbnail is used when original media and inline images are absent", () => {
+  const image = extractPostImage({
+    "media$thumbnail": {
+      url: "https://blogger.googleusercontent.com/img/b/R29vZ2xl/cover/s320/game-cover.jpg"
+    }
+  }, "");
+  assert.equal(
+    image,
+    "https://blogger.googleusercontent.com/img/b/R29vZ2xl/cover/s0/game-cover.jpg"
+  );
 });
 
 test("FCM retry schedule backs off and is capped at 30 minutes", () => {
