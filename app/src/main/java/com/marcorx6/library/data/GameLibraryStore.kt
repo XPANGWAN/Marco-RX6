@@ -91,8 +91,13 @@ internal class GameLibraryStore(
 
     fun mergeImported(imported: List<Game>): GameMergeResult {
         val visibleImported = imported.filterNot(isDeletedBloggerPost)
+        val previousSize = games.size
         val result = GameLibraryManager.merge(games, visibleImported)
-        persist()
+        // Avoid rewriting the complete local library for a feed that contains
+        // no additions, content changes, or duplicate cleanup.
+        if (result.added > 0 || result.updated > 0 || games.size != previousSize) {
+            persist()
+        }
         return result
     }
 }
