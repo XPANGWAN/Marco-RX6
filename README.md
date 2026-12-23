@@ -171,7 +171,7 @@ When reporting a problem, include your app version, Android version, device mode
 | Android application ID | `com.marcorx6.library` |
 | Latest verified release | **8.87** ([release notes](docs/RELEASE_NOTES_V8.87.md)) |
 | Version configured in the current source | **8.87** |
-| Version code | **102** |
+| Version code | **104** |
 | Release channel | **Stable GitHub Release published; build and APK artifacts verified** |
 | Minimum Android | 8.0 (API 26) |
 | Compile / target SDK | 36 |
@@ -229,14 +229,16 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 
 ## أحدث إصدار: 8.87
 
-يتضمن الإصدار 8.87 تصحيحاً محدداً للمسافات في الصفحة الرئيسية:
+يركّز الإصدار 8.87 على معالجة التحديث المتكرر لمكتبة الألعاب أثناء التصفح:
 
-- تقليل الفراغ أسفل محتوى **Explore games** في شاشة **HOME / ALL** بمقدار 19dp إجمالاً.
-- تطبيق التعديل على شاشة ALL فقط، مع الحفاظ على المسافات الأصلية في شاشات المنصات والتصنيفات الأخرى.
-- الإبقاء على مساحة الأمان السفلية الخاصة بنظام Android حتى لا يتداخل المحتوى مع شريط التنقل.
-- لم يشمل هذا الإصلاح صفحات التصنيفات التي تفتح بملء الشاشة، ولم يغيّر أحجام أغلفة الألعاب.
+- الاحتفاظ بكائنات الألعاب الحالية عندما يعيد Blogger المحتوى نفسه، لمنع إعادة بناء البطاقات وتحميل الأغلفة بلا داعٍ.
+- إعادة رسم المكتبة فقط عند إضافة لعبة أو تغيّر بياناتها فعلياً.
+- تجنّب إعادة كتابة بيانات المكتبة المحلية عندما لا توجد تغييرات.
+- فصل تحديث صلاحيات Blogger عن إعادة رسم واجهة المكتبة.
+- جعل المزامنة التلقائية للكتالوج كل 15 دقيقة، مع الإبقاء على المزامنة اليدوية ومزامنة بدء التشغيل.
+- الحفاظ على المفضلة والتصحيحات اليدوية للمنصة والأغلفة المحلية وروابط التنزيل وإشعارات تحديث الروابط.
 
-تم بناء الإصدار من فرع `main بنجاح. اجتازت الاختبارات وفحوصات Android lint والتحقق من توقيع APK وسلامة الملفات، وتم رفع حزم APK الثلاث ونشر إصدار GitHub المستقر.
+
 
 ## أهم مزايا التطبيق
 
@@ -344,7 +346,7 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 | معرّف تطبيق Android | `com.marcorx6.library` |
 | أحدث إصدار تم التحقق من بنائه ونشره | **8.87** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.87.md)) |
 | إصدار المصدر الحالي | **8.87** |
-| رمز الإصدار | **102** |
+| رمز الإصدار | **104** |
 | قناة الإصدار | **تم نشر إصدار GitHub والتحقق من نجاح البناء وملفات APK** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
 | Compile / Target SDK | 36 |
