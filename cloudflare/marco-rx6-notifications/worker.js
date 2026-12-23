@@ -451,7 +451,7 @@ export function extractDownloadLinks(entry) {
   return links.sort();
 }
 async function getLinkWatches(env, postIds) {
-  // Read link-watch snapshots in two bounded Firestore IN queries instead of
+  // Read link-watch snapshots in bounded Firestore IN batches instead of
   // issuing one document GET per Blogger post (which exhausted Worker subrequests).
   const token = await accessToken(env);
   const snapshots = new Map();
@@ -534,6 +534,7 @@ async function saveLinkWatches(env, posts) {
         gameName: { stringValue: post.title || "" },
         platform: { stringValue: post.platform || "" },
         linkHash: { stringValue: await sha256(JSON.stringify(post.downloadLinks || [])) },
+        linkCount: { integerValue: String((post.downloadLinks || []).length) },
         checkedAt: { timestampValue: checkedAt }
       }
     }
@@ -657,6 +658,7 @@ async function pollLinkUpdates(env, storage) {
   let postsWithLinks = 0;
   let totalLinks = 0;
   let skippedEmptyExtractions = 0;
+  const newWatchPosts = [];
   for (const post of posts) {
     const linkHash = await sha256(JSON.stringify(post.downloadLinks));
     const previous = storage ? snapshots[post.id] : null;
@@ -665,6 +667,7 @@ async function pollLinkUpdates(env, storage) {
       totalLinks += post.downloadLinks.length;
     }
     if (!previous) {
+      newWatchPosts.push(post);
       if (storage) snapshots[post.id] = {
         hash: linkHash, linkCount: post.downloadLinks.length,
         postUrl: post.link || "", title: post.title || "", platform: post.platform || ""
@@ -685,6 +688,7 @@ async function pollLinkUpdates(env, storage) {
   };
   console.info("MARCO link discovery diagnostic", JSON.stringify(linkDiagnostics));
   if (!changed.length) {
+    if (newWatchPosts.length) await saveLinkWatches(env, newWatchPosts);
     if (storage) await storage.put(cacheKey, snapshots);
     return {
       scanned: posts.length, pagesFetched, changed: 0, baseline: 0, queued: 0,
@@ -702,6 +706,7 @@ async function pollLinkUpdates(env, storage) {
       localCache: Boolean(storage), ...linkDiagnostics
     };
   }
+  if (newWatchPosts.length) await saveLinkWatches(env, newWatchPosts);
   for (const item of changesToProcess) {
     // Publish the badge metadata before sending the push. If Firestore rejects
     // this write, no alert is emitted without a corresponding in-app badge.
