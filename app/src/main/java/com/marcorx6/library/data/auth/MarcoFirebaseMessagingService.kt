@@ -183,7 +183,7 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
      * this bounded local ledger prevents a dismissed notification from reappearing.
      */
     private fun notifyOnce(key: String, notification: android.app.Notification): Boolean {
-        synchronized(notificationLock) {
+        return synchronized(notificationLock) {
             val preferences = getSharedPreferences("marco_push_dedupe", Context.MODE_PRIVATE)
             val delivered = preferences.getStringSet("delivered_ids", emptySet()).orEmpty()
             if (key in delivered) {
