@@ -87,7 +87,10 @@ internal object GameLibraryManager {
             val byPost = byPostId ?: byPostUrl
             if (byPost != null) {
                 val old = current[byPost]
-                current[byPost] = incoming.copy(
+                // Build the merged value first, preserving all user-owned fields.
+                // Keep the original object when Blogger delivered identical content:
+                // GameLibraryRenderer uses object identity to avoid rebuilding every card.
+                val updatedGame = incoming.copy(
                     coverLocalPath = old.coverLocalPath,
                     coverUrl = if (old.coverLocalPath.isNotBlank()) old.coverUrl else incoming.coverUrl,
                     platform = if (old.platformManuallyCorrected) old.platform else incoming.platform,
@@ -101,14 +104,15 @@ internal object GameLibraryManager {
                     downloadLinks = incoming.downloadLinks.ifBlank { old.downloadLinks },
                     linkUpdatedAt = maxOf(old.linkUpdatedAt, incoming.linkUpdatedAt, if (incoming.downloadLinks.isNotBlank() && normalizedDownloadLinks(old.downloadLinks) != normalizedDownloadLinks(incoming.downloadLinks)) System.currentTimeMillis() else 0L)
                 )
-                val updatedGame = current[byPost]
+                val hasActualChanges = updatedGame != old
+                if (hasActualChanges) current[byPost] = updatedGame
                 if (updatedGame.bloggerPostId.isNotBlank()) {
                     postIdIndexes[postKey(updatedGame.bloggerPostId)] = byPost
                 }
                 if (updatedGame.sourcePostUrl.isNotBlank()) {
                     postUrlIndexes[postKey(updatedGame.sourcePostUrl)] = byPost
                 }
-                updated++
+                if (hasActualChanges) updated++
             } else {
                 val manualDuplicate = manualNames.contains(incoming.name.lowercase(Locale.ROOT))
                 if (!manualDuplicate) {
