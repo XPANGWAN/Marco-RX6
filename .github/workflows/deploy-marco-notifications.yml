@@ -53,7 +53,7 @@ jobs:
                 const value = JSON.parse(process.env.BUILD_RESPONSE || "{}");
                 if (value.service === "marco-rx6-notifications" &&
                     value.status === "ready" &&
-                    value.build === "v8-67-notification-reliability-2026-12-14") process.exit(0);
+                    value.build === "v8-86-link-update-lifecycle-2026-12-23") process.exit(0);
               } catch (_) {}
               process.exit(1);
             '; then
