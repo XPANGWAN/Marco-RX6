@@ -74,37 +74,41 @@ internal class LinkUpdateRepository {
     }
 
     private fun loadUpdates(): Map<String, Long> = runCatching {
-        val snapshot = Tasks.await(
-            FirebaseFirestore.getInstance()
-                .collection("linkUpdates")
-                // The Android Firestore SDK does not support field projection.
-                // Bound reads to the newest metadata records to keep badge sync predictable.
-                .orderBy("updatedAt", Query.Direction.DESCENDING)
-                .limit(500)
-                .get(),
-            15,
-            TimeUnit.SECONDS
-        )
-        buildMap {
-            fun keepNewest(key: String, timestamp: Long) {
-                if (key.isNotBlank()) put(key, maxOf(get(key) ?: 0L, timestamp))
-            }
+        val collection = FirebaseFirestore.getInstance().collection("linkUpdates")
+        val pageSize = 500
+        val baseQuery = collection
+            .orderBy("updatedAt", Query.Direction.DESCENDING)
+            .limit(pageSize.toLong())
+        val updates = mutableMapOf<String, Long>()
+        var lastDocument: com.google.firebase.firestore.DocumentSnapshot? = null
+
+        // Read every page, not just the newest 500 records. Otherwise a game can
+        // silently lose its badge once the global linkUpdates collection grows.
+        while (true) {
+            val pageQuery = if (lastDocument == null) baseQuery else baseQuery.startAfter(lastDocument)
+            val snapshot = Tasks.await(pageQuery.get(), 15, TimeUnit.SECONDS)
             snapshot.documents.forEach { document ->
                 val updatedAt = runCatching {
                     document.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
                 }.getOrDefault(0L)
                 if (updatedAt <= 0L) return@forEach
 
+                fun keepNewest(key: String) {
+                    if (key.isNotBlank()) updates[key] = maxOf(updates[key] ?: 0L, updatedAt)
+                }
                 val postUrl = LinkUpdateKey.normalizePostUrl(document.getString("postUrl").orEmpty())
-                keepNewest("url:$postUrl", updatedAt)
+                keepNewest("url:$postUrl")
 
                 val postId = LinkUpdateKey.normalizePostId(document.getString("postId").orEmpty())
-                keepNewest("id:$postId", updatedAt)
+                keepNewest("id:$postId")
 
                 val gameName = LinkUpdateKey.normalizeTitle(document.getString("gameName").orEmpty())
-                keepNewest("title:$gameName", updatedAt)
+                keepNewest("title:$gameName")
             }
+            if (snapshot.size() < pageSize) break
+            lastDocument = snapshot.documents.lastOrNull() ?: break
         }
+        updates
     }.onFailure {
         android.util.Log.w("LinkUpdateRepository", "Unable to load shared link-update metadata", it)
     }.getOrDefault(emptyMap())
