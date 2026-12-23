@@ -47,8 +47,12 @@ internal class BlogSyncController(
                 postToUi {
                     if (blogId.isNotBlank()) setBlogId(blogId)
                     setSyncing(false)
-                    refreshAccess()
-                    renderGames()
+                    // Do not refresh the visible library after a no-op feed sync.
+                    // A render is needed only when the merge changed actual records.
+                    if (added > 0 || updated > 0) {
+                        refreshAccess()
+                        renderGames()
+                    }
                     if (showResult) {
                         Toast.makeText(
                             context,
@@ -60,7 +64,7 @@ internal class BlogSyncController(
             } catch (_: Exception) {
                 postToUi {
                     setSyncing(false)
-                    if (receivedBatches > 0) {
+                    if (receivedBatches > 0 && (added > 0 || updated > 0)) {
                         refreshAccess()
                         renderGames()
                     }
