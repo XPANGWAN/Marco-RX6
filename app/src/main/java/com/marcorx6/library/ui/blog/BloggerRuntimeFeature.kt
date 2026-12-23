@@ -65,13 +65,13 @@ internal class BloggerRuntimeFeature(
 ) {
     private var syncing = false
 
-    // Refresh the public Blogger feed when users return to MARCO, but avoid
-    // repeatedly requesting the paginated feed during rapid screen/app switches.
+    // Keep background catalog checks infrequent while preserving the explicit
+    // manual refresh path and the one-time startup sync.
     private val autoSyncPreferences = activity.getSharedPreferences(
         "blogger_sync_state",
         android.content.Context.MODE_PRIVATE
     )
-    private val autoSyncIntervalMillis = 60L * 1000L
+    private val autoSyncIntervalMillis = 15L * 60L * 1000L
 
     val isSyncing: Boolean get() = syncing
 
@@ -160,8 +160,8 @@ internal class BloggerRuntimeFeature(
             }.getOrNull()
             postToUi {
                 if (refreshed != null) {
-                    merge(listOf(refreshed))
-                    renderGames()
+                    val (added, updated) = merge(listOf(refreshed))
+                    if (added > 0 || updated > 0) renderGames()
                 }
                 onComplete(refreshed)
             }
