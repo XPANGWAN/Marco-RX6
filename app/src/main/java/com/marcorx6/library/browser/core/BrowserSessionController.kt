@@ -122,7 +122,6 @@ internal class BrowserSessionController(
                     return false
                 }
                 transport.webView = popup
-                onPopupCreated(popup)
                 resultMsg.sendToTarget()
                 return true
             }
