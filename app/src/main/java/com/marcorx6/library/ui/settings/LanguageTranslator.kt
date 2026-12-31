@@ -1385,6 +1385,7 @@ internal object LanguageTranslator {
             "الرابط لا يحتوي على اسم موقع صالح" to listOf("The URL has no valid host", "L’URL ne contient pas d’hôte valide", "La URL no contiene un host válido"),
             "تم حظر عناوين الشبكة المحلية" to listOf("Local network addresses are blocked", "Les adresses du réseau local sont bloquées", "Las direcciones de red local están bloqueadas"),
             "تم حظر عناوين الشبكات الخاصة" to listOf("Private network addresses are blocked", "Les adresses des réseaux privés sont bloquées", "Las direcciones de redes privadas están bloqueadas"),
+            "عنوان IP غير صالح" to listOf("The IP address is invalid", "L’adresse IP est invalide", "La dirección IP no es válida"),
             "تعذر تحويل الرابط إلى HTTPS" to listOf("Could not upgrade the URL to HTTPS", "Impossible de convertir l’URL en HTTPS", "No se pudo cambiar la URL a HTTPS"),
             "رابط التنزيل غير صالح" to listOf("The download URL is invalid", "L’URL de téléchargement est invalide", "La URL de descarga no es válida"),
             "خدمة التنزيل في Android غير متاحة" to listOf("Android download service is unavailable", "Le service de téléchargement Android est indisponible", "El servicio de descargas de Android no está disponible"),
