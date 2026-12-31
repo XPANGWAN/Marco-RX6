@@ -134,6 +134,12 @@ internal class BrowserWorkspaceDialog(
 
         fun activeView(): WebView? = registry.activeTabId()?.let(views::get)
 
+        fun detachAndDestroy(view: WebView?) {
+            if (view == null) return
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
+            runCatching { engine.destroy(view) }
+        }
+
         fun renderActiveTab() {
             val active = activeView() ?: return
             (active.parent as? android.view.ViewGroup)?.removeView(active)
@@ -176,12 +182,14 @@ internal class BrowserWorkspaceDialog(
                 createTab("about:blank", registry.activeTabId(), popup)
             },
             onPopupClosed = { popup ->
+                // Detach before registry notifications can re-render another tab.
+                (popup.parent as? android.view.ViewGroup)?.removeView(popup)
                 val id = views.entries.firstOrNull { it.value === popup }?.key
                 if (id != null) {
                     registry.close(id)
                     views.remove(id)
                 }
-                engine.destroy(popup)
+                detachAndDestroy(popup)
                 renderActiveTab()
             },
             onPageStateChanged = { page, pageUrl, pageTitle, loading ->
@@ -277,9 +285,12 @@ internal class BrowserWorkspaceDialog(
                     background = MaterialGlassSurface.drawable(::dp, dark, accent, 10, 0.72f)
                     setPadding(dp(9), dp(9), dp(9), dp(9))
                     setOnClickListener {
-                        val view = views.remove(tab.id)
+                        val view = views[tab.id]
+                        // WebView.destroy() must only run after detaching it from its parent.
+                        (view?.parent as? android.view.ViewGroup)?.removeView(view)
                         registry.close(tab.id)
-                        view?.let(engine::destroy)
+                        views.remove(tab.id)
+                        detachAndDestroy(view)
                         rows.removeView(row)
                     }
                 }
@@ -360,10 +371,7 @@ internal class BrowserWorkspaceDialog(
             pageHost.removeAllViews()
             val ownedViews = views.values.toList()
             views.clear()
-            ownedViews.forEach { webView ->
-                (webView.parent as? android.view.ViewGroup)?.removeView(webView)
-                engine.destroy(webView)
-            }
+            ownedViews.forEach(::detachAndDestroy)
         }
         createTab(startUrl)
         dialog.show()
