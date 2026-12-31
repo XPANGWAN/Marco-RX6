@@ -112,7 +112,7 @@ internal class BrowserSessionController(
                     referrer = view.url
                 )
             )
-            result.id?.let(onDownloadQueued) ?: onDownloadRejected(result.error ?: "Download failed")
+            result.id?.let(onDownloadQueued) ?: onDownloadRejected(result.error ?: "فشل التنزيل")
         }
     }
 }
