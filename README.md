@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/github/v/release/XPANGWAN/Marco-RX6?style=flat-square&label=Latest%20release&color=777777" alt="Latest release">
   <img src="https://img.shields.io/badge/Android-8.0%2B-777777?style=flat-square&logo=android&logoColor=white" alt="Android 8.0 or later">
-  <img src="https://img.shields.io/badge/Current%20version-8.87-777777?style=flat-square" alt="Current version 8.87">
+  <img src="https://img.shields.io/badge/Current%20version-8.89-777777?style=flat-square" alt="Current version 8.89">
   <img src="https://img.shields.io/badge/Languages-4-777777?style=flat-square" alt="Four languages">
 </p>
 
@@ -37,11 +37,17 @@ Whether you are browsing the catalog as a guest or using an account, MARCO helps
 
 > **Please note:** MARCO RX6 is a game-library and download-management companion. It is not a PlayStation emulator, does not run console games, and does not provide PlayStation Network access or online play.
 
-## Latest release: 8.87
+## Latest release: 8.89
 
-The 8.87 release improves library refresh stability and preserves updated-download-link notification and badge behavior:
+The 8.89 release introduces the rebuilt in-app browser and download flow, while preserving the existing game download and PS4 transfer paths:
 
-- Added Blogger feed thumbnail fallback so link-update pushes can carry the game cover when `media$content` is missing.
+- Rebuilt the browser workspace with tab management, safer navigation, popup controls, and renderer recovery.
+- Added request-level ad and popup filtering with cached filter lists.
+- Reworked browser downloads around Android DownloadManager while retaining the existing resumable game-download workflow.
+- Restored PKG detection and the choice between downloading to the phone or transferring to PS4 through BinLoader.
+- Added ADM and 1DM handoff with installation checks and Google Play guidance.
+- Added Arabic, English, French, and Spanish translations for the new download-manager prompts.
+- Fixed a WebView background-thread crash during request interception.
 - Gave each link-change event a revision-aware identity, so returning to a previously used URL set can generate a fresh notification.
 - Expanded link-change discovery to scan multiple updated-feed pages per cycle.
 - Prevented duplicate FCM deliveries from downloading and re-posting the cover after a notification was already handled.
@@ -102,7 +108,7 @@ The app also provides supported light and dark appearance options. The exact set
 
 ### Get the latest version
 
-**Latest verified release: 8.87** · Version code **104** · [Release notes](docs/RELEASE_NOTES_V8.87.md)
+**Latest verified release: 8.89** · Version code **106** · [Release notes](docs/RELEASE_NOTES_V8.89.md)
 
 <a href="https://marcorx6app.dpdns.org/#download"><strong>Download from the official MARCO website</strong></a>
 
@@ -169,9 +175,9 @@ When reporting a problem, include your app version, Android version, device mode
 |---|---|
 | Application name | MARCO RX6 |
 | Android application ID | `com.marcorx6.library` |
-| Latest verified release | **8.87** ([release notes](docs/RELEASE_NOTES_V8.87.md)) |
-| Version configured in the current source | **8.87** |
-| Version code | **104** |
+| Latest verified release | **8.89** ([release notes](docs/RELEASE_NOTES_V8.89.md)) |
+| Version configured in the current source | **8.89** |
+| Version code | **106** |
 | Release channel | **Stable GitHub Release published; build and APK artifacts verified** |
 | Minimum Android | 8.0 (API 26) |
 | Compile / target SDK | 36 |
@@ -227,9 +233,9 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 
 > **تنبيه مهم:** MARCO RX6 تطبيق لإدارة مكتبة الألعاب ومعلوماتها وروابطها. ليس محاكي PlayStation، ولا يشغّل ألعاب أجهزة PlayStation، ولا يوفر خدمة PlayStation Network أو اللعب عبر الإنترنت.
 
-## أحدث إصدار: 8.87
+## أحدث إصدار: 8.89
 
-يركّز الإصدار 8.87 على معالجة التحديث المتكرر لمكتبة الألعاب أثناء التصفح:
+يركّز الإصدار 8.89 على معالجة التحديث المتكرر لمكتبة الألعاب أثناء التصفح:
 
 - الاحتفاظ بكائنات الألعاب الحالية عندما يعيد Blogger المحتوى نفسه، لمنع إعادة بناء البطاقات وتحميل الأغلفة بلا داعٍ.
 - إعادة رسم المكتبة فقط عند إضافة لعبة أو تغيّر بياناتها فعلياً.
@@ -344,9 +350,9 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 |---|---|
 | اسم التطبيق | MARCO RX6 |
 | معرّف تطبيق Android | `com.marcorx6.library` |
-| أحدث إصدار تم التحقق من بنائه ونشره | **8.87** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.87.md)) |
-| إصدار المصدر الحالي | **8.87** |
-| رمز الإصدار | **104** |
+| أحدث إصدار تم التحقق من بنائه ونشره | **8.89** ([ملاحظات الإصدار](docs/RELEASE_NOTES_V8.89.md)) |
+| إصدار المصدر الحالي | **8.89** |
+| رمز الإصدار | **106** |
 | قناة الإصدار | **تم نشر إصدار GitHub والتحقق من نجاح البناء وملفات APK** |
 | الحد الأدنى لـ Android | 8.0 (API 26) |
 | Compile / Target SDK | 36 |
