@@ -47,8 +47,8 @@ internal class AndroidChromiumBrowserEngine : BrowserEngine {
 
     override fun destroy(view: WebView) {
         view.stopLoading()
-        view.webChromeClient = null
-        view.webViewClient = null
+        view.webChromeClient = android.webkit.WebChromeClient()
+        view.webViewClient = WebViewClient()
         view.removeAllViews()
         view.destroy()
     }
