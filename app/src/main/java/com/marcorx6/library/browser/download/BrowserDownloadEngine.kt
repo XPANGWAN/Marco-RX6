@@ -41,7 +41,7 @@ internal class BrowserDownloadEngine(context: Context) {
             safeHeader(request.userAgent)?.let { builder.addRequestHeader("User-Agent", it) }
             safeReferrer(request.referrer)?.let { builder.addRequestHeader("Referer", it) }
             CookieManager.getInstance().getCookie(safeUrl)
-                ?.takeIf { it.isNotBlank() && !it.contains('\r') && !it.contains('\n') }
+                ?.let(::safeCookieHeader)
                 ?.let { builder.addRequestHeader("Cookie", it) }
             request.mimeType?.trim()?.takeIf(::isSafeMimeType)?.let(builder::setMimeType)
             EnqueueResult(manager.enqueue(builder))
@@ -63,7 +63,12 @@ internal class BrowserDownloadEngine(context: Context) {
         }
 
         private fun safeHeader(value: String?): String? =
-            value?.trim()?.takeIf { it.isNotEmpty() && it.length <= 1024 && !it.contains('\r') && !it.contains('\n') }
+            value?.trim()?.takeIf { it.isNotEmpty() && it.length <= 1024 && it.none(::isHeaderControl) }
+
+        internal fun safeCookieHeader(value: String?): String? =
+            value?.takeIf { it.isNotBlank() && it.length <= 4096 && it.none(::isHeaderControl) }
+
+        private fun isHeaderControl(char: Char): Boolean = char.code < 0x20 || char.code == 0x7f
 
         private fun safeReferrer(value: String?): String? {
             val candidate = safeHeader(value) ?: return null
