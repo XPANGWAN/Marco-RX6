@@ -171,26 +171,54 @@ internal class GameDownloadLinksViewFactory(
         packageCandidates: List<String>
     ) {
         val title = item.label.ifBlank { gameName }
-        for (packageName in packageCandidates) {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(item.url)).apply {
-                setPackage(packageName)
-                putExtra(Intent.EXTRA_TITLE, title)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            try {
-                activity.startActivity(intent)
-                return
-            } catch (_: ActivityNotFoundException) {
-                // Try the next known 1DM package variant.
-            } catch (_: SecurityException) {
-                // Do not fall back to an unrestricted implicit intent.
-            }
+        val packageName = packageCandidates.firstOrNull { candidate ->
+            runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    activity.packageManager.getPackageInfo(
+                        candidate,
+                        android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    activity.packageManager.getPackageInfo(candidate, 0)
+                }
+            }.isSuccess
         }
-        Toast.makeText(
-            activity,
-            translate("التطبيق المحدد غير مثبت أو لا يمكن فتحه"),
-            Toast.LENGTH_LONG
-        ).show()
+        if (packageName == null) {
+            val storePackage = packageCandidates.first()
+            val storeUri = Uri.parse("https://play.google.com/store/apps/details?id=" + Uri.encode(storePackage))
+            AlertDialog.Builder(activity)
+                .setTitle(translate("التطبيق غير مثبت"))
+                .setMessage(translate("يجب تثبيت تطبيق التنزيل أولاً من Google Play."))
+                .setNegativeButton(translate("إلغاء"), null)
+                .setPositiveButton(translate("تثبيت من Google Play")) { _, _ ->
+                    val marketIntent = Intent(Intent.ACTION_VIEW, storeUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { activity.startActivity(marketIntent) }
+                        .onFailure {
+                            Toast.makeText(activity, translate("تعذر فتح Google Play"), Toast.LENGTH_LONG).show()
+                        }
+                }
+                .show().also { dialog ->
+                    val dark = Color.luminance(panel()) < 0.5f
+                    dialog.window?.setBackgroundDrawable(MaterialGlassSurface.drawable(dp, dark, red(), 22, 0.90f))
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(red())
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(white())
+                }
+            return
+        }
+
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(item.url)).apply {
+            setPackage(packageName)
+            putExtra(Intent.EXTRA_TITLE, title)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            activity.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(activity, translate("تعذر فتح تطبيق التنزيل"), Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(activity, translate("تعذر فتح تطبيق التنزيل"), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun confirmDownload(item: DownloadItem, gameName: String, sourcePostUrl: String) {
