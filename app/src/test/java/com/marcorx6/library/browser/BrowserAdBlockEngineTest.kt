@@ -90,4 +90,14 @@ class BrowserAdBlockEngineTest {
         assertFalse(engine.shouldBlockNavigation("https://safe.ads.example/landing", "https://publisher.test/"))
     }
 
+    @Test fun userAllowlistOverridesRulesAndUserBlocklistOverridesFirstPartyException() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("||ads.example^"))
+        engine.userAllowedHosts = setOf("ads.example")
+        engine.userBlockedHosts = setOf("publisher.test")
+
+        assertFalse(engine.shouldBlock("https://ads.example/ad.js", "https://publisher.test/", false))
+        assertTrue(engine.shouldBlock("https://publisher.test/ad.js", "https://publisher.test/", false))
+    }
+
 }
