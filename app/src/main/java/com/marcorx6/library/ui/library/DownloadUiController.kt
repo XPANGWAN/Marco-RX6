@@ -144,7 +144,15 @@ internal class DownloadUiController(
                             result.finalUrl,
                             title,
                             onDownload = { url, gameTitle, userAgent, disposition, mimeType, pageUrl ->
-                                enqueueGameDownload(url, gameTitle, userAgent, disposition, mimeType, pageUrl, sourcePostUrl, allowBinLoaderChoice = false)
+                                val pageHost = runCatching { Uri.parse(pageUrl).host.orEmpty().lowercase() }.getOrDefault("")
+                                val providerRetryPage = pageHost == "akirabox.to" || pageHost.endsWith(".akirabox.to") ||
+                                    pageHost == "vik1ngf1le.online" || pageHost.endsWith(".vikingfile.com") ||
+                                    pageHost.endsWith(".vikingfile.site") || pageHost == "vik1ngfile.site"
+                                val retrySource = if (providerRetryPage) pageUrl else sourcePostUrl
+                                enqueueGameDownload(
+                                    url, gameTitle, userAgent, disposition, mimeType,
+                                    pageUrl, retrySource, allowBinLoaderChoice = false
+                                )
                             },
                             onOpenDownloads = { showDownloadManager() }
                         )
