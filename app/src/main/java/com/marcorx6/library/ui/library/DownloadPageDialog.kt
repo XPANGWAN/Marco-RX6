@@ -396,29 +396,55 @@ internal class DownloadPageDialog(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(2), 0, dp(5))
         }
-        fun navigationAction(label: String, action: () -> Unit): TextView =
-            toolbarAction(label, action).apply {
-                textSize = 10f
-                minWidth = dp(48)
-                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+        fun navigationAction(iconRes: Int, description: String, action: () -> Unit): android.widget.ImageButton =
+            android.widget.ImageButton(activity).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(accentText)
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = translate(description)
+                minWidth = dp(44)
+                minHeight = dp(44)
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 13, 0.72f))
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    foreground = android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(
+                            Color.argb(if (dark) 70 else 45, Color.red(primary), Color.green(primary), Color.blue(primary))
+                        ), null, android.graphics.drawable.ColorDrawable(Color.WHITE)
+                    )
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
                     marginEnd = dp(4)
                 }
             }
-        navigationRow.addView(navigationAction(translate("رجوع")) {
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_action_back, "رجوع"
+        ) {
             if (webView.canGoBack()) webView.goBack()
         })
-        navigationRow.addView(navigationAction(translate("تقدم")) {
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_action_forward, "تقدم"
+        ) {
             if (webView.canGoForward()) webView.goForward()
         })
-        navigationRow.addView(navigationAction(translate("تحديث")) {
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_action_refresh, "تحديث"
+        ) {
             webView.reload()
         })
-        navigationRow.addView(navigationAction(translate("الرئيسية")) {
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_nav_home, "الرئيسية"
+        ) {
             webView.loadUrl(safeStartUrl)
         })
-        navigationRow.addView(navigationAction(translate("التبويبات")) {
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_action_tabs, "التبويبات"
+        ) {
             openBrowserTabs()
-        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f) })
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f) })
         root.addView(navigationRow, LinearLayout.LayoutParams(-1, -2))
 
         val progress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
