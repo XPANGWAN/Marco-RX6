@@ -568,14 +568,9 @@ internal class DownloadPageDialog(
             val uri = try { Uri.parse(url) } catch (_: Exception) { return false }
             val path = uri.path.orEmpty().lowercase()
             val knownExtension = Regex("""\.(apk|xapk|apks|aab|exe|msi|dmg|deb|rpm|zip|7z|rar|r00|tar|tgz|gz|bz2|xz|zst|iso|img|bin|cue|chd|pkg|pbp|cso|nsp|xci|3ds|cia|wad|wbfs|rvz|gcz|nes|sfc|smc|gba|gbc|gb|nds|n64|z64|v64|torrent|pdf|epub|mobi|doc|docx|xls|xlsx|ppt|pptx|txt|csv|json|xml|mp4|m4v|mkv|webm|mov|avi|flv|3gp|mp3|m4a|aac|wav|flac|ogg|opus)$""", RegexOption.IGNORE_CASE).containsMatchIn(path)
-            // VikingFile redirects to short-lived OVH S3 URLs whose filename is
-            // carried in the signed response-content-disposition query parameter,
-            // not in the opaque object path. Treat only recognized file extensions
-            // in that parameter as a direct file endpoint.
-            val dispositionName = uri.getQueryParameter("response-content-disposition").orEmpty()
-            val signedAttachment = dispositionName.contains("attachment", true) &&
-                Regex("""filename\*?\s*=\s*["']?[^"';]+\.(apk|zip|7z|rar|iso|pkg|pdf|mp4|mp3)(?:["';]|$)""", RegexOption.IGNORE_CASE)
-                    .containsMatchIn(dispositionName)
+            // Keep browser-side detection aligned with the shared resolver so
+            // signed attachments and less-common package/archive extensions are
+            // recognized consistently across providers.
             val downloadFlag = listOf("download", "attachment", "file", "export").any { key ->
                 uri.getQueryParameter(key)?.let { value ->
                     value.equals("1", true) || value.equals("true", true) ||
@@ -592,7 +587,7 @@ internal class DownloadPageDialog(
             val providerLanding =
                 (host == "drive.google.com" || host == "docs.google.com") &&
                     (path.contains("/file/d/") || (path.endsWith("/uc") && uri.getQueryParameter("id") != null))
-            return knownExtension || signedAttachment || downloadFlag || downloadPath || providerLanding
+            return knownExtension || DownloadSourceResolver.isDirectDownloadEndpointUrl(url) || downloadFlag || downloadPath || providerLanding
         }
 
         val candidateUrls = mutableSetOf<String>()
