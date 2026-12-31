@@ -6,6 +6,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.marcorx6.library.browser.adblock.BrowserAdBlockEngine
+import com.marcorx6.library.browser.adblock.BrowserFilterListRepository
 import com.marcorx6.library.browser.download.BrowserDownloadEngine
 import java.io.ByteArrayInputStream
 
@@ -24,7 +25,12 @@ internal class BrowserSessionController(
     private val onPageStateChanged: (WebView, String?, String?, Boolean?) -> Unit = { _, _, _, _ -> },
     private val onPageProgressChanged: (WebView, Int) -> Unit = { _, _ -> }
 ) {
+    private var filterListRepository: BrowserFilterListRepository? = null
+
     fun attach(view: WebView) {
+        if (filterListRepository == null) {
+            filterListRepository = BrowserFilterListRepository(view.context, adBlock).also { it.start() }
+        }
         view.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 onPageStateChanged(view, url, null, true)
