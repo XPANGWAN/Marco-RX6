@@ -166,16 +166,15 @@ internal class GameEngagementRepository(
         // normal collection read to avoid aggregate-query permission/runtime issues.
         Tasks.whenAllComplete(viewsTask, ratingsTask, downloadsTask)
             .addOnSuccessListener {
-                var summary = synchronized(summaryLock) {
-                    summaryCache[id]?.value ?: Summary()
+                val previouslyKnownSummary = synchronized(summaryLock) {
+                    summaryCache[id]?.value
                 }
-                var anyMetricLoaded = false
+                var summary = previouslyKnownSummary ?: Summary()
                 val allMetricsLoaded = viewsTask.isSuccessful &&
                     ratingsTask.isSuccessful && downloadsTask.isSuccessful
 
                 if (viewsTask.isSuccessful) {
                     summary = summary.copy(views = viewsTask.result.size().toLong())
-                    anyMetricLoaded = true
                 } else {
                     val error = viewsTask.exception ?: IllegalStateException("Views query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Views query failed for gameId=$id", error)
@@ -189,7 +188,6 @@ internal class GameEngagementRepository(
                         ratingAverage = if (values.isEmpty()) 0.0 else values.average(),
                         ratingCount = values.size.toLong()
                     )
-                    anyMetricLoaded = true
                 } else {
                     val error = ratingsTask.exception ?: IllegalStateException("Ratings query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Ratings query failed for gameId=$id", error)
@@ -197,7 +195,6 @@ internal class GameEngagementRepository(
 
                 if (downloadsTask.isSuccessful) {
                     summary = summary.copy(downloads = downloadsTask.result.size().toLong())
-                    anyMetricLoaded = true
                 } else {
                     val error = downloadsTask.exception ?: IllegalStateException("Downloads query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Downloads query failed for gameId=$id", error)
@@ -215,7 +212,7 @@ internal class GameEngagementRepository(
                     pendingSummaryCallbacks.remove(id).orEmpty()
                 }
 
-                if (anyMetricLoaded) {
+                if (allMetricsLoaded || previouslyKnownSummary != null) {
                     AppDiagnostics.log(
                         "DEBUG",
                         "GameEngagement",
