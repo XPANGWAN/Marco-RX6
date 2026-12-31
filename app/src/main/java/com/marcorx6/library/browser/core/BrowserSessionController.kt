@@ -9,6 +9,7 @@ import com.marcorx6.library.browser.adblock.BrowserAdBlockEngine
 import com.marcorx6.library.browser.adblock.BrowserFilterListRepository
 import com.marcorx6.library.browser.download.BrowserDownloadEngine
 import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Connects the new renderer to its independent navigation, ad-block, popup and download services.
@@ -24,23 +25,34 @@ internal class BrowserSessionController(
     private val onPopupClosed: (WebView) -> Unit,
     private val onPageStateChanged: (WebView, String?, String?, Boolean?) -> Unit = { _, _, _, _ -> },
     private val onPageProgressChanged: (WebView, Int) -> Unit = { _, _ -> }
-) {
+) : AutoCloseable {
     private var filterListRepository: BrowserFilterListRepository? = null
+    private val closed = AtomicBoolean(false)
 
     fun attach(view: WebView) {
+        if (closed.get()) {
+            engine.destroy(view)
+            return
+        }
         if (filterListRepository == null) {
             filterListRepository = BrowserFilterListRepository(view.context, adBlock).also { it.start() }
         }
+        if (closed.get()) {
+            filterListRepository?.close()
+            engine.destroy(view)
+            return
+        }
         view.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                onPageStateChanged(view, url, null, true)
+                if (!closed.get()) onPageStateChanged(view, url, null, true)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                onPageStateChanged(view, url, view.title, false)
+                if (!closed.get()) onPageStateChanged(view, url, view.title, false)
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (closed.get()) return true
                 if (!request.isForMainFrame) return false
                 val decision = BrowserRequestPolicy.evaluate(request.url.toString(), allowHttpUpgrade = false)
                 if (!decision.allowed) return true
@@ -53,6 +65,7 @@ internal class BrowserSessionController(
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (closed.get()) return null
                 if (adBlock.shouldBlock(request.url.toString(), view.url.orEmpty(), request.isForMainFrame)) {
                     return WebResourceResponse(
                         "text/plain", "utf-8", 204, "No Content", emptyMap(),
@@ -64,11 +77,11 @@ internal class BrowserSessionController(
         }
         view.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
-                onPageProgressChanged(view, newProgress.coerceIn(0, 100))
+                if (!closed.get()) onPageProgressChanged(view, newProgress.coerceIn(0, 100))
             }
 
             override fun onReceivedTitle(view: WebView, title: String?) {
-                onPageStateChanged(view, view.url, title, null)
+                if (!closed.get()) onPageStateChanged(view, view.url, title, null)
             }
 
             override fun onCreateWindow(
@@ -77,10 +90,11 @@ internal class BrowserSessionController(
                 isUserGesture: Boolean,
                 resultMsg: android.os.Message
             ): Boolean {
-                if (!isUserGesture) return false
+                if (closed.get() || !isUserGesture) return false
                 val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
                 val popup = engine.createView(view.context)
                 attach(popup)
+                if (closed.get()) return false
                 transport.webView = popup
                 onPopupCreated(popup)
                 resultMsg.sendToTarget()
@@ -88,7 +102,7 @@ internal class BrowserSessionController(
             }
 
             override fun onCloseWindow(window: WebView) {
-                onPopupClosed(window)
+                if (!closed.get()) onPopupClosed(window)
             }
 
             override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
@@ -103,6 +117,7 @@ internal class BrowserSessionController(
             }
         }
         view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            if (closed.get()) return@setDownloadListener
             val result = downloads.enqueue(
                 BrowserDownloadEngine.DownloadRequest(
                     url = url,
@@ -114,5 +129,11 @@ internal class BrowserSessionController(
             )
             result.id?.let(onDownloadQueued) ?: onDownloadRejected(result.error ?: "فشل التنزيل")
         }
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        filterListRepository?.close()
+        filterListRepository = null
     }
 }
