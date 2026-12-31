@@ -51,7 +51,13 @@ class DownloadSourceResolverTest {
         }
         assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("http://files.example.net/share/abc"))
         assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("https://marcorx6.blogspot.com/2026/01/game.html"))
-        assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("https://marcorx6app.dpdns.org/#download"))
+        assertEquals(
+            false,
+            DownloadSourceResolver.isExternalRetryPageUrl(
+                "https://marcorx6app.dpdns.org/#download",
+                officialHostOverride = "marcorx6app.dpdns.org"
+            )
+        )
         assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("javascript:alert(1)"))
     }
 
