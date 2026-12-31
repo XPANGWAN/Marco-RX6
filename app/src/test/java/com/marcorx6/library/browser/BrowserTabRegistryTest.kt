@@ -1,0 +1,25 @@
+package com.marcorx6.library.browser
+
+import com.marcorx6.library.browser.core.BrowserTabRegistry
+import org.junit.Assert.*
+import org.junit.Test
+
+class BrowserTabRegistryTest {
+    @Test fun createsSelectsUpdatesAndClosesTabs() {
+        val registry = BrowserTabRegistry(3)
+        val first = (registry.add() as BrowserTabRegistry.Result.Added).tab
+        val second = (registry.add(openerId = first.id) as BrowserTabRegistry.Result.Added).tab
+        assertEquals(2, registry.snapshot().size)
+        assertEquals(second.id, registry.activeTabId())
+        assertTrue(registry.update(first.id, url = "https://example.com", title = "Example"))
+        assertEquals("Example", registry.snapshot().first().title)
+        assertTrue(registry.close(second.id))
+        assertEquals(first.id, registry.activeTabId())
+    }
+
+    @Test fun enforcesTabLimit() {
+        val registry = BrowserTabRegistry(1)
+        assertTrue(registry.add() is BrowserTabRegistry.Result.Added)
+        assertEquals(BrowserTabRegistry.Result.LimitReached, registry.add())
+    }
+}
