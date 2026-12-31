@@ -162,7 +162,7 @@ internal class GameEngagementRepository(
         val downloadsTask = root.collection("downloads").count()
             .get(com.google.firebase.firestore.AggregateSource.SERVER)
 
-        // Keep the proven 8.86 server-side aggregate counts for views/downloads.
+        // Keep server-side aggregate counts for views/downloads.
         // Complete all reads independently so one failed metric cannot hide the others.
         Tasks.whenAllComplete(viewsTask, ratingsTask, downloadsTask)
             .addOnSuccessListener {
