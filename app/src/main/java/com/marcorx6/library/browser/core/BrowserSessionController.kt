@@ -30,17 +30,16 @@ internal class BrowserSessionController(
     private val closed = AtomicBoolean(false)
 
     fun attach(view: WebView) {
-        if (closed.get()) {
-            engine.destroy(view)
-            return
-        }
+        check(!closed.get()) { "Browser session is closed" }
         if (filterListRepository == null) {
             filterListRepository = BrowserFilterListRepository(view.context, adBlock).also { it.start() }
         }
         if (closed.get()) {
             filterListRepository?.close()
-            engine.destroy(view)
-            return
+            filterListRepository = null
+            // The caller owns the view until attach succeeds and must perform
+            // the single detach-and-destroy cleanup on this failure path.
+            error("Browser session closed while attaching a page")
         }
         view.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
