@@ -49,7 +49,6 @@ internal class DownloadUiController(
         link: String,
         title: String,
         contentDisposition: String,
-        mimeType: String,
         guessedName: String
     ): String? {
         fun decode(value: String): String = runCatching {
@@ -89,7 +88,7 @@ internal class DownloadUiController(
         if (allowBinLoaderChoice) {
             val guessed = android.webkit.URLUtil.guessFileName(secureLink, contentDisposition, hintedMimeType)
             val pkgName = detectPkgFileName(
-                secureLink, title, contentDisposition, hintedMimeType, guessed
+                secureLink, title, contentDisposition, guessed
             )
             if (pkgName != null) {
                 val choices = arrayOf(translate("تنزيل إلى الهاتف"), translate("تثبيت على PS4 عبر BinLoader"))
