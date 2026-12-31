@@ -43,7 +43,7 @@ internal object BloggerFeedParser {
             sourcePostUrl = postUrl,
             downloadLinks = links,
             blogImported = true,
-            bloggerPostId = entry.optJSONObject("id")?.optString(36.toChar().toString() + "t", "")?.let { Regex("post-(\\d+)").find(it)?.groupValues?.getOrNull(1).orEmpty() } ?: "",
+            bloggerPostId = extractBloggerPostId(entry),
             bloggerHtml = entry.optString("offlineHtml").ifBlank { content },
             packageSize = extractInfoValue(content, "الحجم"),
             version = extractInfoValue(content, "النسخة"),
@@ -78,6 +78,12 @@ internal object BloggerFeedParser {
         return decodeHtmlEntities(match.groupValues[1].replace(Regex("(?is)<[^>]*>"), " "))
             .replace(Regex("\\s+"), " ").trim()
     }
+
+    internal fun extractBloggerPostId(entry: JSONObject): String =
+        entry.optJSONObject("id")
+            ?.optString("\\$t", "")
+            ?.let { Regex("post-(\\\\d+)").find(it)?.groupValues?.getOrNull(1).orEmpty() }
+            .orEmpty()
 
     fun findPostUrl(entry: JSONObject): String {
         val links = entry.optJSONArray("link") ?: return ""
