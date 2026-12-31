@@ -1116,7 +1116,7 @@ async function deliverCreatedNotifications(env, notifications, storage) {
 async function getLatestRelease() {
   // GitHub's public Atom feed avoids unauthenticated REST API rate limits
   // while this Worker checks once per minute.
-  const response = await fetch("https://github.com/XPANGWAN/Marco-RX6/releases.atom", {
+  const response = await fetch("https://github.com/XPANGWAN/MARCO-RX6-RELEASES/releases.atom", {
     headers: { accept: "application/atom+xml", "user-agent": "MARCO-RX6-Notifications" }
   });
   if (!response.ok) throw new Error("GitHub releases feed returned HTTP " + response.status);
