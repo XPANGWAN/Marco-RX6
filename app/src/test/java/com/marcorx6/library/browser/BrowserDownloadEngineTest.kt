@@ -26,8 +26,9 @@ class BrowserDownloadEngineTest {
     }
 
     @Test fun rejectsUnsafeUserAgentHeaders() {
-        assertEquals(null, BrowserDownloadEngine.safeHeader("Mozilla/5.0\\r\\nCookie: injected"))
+        assertEquals(null, BrowserDownloadEngine.safeHeader("Mozilla/5.0\r\nCookie: injected"))
         assertEquals(null, BrowserDownloadEngine.safeHeader("x".repeat(1025)))
+        assertEquals(null, BrowserDownloadEngine.safeHeader("header\tvalue"))
         assertEquals("MARCO RX6 Browser", BrowserDownloadEngine.safeHeader("MARCO RX6 Browser"))
     }
 
@@ -35,5 +36,6 @@ class BrowserDownloadEngineTest {
         assertEquals("https://publisher.example/watch", BrowserDownloadEngine.safeReferrer("https://publisher.example/watch"))
         assertEquals(null, BrowserDownloadEngine.safeReferrer("javascript:alert(1)"))
         assertEquals(null, BrowserDownloadEngine.safeReferrer("http://127.0.0.1/private"))
+        assertEquals(null, BrowserDownloadEngine.safeReferrer("https://example.com/path\r\nX-Injected: yes"))
     }
 }
