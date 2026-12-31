@@ -971,7 +971,12 @@ internal class DownloadPageDialog(
                     return true
                 }
                 if (isDirectFileUrl(request.url.toString())) {
-                    confirmDownload(request.url.toString(), request.url.lastPathSegment ?: translate("ملف مباشر"))
+                    val signedDisposition = request.url.getQueryParameter("response-content-disposition").orEmpty()
+                    confirmDownload(
+                        request.url.toString(),
+                        request.url.lastPathSegment ?: translate("ملف مباشر"),
+                        contentDisposition = signedDisposition
+                    )
                     return true
                 }
                 return false
