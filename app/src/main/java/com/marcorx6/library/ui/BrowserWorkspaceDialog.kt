@@ -163,7 +163,16 @@ internal class BrowserWorkspaceDialog(
                 return false
             }
             views[tab.id] = view
-            if (alreadyAttached == null) session.attach(view)
+            if (alreadyAttached == null) {
+                val attached = runCatching { session.attach(view) }.isSuccess
+                if (!attached) {
+                    views.remove(tab.id)
+                    registry.close(tab.id)
+                    detachAndDestroy(view)
+                    Toast.makeText(activity, translate("تعذر إنشاء صفحة المتصفح"), Toast.LENGTH_LONG).show()
+                    return false
+                }
+            }
             renderActiveTab()
             if (url != "about:blank") {
                 val decision = engine.load(view, url)
