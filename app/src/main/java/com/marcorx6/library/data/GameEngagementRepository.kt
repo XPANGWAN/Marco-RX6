@@ -156,14 +156,14 @@ internal class GameEngagementRepository(
         if (!shouldStartRequest) return
 
         val root = gameDocument(game)
-        val viewsTask = root.collection("views").get()
+        val viewsTask = root.collection("views").count()
+            .get(com.google.firebase.firestore.AggregateSource.SERVER)
         val ratingsTask = root.collection("ratings").get()
-        val downloadsTask = root.collection("downloads").get()
+        val downloadsTask = root.collection("downloads").count()
+            .get(com.google.firebase.firestore.AggregateSource.SERVER)
 
-        // A failure in one metric must not hide the other two. Complete all reads,
-        // inspect each result independently, and keep the last known value for any
-        // metric whose request failed. Aggregate count() was also replaced with a
-        // normal collection read to avoid aggregate-query permission/runtime issues.
+        // Keep the proven 8.86 server-side aggregate counts for views/downloads.
+        // Complete all reads independently so one failed metric cannot hide the others.
         Tasks.whenAllComplete(viewsTask, ratingsTask, downloadsTask)
             .addOnSuccessListener {
                 val previouslyKnownSummary = synchronized(summaryLock) {
@@ -174,7 +174,7 @@ internal class GameEngagementRepository(
                     ratingsTask.isSuccessful && downloadsTask.isSuccessful
 
                 if (viewsTask.isSuccessful) {
-                    summary = summary.copy(views = viewsTask.result.size().toLong())
+                    summary = summary.copy(views = viewsTask.result.count)
                 } else {
                     val error = viewsTask.exception ?: IllegalStateException("Views query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Views query failed for gameId=$id", error)
@@ -194,7 +194,7 @@ internal class GameEngagementRepository(
                 }
 
                 if (downloadsTask.isSuccessful) {
-                    summary = summary.copy(downloads = downloadsTask.result.size().toLong())
+                    summary = summary.copy(downloads = downloadsTask.result.count)
                 } else {
                     val error = downloadsTask.exception ?: IllegalStateException("Downloads query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Downloads query failed for gameId=$id", error)
