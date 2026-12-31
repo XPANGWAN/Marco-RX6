@@ -3118,7 +3118,7 @@ internal class FirebaseAccountController(
             .setTitle(translate("تأكيد هوية صاحب الحساب"))
             .setMessage(translate("أدخل كلمة المرور الحالية للتحقق من هويتك قبل الحذف."))
             .setView(password)
-            .setNegativeButton("إلغاء", null)
+            .setNegativeButton(translate("إلغاء"), null)
             .setPositiveButton(translate("تحقق وحذف"), null)
             .create()
         dialog.setOnShowListener {
