@@ -38,4 +38,31 @@ class BrowserDownloadEngineTest {
         assertEquals(null, BrowserDownloadEngine.safeReferrer("http://127.0.0.1/private"))
         assertEquals(null, BrowserDownloadEngine.safeReferrer("https://example.com/path\r\nX-Injected: yes"))
     }
+
+    @Test fun stripsPathAndQueryFromCrossOriginDownloadReferrers() {
+        assertEquals(
+            "https://publisher.example/",
+            BrowserDownloadEngine.safeReferrer(
+                "https://publisher.example/watch?session=secret",
+                "https://cdn.example/file.pkg"
+            )
+        )
+    }
+
+    @Test fun preservesFullReferrerForSameOriginDownloads() {
+        assertEquals(
+            "https://publisher.example/watch?session=secret",
+            BrowserDownloadEngine.safeReferrer(
+                "https://publisher.example/watch?session=secret",
+                "https://publisher.example/download/file.pkg"
+            )
+        )
+        assertEquals(
+            "https://publisher.example:8443/",
+            BrowserDownloadEngine.safeReferrer(
+                "https://publisher.example:8443/watch?session=secret",
+                "https://publisher.example/file.pkg"
+            )
+        )
+    }
 }
