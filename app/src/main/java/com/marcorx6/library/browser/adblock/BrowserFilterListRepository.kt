@@ -170,16 +170,22 @@ internal class BrowserFilterListRepository(
             val body = pattern.removePrefix("||")
             val host = body.substringBefore('/').substringBefore('^').substringBefore('*')
                 .substringBefore('|').trimEnd('.')
-            if (host.isBlank() || !host.contains(".") || !host.matches(Regex("[A-Za-z0-9.-]+")) ||
-                host.startsWith(".") || host.endsWith(".") || ".." in host) return false
+            if (!isValidFilterHostname(host)) return false
             if (body.any { !(it.isLetterOrDigit() || it in ".-_/^*%?=&+#|") }) return false
             val options = sections.getOrNull(1) ?: return true
             if (!options.startsWith("domain=")) return false
             val domains = options.removePrefix("domain=").split('|')
             return domains.isNotEmpty() && domains.all { token ->
                 val domain = token.removePrefix("~")
-                token.isNotBlank() && domain.matches(Regex("[A-Za-z0-9.-]+")) &&
-                    !domain.startsWith(".") && !domain.endsWith(".") && ".." !in domain
+                token.isNotBlank() && isValidFilterHostname(domain)
+            }
+        }
+
+        private fun isValidFilterHostname(host: String): Boolean {
+            if (host.length !in 1..253 || !host.contains(".")) return false
+            return host.split('.').all { label ->
+                label.length in 1..63 &&
+                    label.matches(Regex("[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"))
             }
         }
 
@@ -188,8 +194,7 @@ internal class BrowserFilterListRepository(
             if (fields.size < 2 || fields.size > 20) return false
             if (fields.first() !in setOf("0.0.0.0", "127.0.0.1", "::", "::1")) return false
             return fields.drop(1).all { host ->
-                host.length <= 253 && host.matches(Regex("[A-Za-z0-9.-]+")) &&
-                    !host.startsWith(".") && !host.endsWith(".") && ".." !in host
+                isValidFilterHostname(host)
             }
         }
     }
