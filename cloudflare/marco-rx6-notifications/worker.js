@@ -1127,11 +1127,11 @@ async function getLatestRelease() {
       });
       if (!response.ok) continue;
       const xml = await response.text();
-      const entry = xml.match(/<entry\\b[^>]*>([\\s\\S]*?)<\\/entry>/i)?.[1] || "";
-      const url = entry.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
-      const title = decodeHtml(entry.match(/<title(?:\\s+type=["'][^"']+["'])?>([\\s\\S]*?)<\\/title>/i)?.[1] || "").trim();
-      const tag = url.match(/\\/releases\\/tag\\/([^/?#]+)/i)?.[1] || "";
-      const expectedPrefix = feed.replace(/\\.atom$/, "/tag/");
+      const entry = xml.match(/<entry\b[^>]*>([\s\S]*?)<\/entry>/i)?.[1] || "";
+      const url = entry.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
+      const title = decodeHtml(entry.match(/<title(?:\s+type=["'][^"']+["'])?>([\s\S]*?)<\/title>/i)?.[1] || "").trim();
+      const tag = url.match(/\/releases\/tag\/([^/?#]+)/i)?.[1] || "";
+      const expectedPrefix = feed.replace(/\.atom$/, "/tag/");
       if (!tag || !url.startsWith(expectedPrefix)) continue;
       return {
         tag: decodeURIComponent(tag),
