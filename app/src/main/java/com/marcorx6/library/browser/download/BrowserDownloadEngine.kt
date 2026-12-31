@@ -39,7 +39,7 @@ internal class BrowserDownloadEngine(context: Context) {
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
 
             safeHeader(request.userAgent)?.let { builder.addRequestHeader("User-Agent", it) }
-            safeReferrer(request.referrer)?.let { builder.addRequestHeader("Referer", it) }
+            safeReferrer(request.referrer, safeUrl)?.let { builder.addRequestHeader("Referer", it) }
             CookieManager.getInstance().getCookie(safeUrl)
                 ?.let(::safeCookieHeader)
                 ?.let { builder.addRequestHeader("Cookie", it) }
@@ -70,10 +70,26 @@ internal class BrowserDownloadEngine(context: Context) {
 
         private fun isHeaderControl(char: Char): Boolean = char.code < 0x20 || char.code == 0x7f
 
-        internal fun safeReferrer(value: String?): String? {
+        internal fun safeReferrer(value: String?, destinationUrl: String? = null): String? {
             val candidate = safeHeader(value) ?: return null
             val decision = BrowserRequestPolicy.evaluate(candidate, allowHttpUpgrade = false)
-            return candidate.takeIf { decision.allowed }
+            if (!decision.allowed) return null
+            if (destinationUrl.isNullOrBlank()) return candidate
+
+            val source = runCatching { Uri.parse(candidate) }.getOrNull() ?: return null
+            val destination = runCatching { Uri.parse(destinationUrl) }.getOrNull() ?: return null
+            val sameOrigin = source.scheme.equals(destination.scheme, true) &&
+                source.host.equals(destination.host, true) &&
+                effectivePort(source) == effectivePort(destination)
+            // Do not leak path/query tokens to a different origin.
+            return if (sameOrigin) candidate else "${source.scheme}://${source.encodedAuthority}/"
+        }
+
+        private fun effectivePort(uri: Uri): Int = when {
+            uri.port >= 0 -> uri.port
+            uri.scheme.equals("https", true) -> 443
+            uri.scheme.equals("http", true) -> 80
+            else -> -1
         }
 
         private fun isSafeMimeType(value: String): Boolean =
