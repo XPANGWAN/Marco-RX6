@@ -16,46 +16,65 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class BrowserFilterListRepository(
     context: Context,
     private val engine: BrowserAdBlockEngine
-) {
+) : AutoCloseable {
     private val cacheDirectory = File(context.applicationContext.filesDir, "browser-filters")
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "marco-browser-filters").apply { isDaemon = true }
     }
     private val started = AtomicBoolean(false)
+    private val closed = AtomicBoolean(false)
+
+    @Volatile
+    private var activeConnection: HttpURLConnection? = null
 
     fun start() {
-        if (!started.compareAndSet(false, true)) return
-        executor.execute {
-            try {
-                val cached = SOURCES.flatMap { readCache(it.cacheName) }
-                if (cached.isNotEmpty()) engine.replaceFilters(cached)
+        if (closed.get() || !started.compareAndSet(false, true)) return
+        try {
+            executor.execute {
+                try {
+                    if (closed.get()) return@execute
+                    val cached = SOURCES.flatMap { readCache(it.cacheName) }
+                    if (!closed.get() && cached.isNotEmpty()) engine.replaceFilters(cached)
 
-                val merged = mutableListOf<String>()
-                SOURCES.forEach { source ->
-                    val cache = File(cacheDirectory, source.cacheName)
-                    val fresh = cache.isFile &&
-                        System.currentTimeMillis() - cache.lastModified() < REFRESH_INTERVAL_MS
-                    if (fresh) {
-                        merged += readCache(source.cacheName)
-                    } else {
-                        val downloaded = runCatching { download(source.url) }.getOrNull()
-                        if (downloaded != null && parseSupportedLines(downloaded).isNotEmpty() &&
-                            writeCache(source.cacheName, downloaded)
-                        ) {
-                            merged += parseSupportedLines(downloaded)
-                        } else {
+                    val merged = mutableListOf<String>()
+                    SOURCES.forEach { source ->
+                        if (closed.get()) return@forEach
+                        val cache = File(cacheDirectory, source.cacheName)
+                        val fresh = cache.isFile &&
+                            System.currentTimeMillis() - cache.lastModified() < REFRESH_INTERVAL_MS
+                        if (fresh) {
                             merged += readCache(source.cacheName)
+                        } else {
+                            val downloaded = runCatching { download(source.url) }.getOrNull()
+                            if (!closed.get() && downloaded != null &&
+                                parseSupportedLines(downloaded).isNotEmpty() &&
+                                writeCache(source.cacheName, downloaded)
+                            ) {
+                                merged += parseSupportedLines(downloaded)
+                            } else if (!closed.get()) {
+                                merged += readCache(source.cacheName)
+                            }
                         }
                     }
+                    if (!closed.get() && merged.isNotEmpty()) engine.replaceFilters(merged)
+                } finally {
+                    if (!closed.get()) executor.shutdown()
                 }
-                if (merged.isNotEmpty()) engine.replaceFilters(merged)
-            } finally {
-                executor.shutdown()
             }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // close() won the race with start(); no background work may be restarted.
         }
     }
 
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        activeConnection?.disconnect()
+        activeConnection = null
+        executor.shutdownNow()
+    }
+
     private fun readCache(name: String): List<String> {
+        if (closed.get()) return emptyList()
         val file = File(cacheDirectory, name)
         if (!file.isFile || file.length() !in 1..MAX_LIST_BYTES.toLong()) return emptyList()
         return runCatching { parseSupportedLines(file.readText(Charsets.UTF_8)) }
@@ -63,12 +82,13 @@ internal class BrowserFilterListRepository(
     }
 
     private fun writeCache(name: String, contents: String): Boolean = runCatching {
-        if (contents.toByteArray(Charsets.UTF_8).size > MAX_LIST_BYTES) return false
+        if (closed.get() || contents.toByteArray(Charsets.UTF_8).size > MAX_LIST_BYTES) return false
         if (!cacheDirectory.exists() && !cacheDirectory.mkdirs()) return false
+        if (closed.get()) return false
         val target = File(cacheDirectory, name)
         val temporary = File(cacheDirectory, "$name.tmp")
         temporary.writeText(contents, Charsets.UTF_8)
-        if (temporary.length() !in 1..MAX_LIST_BYTES.toLong()) {
+        if (closed.get() || temporary.length() !in 1..MAX_LIST_BYTES.toLong()) {
             temporary.delete()
             return false
         }
@@ -82,6 +102,7 @@ internal class BrowserFilterListRepository(
     private fun download(source: String): String {
         var current = URI(source)
         for (redirectCount in 0..MAX_REDIRECTS) {
+            check(!closed.get()) { "Filter repository is closed" }
             require(isAllowedSource(current)) { "Untrusted filter-list URL" }
             val connection = (URL(current.toASCIIString()).openConnection() as HttpURLConnection).apply {
                 connectTimeout = CONNECT_TIMEOUT_MS
@@ -91,7 +112,9 @@ internal class BrowserFilterListRepository(
                 setRequestProperty("User-Agent", "MARCO-RX6-Browser/1.0")
                 setRequestProperty("Accept", "text/plain,*/*;q=0.5")
             }
+            activeConnection = connection
             try {
+                check(!closed.get()) { "Filter repository is closed" }
                 val status = connection.responseCode
                 if (status in 300..399) {
                     check(redirectCount < MAX_REDIRECTS) { "Too many filter-list redirects" }
@@ -108,6 +131,7 @@ internal class BrowserFilterListRepository(
                     val buffer = ByteArray(16 * 1024)
                     var total = 0
                     while (true) {
+                        check(!closed.get()) { "Filter repository is closed" }
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
@@ -121,8 +145,10 @@ internal class BrowserFilterListRepository(
                     "Filter source returned HTML"
                 }
                 check(parseSupportedLines(body).isNotEmpty()) { "No supported filter rules found" }
+                check(!closed.get()) { "Filter repository is closed" }
                 return body
             } finally {
+                if (activeConnection === connection) activeConnection = null
                 connection.disconnect()
             }
         }
