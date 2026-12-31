@@ -409,7 +409,8 @@ class LanguageTranslatorTest {
             "تأكيد الحذف",
             "سيتم حذف المجلد وجميع محتوياته من الجهاز.",
             "سيتم حذف الملف من الجهاز.",
-            "موافق"
+            "موافق",
+            "اسم المجلد"
         )
         labels.forEach { source ->
             listOf("en", "fr", "es").forEach { language ->
