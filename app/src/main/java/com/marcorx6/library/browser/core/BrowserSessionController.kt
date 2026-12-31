@@ -134,10 +134,10 @@ internal class BrowserSessionController(
 
             override fun onCloseWindow(window: WebView) {
                 if (!closed.get()) {
-                    // UI owns detaching the view and removing its tab before destruction.
-                    runCatching { onPopupClosed(window) }.onFailure {
-                        runCatching { engine.destroy(window) }
-                    }
+                    // UI owns detaching, unregistering and destroying the popup exactly once.
+                    // Avoid a fallback destroy here: the callback may already have destroyed it
+                    // before a later UI notification throws.
+                    runCatching { onPopupClosed(window) }
                 }
             }
 
