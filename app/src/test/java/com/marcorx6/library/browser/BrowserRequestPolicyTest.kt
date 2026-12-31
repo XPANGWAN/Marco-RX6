@@ -27,7 +27,18 @@ class BrowserRequestPolicyTest {
 
     @Test fun rejectsUnsupportedSchemesAndCredentials() {
         assertFalse(BrowserRequestPolicy.evaluate("file:///sdcard/a.pkg").allowed)
+        assertFalse(BrowserRequestPolicy.evaluate("content://com.example.provider/item").allowed)
+        assertFalse(BrowserRequestPolicy.evaluate("javascript:alert(1)").allowed)
+        assertFalse(BrowserRequestPolicy.evaluate("data:text/html,hello").allowed)
         assertFalse(BrowserRequestPolicy.evaluate("https://user:pass@example.com/").allowed)
+    }
+
+    @Test fun appliesTheSamePolicyToEmbeddedFrameDestinations() {
+        // The policy is deliberately context-independent: iframe destinations
+        // must not receive a more permissive scheme/host policy than top-level URLs.
+        assertFalse(BrowserRequestPolicy.evaluate("http://127.0.0.1:8080/frame").allowed)
+        assertFalse(BrowserRequestPolicy.evaluate("file:///sdcard/private.html").allowed)
+        assertTrue(BrowserRequestPolicy.evaluate("https://cdn.example.com/frame").allowed)
     }
 
     @Test fun rejectsLoopbackAndLocalDestinations() {
