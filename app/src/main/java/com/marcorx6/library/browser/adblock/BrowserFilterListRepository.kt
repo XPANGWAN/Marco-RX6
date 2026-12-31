@@ -108,7 +108,7 @@ internal class BrowserFilterListRepository(
                 }
                 check(status == HttpURLConnection.HTTP_OK) { "Filter-list HTTP $status" }
                 val declaredLength = connection.contentLengthLong
-                check(declaredLength <= MAX_LIST_BYTES) { "Filter list exceeds size limit" }
+                check(isWithinSizeLimit(declaredLength)) { "Filter list exceeds size limit" }
                 val output = ByteArrayOutputStream()
                 connection.inputStream.use { input ->
                     val buffer = ByteArray(16 * 1024)
@@ -133,14 +133,6 @@ internal class BrowserFilterListRepository(
         error("Could not download filter list")
     }
 
-    private fun isAllowedSource(uri: URI): Boolean {
-        val host = uri.host?.lowercase() ?: return false
-        return uri.scheme.equals("https", ignoreCase = true) &&
-            host in TRUSTED_HOSTS &&
-            uri.userInfo == null &&
-            uri.port in listOf(-1, 443)
-    }
-
     internal companion object {
         private const val REFRESH_INTERVAL_MS = 24L * 60L * 60L * 1000L
         private const val CONNECT_TIMEOUT_MS = 10_000
@@ -148,6 +140,16 @@ internal class BrowserFilterListRepository(
         private const val MAX_LIST_BYTES = 8 * 1024 * 1024
         private const val MAX_REDIRECTS = 3
         private val TRUSTED_HOSTS = setOf("easylist.to", "easylist-downloads.adblockplus.org")
+
+        internal fun isAllowedSource(uri: URI): Boolean {
+            val host = uri.host?.lowercase() ?: return false
+            return uri.scheme.equals("https", ignoreCase = true) &&
+                host in TRUSTED_HOSTS &&
+                uri.userInfo == null &&
+                uri.port in listOf(-1, 443)
+        }
+
+        internal fun isWithinSizeLimit(size: Long): Boolean = size < 0 || size <= MAX_LIST_BYTES
 
         private data class Source(val url: String, val cacheName: String)
 
