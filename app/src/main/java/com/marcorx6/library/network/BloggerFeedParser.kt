@@ -81,8 +81,8 @@ internal object BloggerFeedParser {
 
     internal fun extractBloggerPostId(entry: JSONObject): String =
         entry.optJSONObject("id")
-            ?.optString("\\$t", "")
-            ?.let { Regex("post-(\\\\d+)").find(it)?.groupValues?.getOrNull(1).orEmpty() }
+            ?.optString("\$t", "")
+            ?.let { Regex("post-(\\d+)").find(it)?.groupValues?.getOrNull(1).orEmpty() }
             .orEmpty()
 
     fun findPostUrl(entry: JSONObject): String {
