@@ -6,7 +6,8 @@ DownloadPageDialog, LocalBrowserAdBlocker, DownloadSourceResolver or DownloadRep
 - core: renderer boundary, HTTP(S)-only navigation policy for top-level and embedded frames, filtered ad redirects/popup destinations, popup lifecycle and tab state.
 - adblock: atomic filter snapshots, domain exceptions, hosts-file entries and built-in host rules.
 - filter lists: EasyList and EasyPrivacy are fetched over HTTPS from allowlisted hosts, cached in `filesDir/browser-filters`, loaded off the UI thread, and refreshed after 24 hours. Redirects are manually checked, each list is capped at 8 MiB, and cache writes use a temporary file before replacement.
-- download: independent Android background transfer queue with cookie, user-agent and referrer propagation.
+- download: independent Android background transfer queue with bounded, control-character-free cookie/user-agent/referrer headers and safe filename handling.
+- destination policy: rejects loopback, link-local, private, carrier-grade NAT, unique-local IPv6 and multicast IP literals. This is a literal-address guard, not DNS-rebinding protection; hostnames are not resolved by this synchronous policy.
 
 The filter parser supports a bounded network-rule subset: domain anchors, URL path patterns,
 `*` wildcards, `^` separators, supported `$domain=` scopes, exceptions and hosts-file entries.
