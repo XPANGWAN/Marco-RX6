@@ -4,6 +4,7 @@ import com.marcorx6.library.browser.adblock.BrowserFilterListRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.URI
 
 class BrowserFilterListRepositoryTest {
     @Test fun keepsSupportedDomainAndHostsRulesOnly() {
@@ -30,6 +31,21 @@ class BrowserFilterListRepositoryTest {
             ),
             parsed
         )
+    }
+
+    @Test fun acceptsOnlyTrustedHttpsFilterSources() {
+        assertTrue(BrowserFilterListRepository.isAllowedSource(URI("https://easylist.to/easylist/easylist.txt")))
+        assertTrue(BrowserFilterListRepository.isAllowedSource(URI("https://easylist-downloads.adblockplus.org/easylist.txt")))
+        assertTrue(!BrowserFilterListRepository.isAllowedSource(URI("http://easylist.to/easylist/easylist.txt")))
+        assertTrue(!BrowserFilterListRepository.isAllowedSource(URI("https://evil.example/easylist.txt")))
+        assertTrue(!BrowserFilterListRepository.isAllowedSource(URI("https://easylist.to.evil.example/list.txt")))
+        assertTrue(!BrowserFilterListRepository.isAllowedSource(URI("https://user@easylist.to/list.txt")))
+    }
+
+    @Test fun enforcesDeclaredListSizeLimitAndAllowsUnknownLength() {
+        assertTrue(BrowserFilterListRepository.isWithinSizeLimit(-1L))
+        assertTrue(BrowserFilterListRepository.isWithinSizeLimit(8L * 1024L * 1024L))
+        assertTrue(!BrowserFilterListRepository.isWithinSizeLimit(8L * 1024L * 1024L + 1L))
     }
 
     @Test fun ignoresBlankCommentsAndOverlongLines() {
