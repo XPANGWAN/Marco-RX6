@@ -1186,6 +1186,13 @@ internal class DownloadPageDialog(
                             return true
                         }
                         override fun onPageStarted(popupView: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            val popupHost = Uri.parse(url).host.orEmpty().lowercase()
+                            val popupNeedsThirdPartyCookies =
+                                popupHost == "akirabox.to" || popupHost.endsWith(".akirabox.to")
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(
+                                popupView,
+                                popupNeedsThirdPartyCookies
+                            )
                             if (url.startsWith("https://", ignoreCase = true)) {
                                 webView.loadUrl(url)
                                 activePopupWebViews.remove(popupView)
