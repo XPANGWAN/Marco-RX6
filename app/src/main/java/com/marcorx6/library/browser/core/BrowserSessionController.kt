@@ -21,7 +21,7 @@ internal class BrowserSessionController(
     private val downloads: BrowserDownloadEngine,
     private val onDownloadQueued: (Long) -> Unit,
     private val onDownloadRejected: (String) -> Unit,
-    private val onPopupCreated: (WebView) -> Unit,
+    private val onPopupCreated: (WebView) -> Boolean,
     private val onPopupClosed: (WebView) -> Unit,
     private val onPageStateChanged: (WebView, String?, String?, Boolean?) -> Unit = { _, _, _, _ -> },
     private val onPageProgressChanged: (WebView, Int) -> Unit = { _, _ -> }
@@ -115,6 +115,12 @@ internal class BrowserSessionController(
                 val popup = engine.createView(view.context)
                 attach(popup)
                 if (closed.get()) return false
+                // Do not hand an unregistered popup to Chromium when the tab
+                // registry has reached its limit or the UI rejects the window.
+                if (!onPopupCreated(popup)) {
+                    engine.destroy(popup)
+                    return false
+                }
                 transport.webView = popup
                 onPopupCreated(popup)
                 resultMsg.sendToTarget()
