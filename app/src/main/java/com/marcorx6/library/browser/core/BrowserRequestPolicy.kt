@@ -28,6 +28,9 @@ internal object BrowserRequestPolicy {
             val literal = host.removePrefix("[").removeSuffix("]")
             runCatching { InetAddress.getByName(literal) }.getOrNull()
         } else null
+        if (isIpLiteral && address == null) {
+            return Decision(false, reason = "عنوان IP غير صالح")
+        }
         if (address != null && isNonPublicAddress(address)) {
             return Decision(false, reason = "تم حظر عناوين الشبكات الخاصة")
         }
