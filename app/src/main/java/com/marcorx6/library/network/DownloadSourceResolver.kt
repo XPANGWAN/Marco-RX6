@@ -32,12 +32,15 @@ internal object DownloadSourceResolver {
     }
 
     /** External HTTPS pages are valid retry sources after WebView captured a file URL. */
-    fun isExternalRetryPageUrl(rawUrl: String): Boolean {
+    fun isExternalRetryPageUrl(
+        rawUrl: String,
+        officialHostOverride: String? = com.marcorx6.library.security.NativeSecurityConfig.officialHost()
+    ): Boolean {
         val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.userInfo != null) return false
         val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
         if (host.isBlank() || !SecureUrlPolicy.isAllowedDownloadUrl(rawUrl)) return false
-        val officialHost = com.marcorx6.library.security.NativeSecurityConfig.officialHost()
+        val officialHost = officialHostOverride
             ?.lowercase(Locale.ROOT)
             ?.trim()
             .orEmpty()
