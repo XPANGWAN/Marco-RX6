@@ -1,9 +1,16 @@
 name: Verify MARCO RX6 Cloudflare push worker
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "cloudflare/marco-rx6-notifications/**"
+      - ".github/workflows/verify-cloudflare-push.yml"
   push:
     branches:
       - feature/notifications-rebuild
+      - release/automated-publishing-2026-12-31
     paths:
       - "cloudflare/marco-rx6-notifications/**"
       - ".github/workflows/verify-cloudflare-push.yml"
