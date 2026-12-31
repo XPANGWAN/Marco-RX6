@@ -1,0 +1,296 @@
+package com.marcorx6.library.ui
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.text.InputType
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import android.webkit.WebView
+import com.marcorx6.library.R
+import com.marcorx6.library.browser.adblock.BrowserAdBlockEngine
+import com.marcorx6.library.browser.core.AndroidChromiumBrowserEngine
+import com.marcorx6.library.browser.core.BrowserSessionController
+import com.marcorx6.library.browser.core.BrowserTabRegistry
+import com.marcorx6.library.browser.download.BrowserDownloadEngine
+
+/**
+ * New browser workspace UI. Kept separate from DownloadPageDialog until the
+ * rebuilt engine and real-device compatibility tests are complete.
+ */
+internal class BrowserWorkspaceDialog(
+    private val activity: Activity,
+    private val translate: (String) -> String,
+    private val onOpenDownloads: () -> Unit = {}
+) {
+    fun show(startUrl: String) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        fun dp(value: Int): Int = (value * activity.resources.displayMetrics.density).toInt()
+
+        val appearance = AppearancePreferencesStore.appearance(activity)
+        val dark = AppearancePreferencesStore.isDarkMode(appearance)
+        val accentId = appearance.getString(AccentPalette.PREFERENCE_KEY, AccentPalette.DEFAULT_ID)
+            ?: AccentPalette.DEFAULT_ID
+        val accent = AccentPalette.color(accentId)
+        val foreground = if (dark) Color.rgb(241, 244, 249) else Color.rgb(25, 29, 36)
+        val muted = if (dark) Color.rgb(166, 174, 186) else Color.rgb(91, 98, 110)
+        val surface = if (dark) Color.rgb(25, 29, 36) else Color.WHITE
+
+        val dialog = Dialog(activity)
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(10))
+            background = MaterialGlassSurface.drawable(::dp, dark, accent, 0, 0.92f)
+        }
+        val title = TextView(activity).apply {
+            text = "MARCO RX6  /  " + translate("المتصفح")
+            textSize = 12f
+            letterSpacing = 0.08f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(foreground)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), 0, dp(5), dp(8))
+        }
+        root.addView(title, LinearLayout.LayoutParams(-1, dp(34)))
+
+        val toolbar = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        root.addView(toolbar, LinearLayout.LayoutParams(-1, dp(48)))
+
+        val addressRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            background = GradientDrawable().apply {
+                setColor(surface)
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), if (dark) Color.rgb(70, 78, 91) else Color.rgb(210, 216, 225))
+            }
+        }
+        val address = EditText(activity).apply {
+            hint = translate("أدخل رابط الموقع")
+            textSize = 14f
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_GO
+            setTextColor(foreground)
+            setHintTextColor(muted)
+            setPadding(dp(12), 0, dp(8), 0)
+            background = null
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        addressRow.addView(address, LinearLayout.LayoutParams(0, -1, 1f))
+        root.addView(addressRow, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(8)
+            bottomMargin = dp(8)
+        })
+
+        val pageHost = FrameLayout(activity).apply {
+            setBackgroundColor(if (dark) Color.rgb(9, 11, 15) else Color.rgb(248, 249, 251))
+        }
+        root.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val navigation = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        root.addView(navigation, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(8) })
+
+        val engine = AndroidChromiumBrowserEngine()
+        val adBlock = BrowserAdBlockEngine()
+        val downloads = BrowserDownloadEngine(activity)
+        val registry = BrowserTabRegistry(maxTabs = 12)
+        val views = LinkedHashMap<String, WebView>()
+        lateinit var session: BrowserSessionController
+
+        fun activeView(): WebView? = registry.activeTabId()?.let(views::get)
+
+        fun renderActiveTab() {
+            val active = activeView() ?: return
+            (active.parent as? android.view.ViewGroup)?.removeView(active)
+            pageHost.removeAllViews()
+            pageHost.addView(active, FrameLayout.LayoutParams(-1, -1))
+            address.setText(active.url.orEmpty())
+        }
+
+        fun createTab(url: String, openerId: String? = null, alreadyAttached: WebView? = null) {
+            val result = registry.add(openerId = openerId)
+            val tab = (result as? BrowserTabRegistry.Result.Added)?.tab
+            if (tab == null) {
+                Toast.makeText(activity, translate("تم الوصول إلى الحد الأقصى من التبويبات"), Toast.LENGTH_SHORT).show()
+                alreadyAttached?.let(engine::destroy)
+                return
+            }
+            val view = alreadyAttached ?: engine.createView(activity)
+            views[tab.id] = view
+            if (alreadyAttached == null) session.attach(view)
+            renderActiveTab()
+            if (url != "about:blank") {
+                val decision = engine.load(view, url)
+                if (!decision.allowed) {
+                    Toast.makeText(activity, translate(decision.reason ?: "الرابط غير صالح أو غير آمن"), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        session = BrowserSessionController(
+            engine = engine,
+            adBlock = adBlock,
+            downloads = downloads,
+            onDownloadQueued = {
+                Toast.makeText(activity, translate("تمت إضافة الملف إلى التنزيلات"), Toast.LENGTH_LONG).show()
+            },
+            onDownloadRejected = { message ->
+                Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+            },
+            onPopupCreated = { popup ->
+                createTab("about:blank", registry.activeTabId(), popup)
+            },
+            onPopupClosed = { popup ->
+                val id = views.entries.firstOrNull { it.value === popup }?.key
+                if (id != null) {
+                    registry.close(id)
+                    views.remove(id)
+                }
+                engine.destroy(popup)
+                renderActiveTab()
+            }
+        )
+
+        fun navigate(raw: String) {
+            val value = raw.trim()
+            if (value.isEmpty()) return
+            val candidate = if (value.contains("://")) value else "https://$value"
+            val view = activeView() ?: return
+            val decision = engine.load(view, candidate)
+            if (!decision.allowed) {
+                Toast.makeText(activity, translate(decision.reason ?: "الرابط غير صالح أو غير آمن"), Toast.LENGTH_LONG).show()
+            } else {
+                address.setText(decision.normalizedUrl.orEmpty())
+                address.clearFocus()
+                val imm = activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+                    as? android.view.inputmethod.InputMethodManager
+                imm?.hideSoftInputFromWindow(address.windowToken, 0)
+            }
+        }
+
+        fun iconButton(icon: Int, description: String, parent: LinearLayout, action: () -> Unit) {
+            val button = ImageButton(activity).apply {
+                setImageResource(icon)
+                imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = translate(description)
+                background = MaterialGlassSurface.drawable(::dp, dark, accent, 13, 0.78f)
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                isFocusable = true
+                setOnClickListener { action() }
+            }
+            parent.addView(button, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            })
+        }
+
+        iconButton(R.drawable.ic_action_back, "رجوع", toolbar) {
+            activeView()?.let { if (it.canGoBack()) it.goBack() }
+        }
+        iconButton(R.drawable.ic_action_forward, "تقدم", toolbar) {
+            activeView()?.let { if (it.canGoForward()) it.goForward() }
+        }
+        iconButton(R.drawable.ic_action_refresh, "تحديث", toolbar) {
+            activeView()?.reload()
+        }
+        iconButton(R.drawable.ic_action_tabs, "التبويبات", toolbar) {
+            val tabs = registry.snapshot()
+            val labels = tabs.mapIndexed { index, tab ->
+                (if (tab.id == registry.activeTabId()) "● " else "") +
+                    (tab.title.ifBlank { translate("تبويب") + " " + (index + 1) }) +
+                    "\n" + tab.url
+            }.toMutableList()
+            labels.add(translate("+ تبويب جديد"))
+            AlertDialog.Builder(activity)
+                .setTitle(translate("التبويبات المفتوحة") + " (" + tabs.size + "/12)")
+                .setItems(labels.toTypedArray()) { _, which ->
+                    if (which == tabs.size) {
+                        createTab("about:blank")
+                    } else {
+                        tabs.getOrNull(which)?.let { registry.select(it.id); renderActiveTab() }
+                    }
+                }
+                .setNegativeButton(translate("إغلاق"), null)
+                .show()
+        }
+        iconButton(R.drawable.ic_action_download, "التنزيلات", toolbar, onOpenDownloads)
+        iconButton(R.drawable.ic_action_close, "إغلاق", toolbar) { dialog.dismiss() }
+
+        address.setOnEditorActionListener { _, actionId, event ->
+            if (actionId == EditorInfo.IME_ACTION_GO ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP)
+            ) {
+                navigate(address.text.toString())
+                true
+            } else false
+        }
+
+        iconButton(R.drawable.ic_action_back, "رجوع", navigation) {
+            activeView()?.let { if (it.canGoBack()) it.goBack() }
+        }
+        iconButton(R.drawable.ic_action_forward, "تقدم", navigation) {
+            activeView()?.let { if (it.canGoForward()) it.goForward() }
+        }
+        iconButton(R.drawable.ic_action_refresh, "تحديث", navigation) {
+            activeView()?.reload()
+        }
+        iconButton(R.drawable.ic_action_tabs, "تبويب جديد", navigation) {
+            createTab("about:blank")
+        }
+
+        registry.addListener { tabs, activeId ->
+            title.text = "MARCO RX6  /  " + translate("المتصفح") + "  ·  " + tabs.size + "/12"
+            if (tabs.none { it.id == activeId }) pageHost.removeAllViews()
+        }
+
+        dialog.setContentView(root)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes = attributes.apply {
+                width = WindowManager.LayoutParams.MATCH_PARENT
+                height = WindowManager.LayoutParams.MATCH_PARENT
+                dimAmount = 0.28f
+            }
+        }
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                val current = activeView()
+                if (current?.canGoBack() == true) current.goBack() else dialog.dismiss()
+                true
+            } else false
+        }
+        dialog.setOnDismissListener {
+            views.values.toList().forEach(engine::destroy)
+            views.clear()
+            pageHost.removeAllViews()
+        }
+        createTab(startUrl)
+        dialog.show()
+        dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+    }
+}
