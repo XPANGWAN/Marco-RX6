@@ -587,7 +587,7 @@ internal class DownloadPageDialog(
             val providerLanding =
                 (host == "drive.google.com" || host == "docs.google.com") &&
                     (path.contains("/file/d/") || (path.endsWith("/uc") && uri.getQueryParameter("id") != null))
-            return knownExtension || DownloadSourceResolver.isDirectDownloadEndpointUrl(url) || downloadFlag || downloadPath || providerLanding
+            return knownExtension || com.marcorx6.library.network.DownloadSourceResolver.isDirectDownloadEndpointUrl(url) || downloadFlag || downloadPath || providerLanding
         }
 
         val candidateUrls = mutableSetOf<String>()
