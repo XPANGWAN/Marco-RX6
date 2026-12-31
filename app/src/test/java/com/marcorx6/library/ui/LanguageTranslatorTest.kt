@@ -911,4 +911,27 @@ class LanguageTranslatorTest {
     }
 
 
+    @Test
+    fun translatesRemainingLibraryNavigationLabelsIntoAllFourLanguages() {
+        val cases = mapOf(
+            "اختر المنصة لعرض ألعابها مباشرة" to listOf(
+                "Choose a platform to view its games directly",
+                "Choisissez une plateforme pour afficher directement ses jeux",
+                "Elige una plataforma para ver sus juegos directamente"
+            ),
+            "عرض جميع الألعاب" to listOf(
+                "View all games",
+                "Afficher tous les jeux",
+                "Ver todos los juegos"
+            )
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+
 }
