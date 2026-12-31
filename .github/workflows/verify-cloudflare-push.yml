@@ -31,6 +31,8 @@ jobs:
           node-version: "24"
       - name: Validate Worker JavaScript syntax
         run: node --check cloudflare/marco-rx6-notifications/worker.js
+      - name: Run notification Worker regression tests
+        run: npm test --prefix cloudflare/marco-rx6-notifications
       - name: Verify deployment configuration
         shell: bash
         run: |
