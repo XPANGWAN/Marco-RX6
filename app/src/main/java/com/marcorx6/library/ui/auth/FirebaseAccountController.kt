@@ -2427,7 +2427,7 @@ internal class FirebaseAccountController(
         userDocuments.isFollowing(currentUser.uid, targetUid).addOnSuccessListener { initialFollowing ->
             var followingState = initialFollowing
             fun updateLabel() {
-                followButton.text = translate(if (followingState) "تتابعه" else "متابعة")
+                followButton.text = translate(if (followingState) "تتابعه" else "متابعة المستخدم")
                 val followIcon = if (followingState) {
                     com.marcorx6.library.R.drawable.ic_action_check
                 } else {
