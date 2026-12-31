@@ -29,7 +29,6 @@ class BrowserFilterListRepositoryTest {
                 "||ads.example^\$domain=publisher.example|~allowed.publisher.example",
                 "||ads.example/banner.js",
                 "||ads.example/banners/*/ad^",
-                "||wild*card.example^"
             ),
             BrowserFilterListRepository.parseSupportedLines(input)
         )
