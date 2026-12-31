@@ -24,10 +24,10 @@ internal class BrowserDownloadEngine(context: Context) {
 
     fun enqueue(request: DownloadRequest): EnqueueResult {
         val decision = BrowserRequestPolicy.evaluate(request.url, allowHttpUpgrade = false)
-        if (!decision.allowed) return EnqueueResult(null, decision.reason ?: "Invalid download URL")
-        val safeUrl = decision.normalizedUrl ?: return EnqueueResult(null, "Invalid download URL")
+        if (!decision.allowed) return EnqueueResult(null, decision.reason ?: "رابط التنزيل غير صالح")
+        val safeUrl = decision.normalizedUrl ?: return EnqueueResult(null, "رابط التنزيل غير صالح")
         val filename = safeFilename(URLUtil.guessFileName(safeUrl, request.contentDisposition, request.mimeType))
-        if (manager == null) return EnqueueResult(null, "Android download service is unavailable")
+        if (manager == null) return EnqueueResult(null, "خدمة التنزيل في Android غير متاحة")
 
         return runCatching {
             val builder = DownloadManager.Request(Uri.parse(safeUrl))
@@ -45,7 +45,7 @@ internal class BrowserDownloadEngine(context: Context) {
                 ?.let { builder.addRequestHeader("Cookie", it) }
             request.mimeType?.trim()?.takeIf(::isSafeMimeType)?.let(builder::setMimeType)
             EnqueueResult(manager.enqueue(builder))
-        }.getOrElse { EnqueueResult(null, it.message ?: "Download could not be queued") }
+        }.getOrElse { EnqueueResult(null, it.message ?: "تعذرت إضافة التنزيل إلى القائمة") }
     }
 
     internal companion object {
