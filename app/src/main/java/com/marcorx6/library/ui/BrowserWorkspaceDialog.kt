@@ -37,7 +37,8 @@ import com.marcorx6.library.browser.download.BrowserDownloadEngine
 internal class BrowserWorkspaceDialog(
     private val activity: Activity,
     private val translate: (String) -> String,
-    private val onOpenDownloads: () -> Unit = {}
+    private val onOpenDownloads: () -> Unit = {},
+    private val onDownload: ((String, String, String?, String?, String?, String?) -> Unit)? = null
 ) {
     fun show(startUrl: String) {
         if (activity.isFinishing || activity.isDestroyed) return
@@ -192,6 +193,18 @@ internal class BrowserWorkspaceDialog(
             },
             onDownloadRejected = { message ->
                 Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+            },
+            onDownloadRequested = onDownload?.let { callback ->
+                { request, pageTitle ->
+                    callback(
+                        request.url,
+                        pageTitle.orEmpty(),
+                        request.userAgent,
+                        request.contentDisposition,
+                        request.mimeType,
+                        request.referrer
+                    )
+                }
             },
             onPopupCreated = { popup ->
                 createTab("about:blank", registry.activeTabId(), popup)
