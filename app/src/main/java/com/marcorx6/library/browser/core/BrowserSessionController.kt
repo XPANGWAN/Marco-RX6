@@ -9,6 +9,8 @@ import com.marcorx6.library.browser.adblock.BrowserAdBlockEngine
 import com.marcorx6.library.browser.adblock.BrowserFilterListRepository
 import com.marcorx6.library.browser.download.BrowserDownloadEngine
 import java.io.ByteArrayInputStream
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -28,6 +30,14 @@ internal class BrowserSessionController(
 ) : AutoCloseable {
     private var filterListRepository: BrowserFilterListRepository? = null
     private val closed = AtomicBoolean(false)
+    // WebChromeClient may report a popup close after another rejection/teardown path.
+    // Track WebView identity so UI cleanup and WebView.destroy() happen only once.
+    private val closedPopups = Collections.newSetFromMap(IdentityHashMap<WebView, Boolean>())
+
+    private fun closePopupOnce(view: WebView) {
+        val firstClose = synchronized(closedPopups) { closedPopups.add(view) }
+        if (firstClose) runCatching { onPopupClosed(view) }
+    }
 
     fun attach(view: WebView) {
         check(!closed.get()) { "Browser session is closed" }
@@ -123,12 +133,11 @@ internal class BrowserSessionController(
                 // Callback failures are treated as a rejected popup, not a browser crash.
                 val accepted = runCatching { onPopupCreated(popup) }.getOrDefault(false)
                 if (!accepted) {
-                    val cleanedByUi = runCatching { onPopupClosed(popup) }.isSuccess
-                    if (!cleanedByUi) runCatching { engine.destroy(popup) }
+                    closePopupOnce(popup)
                     return false
                 }
                 if (closed.get()) {
-                    runCatching { onPopupClosed(popup) }
+                    closePopupOnce(popup)
                     return false
                 }
                 transport.webView = popup
@@ -141,7 +150,7 @@ internal class BrowserSessionController(
                     // UI owns detaching, unregistering and destroying the popup exactly once.
                     // Avoid a fallback destroy here: the callback may already have destroyed it
                     // before a later UI notification throws.
-                    runCatching { onPopupClosed(window) }
+                    closePopupOnce(window)
                 }
             }
 
@@ -175,5 +184,6 @@ internal class BrowserSessionController(
         if (!closed.compareAndSet(false, true)) return
         filterListRepository?.close()
         filterListRepository = null
+        synchronized(closedPopups) { closedPopups.clear() }
     }
 }
