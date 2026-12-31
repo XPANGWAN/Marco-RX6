@@ -72,4 +72,22 @@ class BrowserAdBlockEngineTest {
         engine.replaceFilters(listOf("||ads.example^"))
         assertFalse(engine.shouldBlock("https://notads.example/a.js", "https://site.test/", false))
     }
+    @Test fun blocksAdRedirectsAndPopupDestinationsButKeepsOrdinarySites() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("||popads.net^", "||doubleclick.net^"))
+
+        assertTrue(engine.shouldBlockNavigation("https://popads.net/click", "https://publisher.test/article"))
+        assertTrue(engine.shouldBlockNavigation("https://sub.doubleclick.net/open", "about:blank"))
+        assertFalse(engine.shouldBlockNavigation("https://publisher.test/next", "https://publisher.test/article"))
+        assertFalse(engine.shouldBlockNavigation("https://cdn.publisher.test/file.pkg", "https://publisher.test/article"))
+    }
+
+    @Test fun navigationExceptionsOverridePopupAndRedirectRules() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("||ads.example^", "@@||safe.ads.example^"))
+
+        assertTrue(engine.shouldBlockNavigation("https://ads.example/landing", "https://publisher.test/"))
+        assertFalse(engine.shouldBlockNavigation("https://safe.ads.example/landing", "https://publisher.test/"))
+    }
+
 }
