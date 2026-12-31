@@ -1,9 +1,16 @@
 name: Verify MARCO RX6 Cloudflare push worker
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "cloudflare/marco-rx6-notifications/**"
+      - ".github/workflows/verify-cloudflare-push.yml"
   push:
     branches:
       - feature/notifications-rebuild
+      - release/automated-publishing-2026-12-31
     paths:
       - "cloudflare/marco-rx6-notifications/**"
       - ".github/workflows/verify-cloudflare-push.yml"
@@ -24,6 +31,8 @@ jobs:
           node-version: "24"
       - name: Validate Worker JavaScript syntax
         run: node --check cloudflare/marco-rx6-notifications/worker.js
+      - name: Run notification Worker regression tests
+        run: npm test --prefix cloudflare/marco-rx6-notifications
       - name: Verify deployment configuration
         shell: bash
         run: |

@@ -361,6 +361,7 @@ Original project code, UI, artwork, and branding are protected by the [copyright
 - [ملاحظات الإصدارات](docs/)
 - [قائمة التحقق من جودة الإصدار](docs/RELEASE_QUALITY_CHECKLIST.md)
 - [سير عمل بناء Android](.github/workflows/build-apk.yml)
+- [Release publishing and repository migration](docs/RELEASE_PUBLISHING.md)
 - [سياسة الخصوصية](docs/privacy-policy.html)
 - [معلومات حذف الحساب](docs/delete-account.html)
 

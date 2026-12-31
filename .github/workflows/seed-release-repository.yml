@@ -1,0 +1,53 @@
+name: Seed MARCO RX6 releases repository
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source repository
+        uses: actions/checkout@v4
+
+      - name: Copy the latest stable release to the public releases repository
+        env:
+          GH_TOKEN: ${{ secrets.MARCO_RELEASES_TOKEN }}
+          SOURCE_REPO: XPANGWAN/Marco-RX6
+          TARGET_REPO: XPANGWAN/MARCO-RX6-RELEASES
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "Missing MARCO_RELEASES_TOKEN Actions secret." >&2; exit 1; }
+
+          RELEASE_JSON="$(gh release list --repo "$SOURCE_REPO" --limit 50 --json tagName,name,isDraft,isPrerelease | jq -c '[.[] | select(.isDraft == false and .isPrerelease == false)][0]')"
+          test "$RELEASE_JSON" != "null" || { echo "No stable source release found." >&2; exit 1; }
+
+          TAG="$(jq -r '.tagName' <<<"$RELEASE_JSON")"
+          TITLE="$(jq -r '.name' <<<"$RELEASE_JSON")"
+          if gh release view "$TAG" --repo "$TARGET_REPO" >/dev/null 2>&1; then
+            echo "$TAG already exists in $TARGET_REPO; nothing to seed."
+            exit 0
+          fi
+
+          ASSET_DIR="$RUNNER_TEMP/marco-rx6-release-seed"
+          mkdir -p "$ASSET_DIR"
+          gh release download "$TAG" --repo "$SOURCE_REPO" --dir "$ASSET_DIR"
+
+          for APK in app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-universal-release.apk; do
+            test -s "$ASSET_DIR/$APK" || { echo "Missing source APK asset: $APK" >&2; exit 1; }
+          done
+
+          gh release view "$TAG" --repo "$SOURCE_REPO" --json body --jq .body > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$TAG" \
+            "$ASSET_DIR/app-universal-release.apk" \
+            "$ASSET_DIR/app-arm64-v8a-release.apk" \
+            "$ASSET_DIR/app-armeabi-v7a-release.apk" \
+            --repo "$TARGET_REPO" \
+            --title "$TITLE" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
+
+          echo "Seeded $TAG into $TARGET_REPO."

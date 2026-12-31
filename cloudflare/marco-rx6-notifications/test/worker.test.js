@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING } from "../worker.js";
+import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, getLatestRelease } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -144,4 +144,45 @@ test("extracts encoded HTTPS links and preserves query strings", () => {
   assert.deepEqual(extractDownloadLinks(entry), [
     "https://example-download.invalid/file?id=123&token=abc"
   ]);
+});
+
+
+test("app update discovery prefers the dedicated release repository", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return new Response(
+      '<feed><entry><title>MARCO RX6 V8.88</title><link href="https://github.com/XPANGWAN/MARCO-RX6-RELEASES/releases/tag/V8.88"/></entry></feed>',
+      { status: 200, headers: { "content-type": "application/atom+xml" } }
+    );
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const release = await getLatestRelease();
+  assert.equal(release.tag, "V8.88");
+  assert.equal(release.name, "MARCO RX6 V8.88");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /MARCO-RX6-RELEASES/);
+});
+
+test("app update discovery falls back to the legacy release repository during migration", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes("MARCO-RX6-RELEASES")) {
+      return new Response("<feed></feed>", { status: 200 });
+    }
+    return new Response(
+      '<feed><entry><title>MARCO RX6 V8.87</title><link href="https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.87"/></entry></feed>',
+      { status: 200, headers: { "content-type": "application/atom+xml" } }
+    );
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const release = await getLatestRelease();
+  assert.equal(release.tag, "V8.87");
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /Marco-RX6\/releases\.atom/);
 });

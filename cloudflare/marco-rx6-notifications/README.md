@@ -42,7 +42,7 @@ Enable Firebase Cloud Messaging API and Cloud Firestore API in project `marco-rx
 
 ## App update notifications
 
-- Every 10-second discovery cycle checks the public GitHub latest stable release for `XPANGWAN/Marco-RX6`; newly queued update alerts are sent immediately.
+- Every 10-second discovery cycle checks `XPANGWAN/MARCO-RX6-RELEASES` first, then falls back to the original `XPANGWAN/Marco-RX6` release feed until the new repository has a stable release; newly queued update alerts are sent immediately.
 - The first cycle stores the current release as a baseline and deliberately sends no historical update alert.
 - When a new stable release tag appears, one deterministic notification is queued per user with at least one Android device opted into notifications.
 - App update alerts are delivered only to opted-in Android devices and include the trusted GitHub Release page URL.
