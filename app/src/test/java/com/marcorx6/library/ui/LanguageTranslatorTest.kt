@@ -964,4 +964,22 @@ class LanguageTranslatorTest {
     }
 
 
+
+    @Test
+    fun translatesDownloadManagerActionsIntoAllFourLanguages() {
+        val cases = mapOf(
+            "إعادة محاولة التنزيل" to listOf("Retry download", "Réessayer le téléchargement", "Reintentar la descarga"),
+            "تفاصيل" to listOf("Details", "Détails", "Detalles"),
+            "أولوية" to listOf("Priority", "Priorité", "Prioridad"),
+            "الأولوية" to listOf("Priority", "Priorité", "Prioridad")
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+
 }
