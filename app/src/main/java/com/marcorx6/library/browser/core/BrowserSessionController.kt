@@ -115,10 +115,16 @@ internal class BrowserSessionController(
                 val popup = engine.createView(view.context)
                 attach(popup)
                 if (closed.get()) return false
-                // Do not hand an unregistered popup to Chromium when the tab
-                // registry has reached its limit or the UI rejects the window.
-                if (!onPopupCreated(popup)) {
-                    engine.destroy(popup)
+                // Never expose a popup to Chromium unless the UI has registered it.
+                // Callback failures are treated as a rejected popup, not a browser crash.
+                val accepted = runCatching { onPopupCreated(popup) }.getOrDefault(false)
+                if (!accepted) {
+                    val cleanedByUi = runCatching { onPopupClosed(popup) }.isSuccess
+                    if (!cleanedByUi) runCatching { engine.destroy(popup) }
+                    return false
+                }
+                if (closed.get()) {
+                    runCatching { onPopupClosed(popup) }
                     return false
                 }
                 transport.webView = popup
@@ -127,7 +133,12 @@ internal class BrowserSessionController(
             }
 
             override fun onCloseWindow(window: WebView) {
-                if (!closed.get()) onPopupClosed(window)
+                if (!closed.get()) {
+                    // UI owns detaching the view and removing its tab before destruction.
+                    runCatching { onPopupClosed(window) }.onFailure {
+                        runCatching { engine.destroy(window) }
+                    }
+                }
             }
 
             override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
