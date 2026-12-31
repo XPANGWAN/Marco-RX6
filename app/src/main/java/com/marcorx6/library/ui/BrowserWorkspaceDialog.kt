@@ -142,13 +142,12 @@ internal class BrowserWorkspaceDialog(
             address.setText(active.url.orEmpty())
         }
 
-        fun createTab(url: String, openerId: String? = null, alreadyAttached: WebView? = null) {
+        fun createTab(url: String, openerId: String? = null, alreadyAttached: WebView? = null): Boolean {
             val result = registry.add(openerId = openerId)
             val tab = (result as? BrowserTabRegistry.Result.Added)?.tab
             if (tab == null) {
                 Toast.makeText(activity, translate("تم الوصول إلى الحد الأقصى من التبويبات"), Toast.LENGTH_SHORT).show()
-                alreadyAttached?.let(engine::destroy)
-                return
+                return false
             }
             val view = alreadyAttached ?: engine.createView(activity)
             views[tab.id] = view
@@ -160,6 +159,7 @@ internal class BrowserWorkspaceDialog(
                     Toast.makeText(activity, translate(decision.reason ?: "الرابط غير صالح أو غير آمن"), Toast.LENGTH_LONG).show()
                 }
             }
+            return true
         }
 
         session = BrowserSessionController(
