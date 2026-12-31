@@ -20,7 +20,7 @@ class BrowserDownloadEngineTest {
     }
 
     @Test fun rejectsCookieHeadersWithControlCharactersOrExcessiveLength() {
-        assertEquals(null, BrowserDownloadEngine.safeCookieHeader("session=ok\\nInjected: yes"))
+        assertEquals(null, BrowserDownloadEngine.safeCookieHeader("session=ok\nInjected: yes"))
         assertEquals(null, BrowserDownloadEngine.safeCookieHeader("x".repeat(4097)))
         assertEquals("session=ok; theme=dark", BrowserDownloadEngine.safeCookieHeader("session=ok; theme=dark"))
     }
