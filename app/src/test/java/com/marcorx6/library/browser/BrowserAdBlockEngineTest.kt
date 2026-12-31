@@ -15,11 +15,30 @@ class BrowserAdBlockEngineTest {
         assertFalse(engine.shouldBlock("https://ads.example/banner.js", "https://ads.example/", false))
     }
 
+    @Test fun hostsFileEntriesBlockEveryListedHost() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("0.0.0.0 ads-one.example ads-two.example"))
+        assertTrue(engine.shouldBlock("https://ads-one.example/a.js", "https://publisher.test/", false))
+        assertTrue(engine.shouldBlock("https://cdn.ads-two.example/a.js", "https://publisher.test/", false))
+    }
+
+    @Test fun publisherSubdomainDoesNotBypassAdRule() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("||ads.publisher.test^"))
+        assertTrue(engine.shouldBlock("https://ads.publisher.test/ad.js", "https://publisher.test/", false))
+    }
+
     @Test fun neverBlocksMainFrameOrWhenDisabled() {
         val engine = BrowserAdBlockEngine()
         engine.replaceFilters(listOf("||ads.example^"))
         assertFalse(engine.shouldBlock("https://ads.example/", "https://site.test/", true))
         engine.enabled = false
         assertFalse(engine.shouldBlock("https://ads.example/a.js", "https://site.test/", false))
+    }
+
+    @Test fun doesNotMatchLookalikeDomains() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("||ads.example^"))
+        assertFalse(engine.shouldBlock("https://notads.example/a.js", "https://site.test/", false))
     }
 }
