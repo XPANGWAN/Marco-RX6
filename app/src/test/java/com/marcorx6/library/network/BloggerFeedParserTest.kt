@@ -264,6 +264,12 @@ class BloggerFeedParserTest {
         assertEquals("https://gofile.io/d/AbCd", links.getJSONObject(0).getString("url"))
     }
 
-}
+    @Test
+    fun parsesBloggerPostIdUsedForRecentlyAddedOrdering() {
+        val entry = JSONObject()
+            .put("id", JSONObject().put("$" + "t", "tag:blogger.com,1999:blog-123.post-987654321"))
 
-// Build trigger after the Arabic platform classification fix.
+        assertEquals("987654321", BloggerFeedParser.extractBloggerPostId(entry))
+    }
+
+}

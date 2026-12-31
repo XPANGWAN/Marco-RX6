@@ -843,4 +843,56 @@ class LanguageTranslatorTest {
     }
 
 
+
+    @Test
+    fun translatesDownloadManagerChoicesAndPs4InstallLabelsIntoAllSupportedLanguages() {
+        val cases = listOf(
+            "اختر تطبيق التنزيل" to listOf(
+                "Choose a download app",
+                "Choisissez une application de téléchargement",
+                "Elige una aplicación de descarga"
+            ),
+            "تطبيق MARCO RX6" to listOf(
+                "MARCO RX6 app",
+                "Application MARCO RX6",
+                "Aplicación MARCO RX6"
+            ),
+            "التطبيق المحدد غير مثبت أو لا يمكن فتحه" to listOf(
+                "The selected app is not installed or cannot be opened",
+                "L’application sélectionnée n’est pas installée ou ne peut pas être ouverte",
+                "La aplicación seleccionada no está instalada o no se puede abrir"
+            ),
+            "تثبيت على PS4" to listOf(
+                "Install on PS4",
+                "Installer sur PS4",
+                "Instalar en PS4"
+            )
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+
+    @Test
+    fun translatesBrowserPageCreationFailureIntoAllSupportedLanguages() {
+        val source = "تعذر إنشاء صفحة المتصفح"
+        assertEquals("Could not create browser page", LanguageTranslator.translate(source, "en"))
+        assertEquals("Impossible de créer la page du navigateur", LanguageTranslator.translate(source, "fr"))
+        assertEquals("No se pudo crear la página del navegador", LanguageTranslator.translate(source, "es"))
+        assertEquals(source, LanguageTranslator.translate(source, "ar"))
+    }
+
+    @Test
+    fun translatesInvalidIpAddressPolicyErrorIntoAllSupportedLanguages() {
+        val source = "عنوان IP غير صالح"
+        assertEquals("The IP address is invalid", LanguageTranslator.translate(source, "en"))
+        assertEquals("L’adresse IP est invalide", LanguageTranslator.translate(source, "fr"))
+        assertEquals("La dirección IP no es válida", LanguageTranslator.translate(source, "es"))
+        assertEquals(source, LanguageTranslator.translate(source, "ar"))
+    }
+
 }

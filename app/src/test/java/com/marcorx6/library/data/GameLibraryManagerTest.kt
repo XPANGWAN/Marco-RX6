@@ -247,4 +247,25 @@ class GameLibraryManagerTest {
         assertEquals(0L, current.single().linkUpdatedAt)
     }
 
+    @Test fun recentlyAddedSortUsesNewestBloggerPostIdInsteadOfReversingLibraryOrder() {
+        val older = game("Older", "PS2").copy(bloggerPostId = "post-99")
+        val newest = game("Newest", "PS4").copy(bloggerPostId = "100")
+        val middle = game("Middle", "PS3").copy(bloggerPostId = "post-1000")
+        val manualA = game("Manual A", "PS1", imported = false)
+        val manualB = game("Manual B", "PS1", imported = false)
+        val source = listOf(older, manualA, newest, middle, manualB)
+
+        assertEquals(
+            listOf(middle, newest, older, manualA, manualB),
+            GameLibraryManager.filterAndSort(source, "ALL", "", "", "", "NEW")
+        )
+    }
+
+    @Test fun recentlyAddedSortHandlesLargeBloggerIdsWithoutLongOverflow() {
+        val smaller = game("Smaller ID", "PS2").copy(bloggerPostId = "9223372036854775807")
+        val larger = game("Larger ID", "PS4").copy(bloggerPostId = "9223372036854775808")
+
+        assertEquals(listOf(larger, smaller), GameLibraryManager.sortNewestFirst(listOf(smaller, larger)))
+    }
+
 }

@@ -2,6 +2,9 @@ package com.marcorx6.library.ui
 
 import android.app.AlertDialog
 import android.app.Activity
+import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -11,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONArray
 import com.marcorx6.library.network.BloggerFeedParser
 
@@ -86,7 +90,7 @@ internal class GameDownloadLinksViewFactory(
             elevation = dp(3).toFloat()
             isClickable = true
             isFocusable = true
-            setOnClickListener { confirmDownload(primary, gameName, sourcePostUrl) }
+            setOnClickListener { chooseDownloadHandler(primary, gameName, sourcePostUrl) }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         if (validLinks.size > 1) {
@@ -118,11 +122,103 @@ internal class GameDownloadLinksViewFactory(
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                     isClickable = true
                     isFocusable = true
-                    setOnClickListener { confirmDownload(item, gameName, sourcePostUrl) }
+                    setOnClickListener { chooseDownloadHandler(item, gameName, sourcePostUrl) }
                 }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
             }
         }
         return downloadSection
+    }
+
+    private fun chooseDownloadHandler(item: DownloadItem, gameName: String, sourcePostUrl: String) {
+        val choices = arrayOf(
+            translate("تطبيق MARCO RX6"),
+            "1DM",
+            "ADM"
+        )
+        AlertDialog.Builder(activity)
+            .setTitle(translate("اختر تطبيق التنزيل"))
+            .setItems(choices) { _, selected ->
+                when (selected) {
+                    0 -> confirmDownload(item, gameName, sourcePostUrl)
+                    1 -> handOffToExternalManager(
+                        item, gameName, listOf(
+                            "idm.internet.download.manager",
+                            "idm.internet.download.manager.plus"
+                        )
+                    )
+                    2 -> handOffToExternalManager(item, gameName, listOf("com.dv.adm"))
+                }
+            }
+            .setNegativeButton(translate("إلغاء"), null)
+            .show().also { dialog ->
+                val dark = Color.luminance(panel()) < 0.5f
+                dialog.window?.apply {
+                    setBackgroundDrawable(MaterialGlassSurface.drawable(dp, dark, red(), 22, 0.90f))
+                    addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        setBackgroundBlurRadius(dp(28))
+                    }
+                    attributes = attributes.apply { dimAmount = 0.48f }
+                }
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(white())
+            }
+    }
+
+    private fun handOffToExternalManager(
+        item: DownloadItem,
+        gameName: String,
+        packageCandidates: List<String>
+    ) {
+        val title = item.label.ifBlank { gameName }
+        val packageName = packageCandidates.firstOrNull { candidate ->
+            runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    activity.packageManager.getPackageInfo(
+                        candidate,
+                        android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    activity.packageManager.getPackageInfo(candidate, 0)
+                }
+            }.isSuccess
+        }
+        if (packageName == null) {
+            val storePackage = packageCandidates.first()
+            val storeUri = Uri.parse("https://play.google.com/store/apps/details?id=" + Uri.encode(storePackage))
+            AlertDialog.Builder(activity)
+                .setTitle(translate("التطبيق غير مثبت"))
+                .setMessage(translate("يجب تثبيت تطبيق التنزيل أولاً من Google Play."))
+                .setNegativeButton(translate("إلغاء"), null)
+                .setPositiveButton(translate("تثبيت من Google Play")) { _, _ ->
+                    val marketIntent = Intent(Intent.ACTION_VIEW, storeUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { activity.startActivity(marketIntent) }
+                        .onFailure {
+                            Toast.makeText(activity, translate("تعذر فتح Google Play"), Toast.LENGTH_LONG).show()
+                        }
+                }
+                .show().also { dialog ->
+                    val dark = Color.luminance(panel()) < 0.5f
+                    dialog.window?.setBackgroundDrawable(MaterialGlassSurface.drawable(dp, dark, red(), 22, 0.90f))
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(red())
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(white())
+                }
+            return
+        }
+
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(item.url)).apply {
+            setPackage(packageName)
+            putExtra(Intent.EXTRA_TITLE, title)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            activity.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(activity, translate("تعذر فتح تطبيق التنزيل"), Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(activity, translate("تعذر فتح تطبيق التنزيل"), Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun confirmDownload(item: DownloadItem, gameName: String, sourcePostUrl: String) {

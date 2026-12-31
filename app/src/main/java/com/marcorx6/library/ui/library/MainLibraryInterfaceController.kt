@@ -82,13 +82,22 @@ internal class MainLibraryInterfaceController(
     // preserves scroll offsets, decoded covers and in-flight image requests.
     private var cachedHomeShell: View? = null
     private var discoveryListOpen: Boolean = false
+    private var refreshLatestAdditions: (() -> Unit)? = null
+    private var latestAdditionsSignature: List<String>? = null
 
     fun restoreHomeIfDiscoveryList(): Boolean {
         if (!discoveryListOpen) return false
         val home = cachedHomeShell ?: return false
         discoveryListOpen = false
+        refreshLatestAdditions?.invoke()
         setContentView(home)
         return true
+    }
+
+    fun refreshHomeDiscoverySections() {
+        if (!discoveryListOpen && activeDockTab == "HOME") {
+            refreshLatestAdditions?.invoke()
+        }
     }
 
     fun updatePalette(bg: Int, panel: Int, red: Int, white: Int, gray: Int) {
@@ -202,6 +211,8 @@ internal class MainLibraryInterfaceController(
     fun dispose() {
         searchRenderRunnable?.let(mainHandler::removeCallbacks)
         searchRenderRunnable = null
+        refreshLatestAdditions = null
+        latestAdditionsSignature = null
         mainHandler.removeCallbacksAndMessages(null)
     }
 
@@ -1440,7 +1451,13 @@ internal class MainLibraryInterfaceController(
             ViewCompat.requestApplyInsets(screen)
             applyUnifiedSkin(screen); applyMotionPreferences(screen)
         }
-        fun addDiscoveryShelf(title: String, items: List<Game>, ranked: Boolean, allItems: List<Game> = items) {
+        fun addDiscoveryShelf(
+            title: String,
+            items: List<Game>,
+            ranked: Boolean,
+            allItems: List<Game> = items,
+            target: LinearLayout = root
+        ) {
             if (items.isEmpty()) return
             val header = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1464,7 +1481,7 @@ internal class MainLibraryInterfaceController(
                 isFocusable = true
                 setOnClickListener { openDiscoveryList(title, allItems) }
             }, LinearLayout.LayoutParams(-2, dp(36)))
-            root.addView(header, LinearLayout.LayoutParams(-1, -2))
+            target.addView(header, LinearLayout.LayoutParams(-1, -2))
             val horizontal = HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
                 overScrollMode = View.OVER_SCROLL_NEVER
@@ -1518,14 +1535,40 @@ internal class MainLibraryInterfaceController(
                 row.addView(card, LinearLayout.LayoutParams(dp(148), -2).apply { marginEnd = dp(8) })
             }
             horizontal.addView(row)
-            root.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
+            target.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
         }
 
-        // Blogger post IDs are used as the available chronology signal; games without
-        // a Blogger ID remain after dated Blogger entries instead of using link-update time.
-        val latestGames = discoveryGames
-            .sortedWith(compareByDescending<Game> { it.bloggerPostId.toLongOrNull() ?: Long.MIN_VALUE })
-        addDiscoveryShelf("أحدث الإضافات", latestGames.take(12), false, latestGames)
+        // Keep the shelf attached to the home view but refresh only its contents
+        // after Blogger syncs, so newly imported games appear without rebuilding
+        // the page or resetting the user's scroll position.
+        val latestAdditionsHost = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        root.addView(latestAdditionsHost, LinearLayout.LayoutParams(-1, -2))
+        fun renderLatestAdditions() {
+            val currentDiscoveryGames = games()
+                .filter { GameLibraryManager.normalizePlatform(it.platform) != null }
+                .distinctBy { it.bloggerPostId.ifBlank { it.name + "|" + it.platform } }
+            val signature = currentDiscoveryGames.map {
+                listOf(it.bloggerPostId, it.name, it.platform, it.coverUrl, it.url).joinToString("|")
+            }
+            // Avoid rebuilding cover cards on unrelated library renders; this keeps
+            // the home shelf visually stable while still reacting to real catalog changes.
+            if (signature == latestAdditionsSignature) return
+            latestAdditionsSignature = signature
+            latestAdditionsHost.removeAllViews()
+            val latestGames = GameLibraryManager.sortNewestFirst(currentDiscoveryGames)
+            addDiscoveryShelf(
+                "أحدث الإضافات",
+                latestGames.take(12),
+                false,
+                latestGames,
+                latestAdditionsHost
+            )
+        }
+        refreshLatestAdditions = ::renderLatestAdditions
+        latestAdditionsSignature = null
+        renderLatestAdditions()
 
         val mostDownloadedShelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         root.addView(mostDownloadedShelf, LinearLayout.LayoutParams(-1, -2))

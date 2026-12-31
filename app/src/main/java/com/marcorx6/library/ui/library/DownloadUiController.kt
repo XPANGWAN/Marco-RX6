@@ -45,6 +45,31 @@ internal class DownloadUiController(
         }
     }
 
+    private fun detectPkgFileName(
+        link: String,
+        title: String,
+        contentDisposition: String,
+        guessedName: String
+    ): String? {
+        fun decode(value: String): String = runCatching {
+            java.net.URLDecoder.decode(value.replace("+", "%2B"), "UTF-8")
+        }.getOrDefault(value)
+
+        val dispositionName = Regex(
+            """(?i)filename\*?\s*=\s*(?:UTF-8''|")?([^";]+)"""
+        ).find(contentDisposition)?.groupValues?.getOrNull(1)?.trim()?.trim('"')
+            ?.let(::decode)
+
+        val decodedUrl = decode(link)
+        val urlName = Regex(
+            """(?i)([^/\\?&#"'=]+\.pkg)(?=$|[?&#"'&])"""
+        ).find(decodedUrl)?.groupValues?.getOrNull(1)
+
+        return sequenceOf(dispositionName, urlName, guessedName, title)
+            .mapNotNull { it?.trim()?.replace('\\', '/')?.substringAfterLast('/') }
+            .firstOrNull { it.endsWith(".pkg", ignoreCase = true) }
+    }
+
     fun enqueueGameDownload(
         link: String,
         title: String,
@@ -62,9 +87,10 @@ internal class DownloadUiController(
         }
         if (allowBinLoaderChoice) {
             val guessed = android.webkit.URLUtil.guessFileName(secureLink, contentDisposition, hintedMimeType)
-            val pkgName = if (guessed.endsWith(".pkg", true)) guessed
-                else if (title.endsWith(".pkg", true)) title else guessed
-            if (pkgName.endsWith(".pkg", true)) {
+            val pkgName = detectPkgFileName(
+                secureLink, title, contentDisposition, guessed
+            )
+            if (pkgName != null) {
                 val choices = arrayOf(translate("تنزيل إلى الهاتف"), translate("تثبيت على PS4 عبر BinLoader"))
                 AlertDialog.Builder(activity)
                     .setTitle(translate("طريقة التعامل مع ملف PKG"))
@@ -140,14 +166,23 @@ internal class DownloadUiController(
                     }
                     is DownloadStartResult.OpenInBrowser -> {
                         Toast.makeText(activity, translate("هذا رابط صفحة تحميل؛ افتح الصفحة لإكمال الخطوات واختيار الملف المباشر"), Toast.LENGTH_LONG).show()
-                        DownloadPageDialog(activity, translate).show(
-                            result.finalUrl,
-                            title,
-                            onDownload = { url, gameTitle, userAgent, disposition, mimeType, pageUrl ->
-                                enqueueGameDownload(url, gameTitle, userAgent, disposition, mimeType, pageUrl, sourcePostUrl, allowBinLoaderChoice = false)
-                            },
-                            onOpenDownloads = { showDownloadManager() }
-                        )
+                        BrowserWorkspaceDialog(
+                            activity,
+                            translate,
+                            onOpenDownloads = { showDownloadManager() },
+                            onDownload = { url, pageTitle, userAgent, disposition, mimeType, pageUrl ->
+                                enqueueGameDownload(
+                                    url,
+                                    pageTitle.ifBlank { title },
+                                    userAgent.orEmpty(),
+                                    disposition.orEmpty(),
+                                    mimeType.orEmpty(),
+                                    pageUrl.orEmpty(),
+                                    sourcePostUrl,
+                                    allowBinLoaderChoice = true
+                                )
+                            }
+                        ).show(result.finalUrl)
                     }
                     is DownloadStartResult.RefreshSource -> {
                         Toast.makeText(activity, translate("تعذر استخدام الرابط القديم؛ جارٍ تحديث معلومات اللعبة من المصدر"), Toast.LENGTH_LONG).show()

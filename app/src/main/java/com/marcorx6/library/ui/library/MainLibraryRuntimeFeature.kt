@@ -163,6 +163,7 @@ internal class MainLibraryRuntimeFeature(
         if (!viewState.isReadyForRendering()) return
         mainLibraryFeature.updateAdminAction()
         gameLibraryFeature.render()
+        mainLibraryFeature.refreshHomeDiscoverySections()
     }
     fun showAdvancedFilters() = advancedFiltersFeature.show()
 }
