@@ -318,6 +318,7 @@ internal class BrowserWorkspaceDialog(
             } else false
         }
         dialog.setOnDismissListener {
+            session.close()
             views.values.toList().forEach(engine::destroy)
             views.clear()
             pageHost.removeAllViews()
