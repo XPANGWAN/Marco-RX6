@@ -155,7 +155,13 @@ internal class BrowserWorkspaceDialog(
                 Toast.makeText(activity, translate("تم الوصول إلى الحد الأقصى من التبويبات"), Toast.LENGTH_SHORT).show()
                 return false
             }
-            val view = alreadyAttached ?: engine.createView(activity)
+            val view = try {
+                alreadyAttached ?: engine.createView(activity)
+            } catch (error: Throwable) {
+                registry.close(tab.id)
+                Toast.makeText(activity, translate("تعذر إنشاء صفحة المتصفح"), Toast.LENGTH_LONG).show()
+                return false
+            }
             views[tab.id] = view
             if (alreadyAttached == null) session.attach(view)
             renderActiveTab()
@@ -190,7 +196,7 @@ internal class BrowserWorkspaceDialog(
                     views.remove(id)
                 }
                 detachAndDestroy(popup)
-                renderActiveTab()
+                runCatching { renderActiveTab() }
             },
             onPageStateChanged = { page, pageUrl, pageTitle, loading ->
                 val id = views.entries.firstOrNull { it.value === page }?.key
