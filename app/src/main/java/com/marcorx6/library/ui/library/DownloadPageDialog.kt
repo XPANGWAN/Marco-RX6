@@ -694,7 +694,12 @@ internal class DownloadPageDialog(
             if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
         }
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
+        // AkiraBox may complete its normal human-verification flow through a
+        // same-session third-party challenge. Permit third-party cookies only
+        // while this specific provider is open; keep the default off elsewhere.
+        val initialHost = Uri.parse(safeStartUrl).host.orEmpty().lowercase()
+        val akiraBoxPage = initialHost == "akirabox.to" || initialHost.endsWith(".akirabox.to")
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, akiraBoxPage)
         val adPreferences = appPreferences
         var adBlockerEnabled = adPreferences.getBoolean("download_page_ad_blocker", true)
         val allowedHosts = adPreferences.getString("download_page_ad_allowlist", "").orEmpty()
