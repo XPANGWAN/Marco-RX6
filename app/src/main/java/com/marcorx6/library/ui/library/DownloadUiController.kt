@@ -45,20 +45,8 @@ internal class DownloadUiController(
         }
     }
 
-    private fun isRetryProviderUrl(url: String): Boolean {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
-        if (!uri.scheme.equals("https", ignoreCase = true)) return false
-        val host = uri.host.orEmpty().lowercase()
-        if (host.isBlank()) return false
-        // A failed file transfer should reopen the actual external download page,
-        // regardless of provider brand. The MARCO article remains the fallback
-        // only when no external provider page was captured by WebView.
-        val isGameCatalogHost = host == "marcorx6.blogspot.com" ||
-            host.endsWith(".marcorx6.blogspot.com") ||
-            host == "marcorx6app.dpdns.org" ||
-            host.endsWith(".marcorx6app.dpdns.org")
-        return !isGameCatalogHost
-    }
+    private fun isRetryProviderUrl(url: String): Boolean =
+        com.marcorx6.library.network.DownloadSourceResolver.isExternalRetryPageUrl(url)
 
     private fun openDownloadSourcePage(url: String) {
         DownloadPageDialog(activity, translate).show(
