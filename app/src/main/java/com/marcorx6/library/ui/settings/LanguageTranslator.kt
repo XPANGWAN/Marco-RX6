@@ -1204,6 +1204,7 @@ internal object LanguageTranslator {
             "إزالة" to listOf("Remove", "Supprimer", "Eliminar"),
             "أدخل اسم نطاق صحيحاً مثل example.com" to listOf("Enter a valid domain, such as example.com", "Saisissez un nom de domaine valide, par exemple example.com", "Introduce un dominio válido, por ejemplo example.com"),
             "وصلت إلى الحد الأقصى للمواقع المحظورة" to listOf("You have reached the blocked websites limit", "Vous avez atteint la limite de sites bloqués", "Has alcanzado el límite de sitios bloqueados"),
+            "فتح صفحة المصدر" to listOf("Open source page", "Ouvrir la page source", "Abrir la página de origen"),
             "ملف مباشر" to listOf("Direct file", "Fichier direct", "Archivo directo"),
             "توقف محرك الصفحة. أغلق هذه النافذة ثم أعد فتح صفحة التحميل." to listOf("The page engine stopped. Close this window, then reopen the download page.", "Le moteur de la page s’est arrêté. Fermez cette fenêtre, puis rouvrez la page de téléchargement.", "El motor de la página se detuvo. Cierra esta ventana y vuelve a abrir la página de descargas."),
             "غيّر اللون الأساسي لواجهات التطبيق والبطاقات والأزرار والأيقونات والعناصر التفاعلية" to listOf("Change the primary color of app screens, cards, buttons, icons, and interactive elements", "Changez la couleur principale des écrans, cartes, boutons, icônes et éléments interactifs", "Cambia el color principal de las pantallas, tarjetas, botones, iconos y elementos interactivos"),
