@@ -354,6 +354,43 @@ class LanguageTranslatorTest {
     }
 
     @Test
+    fun translatesRemainingDownloadBrowserDialogsAndActionsIntoAllFourLanguages() {
+        val labels = listOf(
+            "رابط صفحة التحميل غير آمن أو غير صالح",
+            "تمت إزالة الموقع من المفضلة",
+            "تم حفظ الموقع في المفضلة",
+            "لا توجد مواقع محفوظة في المفضلة",
+            "إغلاق", "مسح المفضلة", "تم مسح المواقع المحفوظة", "الخصوصية",
+            "سيتم مسح سجل التصفح وملفات تعريف الارتباط وبيانات المواقع المخزنة. لن تُحذف الملفات التي نزّلتها.",
+            "تم مسح بيانات التصفح", "لا يوجد سجل تصفح بعد", "سجل التصفح", "مسح السجل",
+            "تم مسح سجل التصفح", "الحد الأقصى 8 تبويبات", "أدخل رابط الموقع",
+            "فتح تبويب جديد", "الرابط غير صالح أو غير آمن", "إغلاق التبويب الحالي",
+            "يجب إبقاء تبويب واحد على الأقل", "جارٍ فتح صفحة التحميل…", "روابط ملفات محتملة",
+            "فتح رابط الملف المحتمل", "تفعيل حجب الإعلانات والمتتبعات",
+            "مواقع مسموح بها، افصل بينها بفاصلة", "استثناء نطاقات المواقع من الحجب",
+            "ملف مباشر",
+            "إذا ظهرت خطوة تحقق أو مؤقت، أكملها داخل هذه الصفحة. الروابط المحتملة تظهر أسفلها.",
+            "تعذر التحقق من أمان اتصال الموقع؛ تم إيقاف فتح الصفحة.",
+            "تعذر تحميل صفحة الموقع. جرّب فتحها بالمتصفح الخارجي.",
+            "توقف محرك الصفحة. أغلق هذه النافذة ثم أعد فتح صفحة التحميل.",
+            "رابط الملف غير آمن؛ تم إيقاف التنزيل"
+        )
+        labels.forEach { source ->
+            listOf("en", "fr", "es").forEach { language ->
+                assertTrue("Missing $language translation for: $source",
+                    LanguageTranslator.translate(source, language) != source)
+            }
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+        assertEquals("Tab 1", LanguageTranslator.translate("التبويب 1", "en"))
+        assertEquals("Onglet 1", LanguageTranslator.translate("التبويب 1", "fr"))
+        assertEquals("Pestaña 1", LanguageTranslator.translate("التبويب 1", "es"))
+        assertEquals("Ads blocked: 0", LanguageTranslator.translate("عدد الإعلانات المحجوبة: 0", "en"))
+        assertEquals("Publicités bloquées : 4", LanguageTranslator.translate("الإعلانات والمتتبعات المحجوبة: 4", "fr"))
+        assertEquals("Anuncios bloqueados: 9", LanguageTranslator.translate("عدد الإعلانات المحجوبة: 9", "es"))
+    }
+
+    @Test
     fun translatesDownloadBrowserControlsAndValidation() {
         assertEquals("Download browser", LanguageTranslator.translate("متصفح التحميل", "en"))
         assertEquals("Rechercher ou saisir l’adresse d’un site", LanguageTranslator.translate("ابحث أو أدخل عنوان الموقع", "fr"))
