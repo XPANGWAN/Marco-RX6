@@ -112,9 +112,14 @@ internal class BrowserSessionController(
             ): Boolean {
                 if (closed.get() || !isUserGesture) return false
                 val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
-                val popup = engine.createView(view.context)
-                attach(popup)
-                if (closed.get()) return false
+                // Popup creation is an optional browser feature: renderer/provider failures
+                // must reject the popup without crashing the opener page.
+                val popup = runCatching { engine.createView(view.context) }.getOrNull() ?: return false
+                val attached = runCatching { attach(popup) }.isSuccess
+                if (!attached || closed.get()) {
+                    runCatching { engine.destroy(popup) }
+                    return false
+                }
                 // Never expose a popup to Chromium unless the UI has registered it.
                 // Callback failures are treated as a rejected popup, not a browser crash.
                 val accepted = runCatching { onPopupCreated(popup) }.getOrDefault(false)
