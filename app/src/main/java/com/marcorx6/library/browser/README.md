@@ -8,11 +8,11 @@ DownloadPageDialog, LocalBrowserAdBlocker, DownloadSourceResolver or DownloadRep
 - filter lists: EasyList and EasyPrivacy are fetched over HTTPS from allowlisted hosts, cached in `filesDir/browser-filters`, loaded off the UI thread, and refreshed after 24 hours. Redirects are manually checked, each list is capped at 8 MiB, and cache writes use a temporary file before replacement.
 - download: independent Android background transfer queue with cookie, user-agent and referrer propagation.
 
-The filter parser intentionally supports only domain-anchor rules, supported
-`$domain=` scopes, exceptions and hosts-file entries. EasyList URL-pattern
-rules, cosmetic selectors, scriptlets and unsupported modifiers are ignored.
-This is not full EasyList grammar support and cannot guarantee removal of every
-in-page ad or popup. The filter source parser and URL allowlist have unit tests.
+The filter parser supports a bounded network-rule subset: domain anchors, URL path patterns,
+`*` wildcards, `^` separators, supported `$domain=` scopes, exceptions and hosts-file entries.
+Cosmetic selectors, scriptlets, and unsupported modifiers are ignored rather than broadened.
+This is not full EasyList grammar support and cannot guarantee removal of every in-page ad
+or popup. Parser and URL matching behavior have unit tests.
 
 Android WebView supplies the Chromium-based renderer. This rebuild replaces MARCO's
 browser architecture and policies; it preserves HTTP origins by default instead of
