@@ -913,6 +913,10 @@ internal class DownloadPageDialog(
         }
         fun applyCosmeticFiltering() {
             if (!adBlockerEnabled) return
+            // Do not hide interactive provider controls on AkiraBox; its own
+            // verification and download buttons must remain visible.
+            val pageHost = Uri.parse(activePageUrl.get()).host.orEmpty().lowercase()
+            if (pageHost == "akirabox.to" || pageHost.endsWith(".akirabox.to")) return
             val script = LocalBrowserAdBlocker.buildCosmeticScript(activePageUrl.get())
             if (script.isBlank()) return
             webView.evaluateJavascript(script) { raw ->
