@@ -165,10 +165,9 @@ internal class BrowserFilterListRepository(
         }
 
         private fun isSupportedDomainRule(line: String): Boolean {
-            val dollar = '$'
-            return line.matches(
-                Regex("""^(?:@@)?\|\|[A-Za-z0-9.-]+\^(?:\$dollar domain=[A-Za-z0-9.-]+(?:\|~?[A-Za-z0-9.-]+)*)?$""".replace("\$dollar ", dollar.toString()))
-            )
+            val domainModifier = Regex.escape("\$domain=")
+            val pattern = "^(?:@@)?\\|\\|[A-Za-z0-9.-]+\\^(?:${domainModifier}[A-Za-z0-9.-]+(?:\\|~?[A-Za-z0-9.-]+)*)?$"
+            return Regex(pattern).matches(line)
         }
 
         private fun isHostsEntry(line: String): Boolean {
