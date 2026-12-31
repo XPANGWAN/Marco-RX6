@@ -45,4 +45,9 @@ class BrowserRequestPolicyTest {
         assertFalse(BrowserRequestPolicy.evaluate("http://127.0.0.1:8080/").allowed)
         assertFalse(BrowserRequestPolicy.evaluate("https://router.local/").allowed)
     }
+
+    @Test fun rejectsCarrierGradeNatAndUniqueLocalIpv6Literals() {
+        assertFalse(BrowserRequestPolicy.evaluate("http://100.64.0.1/").allowed)
+        assertFalse(BrowserRequestPolicy.evaluate("http://[fc00::1]/").allowed)
+    }
 }
