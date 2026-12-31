@@ -17,6 +17,26 @@ class BrowserTabRegistryTest {
         assertEquals(first.id, registry.activeTabId())
     }
 
+    @Test fun closingBackgroundTabKeepsCurrentSelection() {
+        val registry = BrowserTabRegistry(3)
+        val first = (registry.add() as BrowserTabRegistry.Result.Added).tab
+        val second = (registry.add() as BrowserTabRegistry.Result.Added).tab
+        val third = (registry.add() as BrowserTabRegistry.Result.Added).tab
+        assertEquals(third.id, registry.activeTabId())
+
+        assertTrue(registry.close(first.id))
+        assertEquals(third.id, registry.activeTabId())
+        assertEquals(listOf(second.id, third.id), registry.snapshot().map { it.id })
+    }
+
+    @Test fun closingLastTabClearsActiveSelection() {
+        val registry = BrowserTabRegistry(1)
+        val only = (registry.add() as BrowserTabRegistry.Result.Added).tab
+        assertTrue(registry.close(only.id))
+        assertTrue(registry.snapshot().isEmpty())
+        assertNull(registry.activeTabId())
+    }
+
     @Test fun enforcesTabLimit() {
         val registry = BrowserTabRegistry(1)
         assertTrue(registry.add() is BrowserTabRegistry.Result.Added)
