@@ -354,6 +354,14 @@ class LanguageTranslatorTest {
     }
 
     @Test
+    fun translatesSourceRecoveryActionIntoAllFourLanguages() {
+        assertEquals("فتح صفحة المصدر", LanguageTranslator.translate("فتح صفحة المصدر", "ar"))
+        assertEquals("Open source page", LanguageTranslator.translate("فتح صفحة المصدر", "en"))
+        assertEquals("Ouvrir la page source", LanguageTranslator.translate("فتح صفحة المصدر", "fr"))
+        assertEquals("Abrir la página de origen", LanguageTranslator.translate("فتح صفحة المصدر", "es"))
+    }
+
+    @Test
     fun translatesRemainingDownloadBrowserDialogsAndActionsIntoAllFourLanguages() {
         val labels = listOf(
             "رابط صفحة التحميل غير آمن أو غير صالح",
