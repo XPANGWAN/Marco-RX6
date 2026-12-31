@@ -83,6 +83,7 @@ internal class MainLibraryInterfaceController(
     private var cachedHomeShell: View? = null
     private var discoveryListOpen: Boolean = false
     private var refreshLatestAdditions: (() -> Unit)? = null
+    private var latestAdditionsSignature: List<String>? = null
 
     fun restoreHomeIfDiscoveryList(): Boolean {
         if (!discoveryListOpen) return false
@@ -211,6 +212,7 @@ internal class MainLibraryInterfaceController(
         searchRenderRunnable?.let(mainHandler::removeCallbacks)
         searchRenderRunnable = null
         refreshLatestAdditions = null
+        latestAdditionsSignature = null
         mainHandler.removeCallbacksAndMessages(null)
     }
 
@@ -1544,10 +1546,17 @@ internal class MainLibraryInterfaceController(
         }
         root.addView(latestAdditionsHost, LinearLayout.LayoutParams(-1, -2))
         fun renderLatestAdditions() {
-            latestAdditionsHost.removeAllViews()
             val currentDiscoveryGames = games()
                 .filter { GameLibraryManager.normalizePlatform(it.platform) != null }
                 .distinctBy { it.bloggerPostId.ifBlank { it.name + "|" + it.platform } }
+            val signature = currentDiscoveryGames.map {
+                listOf(it.bloggerPostId, it.name, it.platform, it.coverUrl, it.url).joinToString("|")
+            }
+            // Avoid rebuilding cover cards on unrelated library renders; this keeps
+            // the home shelf visually stable while still reacting to real catalog changes.
+            if (signature == latestAdditionsSignature) return
+            latestAdditionsSignature = signature
+            latestAdditionsHost.removeAllViews()
             val latestGames = GameLibraryManager.sortNewestFirst(currentDiscoveryGames)
             addDiscoveryShelf(
                 "أحدث الإضافات",
