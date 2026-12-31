@@ -13,8 +13,14 @@ class BrowserRequestPolicyTest {
         assertEquals("https://cdn.example.com/file.pkg?token=a%2Fb", result.normalizedUrl)
     }
 
-    @Test fun upgradesHttpWithoutDroppingPathOrQuery() {
-        val result = BrowserRequestPolicy.evaluate("http://cdn.example.com/a.pkg?x=1")
+    @Test fun preservesHttpForSitesWithoutTls() {
+        val result = BrowserRequestPolicy.evaluate("http://legacy.example.com/a.pkg?x=1")
+        assertTrue(result.allowed)
+        assertEquals("http://legacy.example.com/a.pkg?x=1", result.normalizedUrl)
+    }
+
+    @Test fun explicitHttpsUpgradePreservesPathAndQuery() {
+        val result = BrowserRequestPolicy.evaluate("http://cdn.example.com/a.pkg?x=1", allowHttpUpgrade = true)
         assertTrue(result.allowed)
         assertEquals("https://cdn.example.com/a.pkg?x=1", result.normalizedUrl)
     }

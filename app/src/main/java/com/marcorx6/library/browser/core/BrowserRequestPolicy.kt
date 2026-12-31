@@ -7,7 +7,12 @@ import java.util.Locale
 internal object BrowserRequestPolicy {
     data class Decision(val allowed: Boolean, val normalizedUrl: String? = null, val reason: String? = null)
 
-    fun evaluate(raw: String, allowHttpUpgrade: Boolean = true): Decision {
+    /**
+     * Accepts ordinary HTTP and HTTPS destinations without silently rewriting the
+     * requested origin. Callers may explicitly opt into HTTPS upgrade when they
+     * know that a provider supports it.
+     */
+    fun evaluate(raw: String, allowHttpUpgrade: Boolean = false): Decision {
         val value = raw.trim()
         if (value.isEmpty() || value.length > 16_384) return Decision(false, reason = "Invalid URL")
         val parsed = runCatching { URI(value) }.getOrNull() ?: return Decision(false, reason = "Malformed URL")

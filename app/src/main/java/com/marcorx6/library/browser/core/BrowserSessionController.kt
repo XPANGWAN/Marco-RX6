@@ -35,7 +35,7 @@ internal class BrowserSessionController(
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
-                val decision = BrowserRequestPolicy.evaluate(request.url.toString())
+                val decision = BrowserRequestPolicy.evaluate(request.url.toString(), allowHttpUpgrade = false)
                 if (!decision.allowed) return true
                 val safeUrl = decision.normalizedUrl ?: return true
                 if (safeUrl != request.url.toString()) {

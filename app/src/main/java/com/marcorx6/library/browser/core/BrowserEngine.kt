@@ -41,7 +41,7 @@ internal class AndroidChromiumBrowserEngine : BrowserEngine {
     }
 
     override fun load(view: WebView, url: String): BrowserRequestPolicy.Decision {
-        val decision = BrowserRequestPolicy.evaluate(url)
+        val decision = BrowserRequestPolicy.evaluate(url, allowHttpUpgrade = false)
         if (decision.allowed) view.loadUrl(decision.normalizedUrl!!)
         return decision
     }

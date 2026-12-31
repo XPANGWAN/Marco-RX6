@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -187,7 +188,11 @@ internal class BrowserWorkspaceDialog(
         fun navigate(raw: String) {
             val value = raw.trim()
             if (value.isEmpty()) return
-            val candidate = if (value.contains("://")) value else "https://$value"
+            val candidate = when {
+                value.contains("://") -> value
+                value.contains(' ') || !value.contains('.') -> "https://www.google.com/search?q=" + Uri.encode(value)
+                else -> "https://$value"
+            }
             val view = activeView() ?: return
             val decision = engine.load(view, candidate)
             if (!decision.allowed) {

@@ -13,7 +13,7 @@ being interpreted as broad blocking rules. A full maintained filter-list parser 
 cosmetic filtering layer remain future work.
 
 Android WebView supplies the Chromium-based renderer. This rebuild replaces MARCO's
-browser architecture and policies; it does not claim to compile a private Chromium
+browser architecture and policies; it preserves HTTP origins by default instead of forcing HTTPS upgrades, because some legacy sites do not support TLS. Callers can explicitly request an HTTPS upgrade when appropriate. It does not claim to compile a private Chromium
 fork. A custom Chromium distribution would require a separate upstream Chromium
 build and long-term security-update pipeline.
 
