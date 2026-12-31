@@ -9,10 +9,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Downloads and caches maintained filter sources off the UI thread.
- * Only domain-anchor and hosts-file rules supported by BrowserAdBlockEngine are consumed.
- */
+/** Downloads and caches maintained filter sources off the UI thread. */
 internal class BrowserFilterListRepository(
     context: Context,
     private val engine: BrowserAdBlockEngine
@@ -23,37 +20,28 @@ internal class BrowserFilterListRepository(
     }
     private val started = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
-
-    @Volatile
-    private var activeConnection: HttpURLConnection? = null
+    @Volatile private var activeConnection: HttpURLConnection? = null
 
     fun start() {
         if (closed.get() || !started.compareAndSet(false, true)) return
         try {
             executor.execute {
                 try {
-                    if (closed.get()) return@execute
                     val cached = SOURCES.flatMap { readCache(it.cacheName) }
                     if (!closed.get() && cached.isNotEmpty()) engine.replaceFilters(cached)
-
                     val merged = mutableListOf<String>()
                     SOURCES.forEach { source ->
                         if (closed.get()) return@forEach
                         val cache = File(cacheDirectory, source.cacheName)
                         val fresh = cache.isFile &&
                             System.currentTimeMillis() - cache.lastModified() < REFRESH_INTERVAL_MS
-                        if (fresh) {
-                            merged += readCache(source.cacheName)
-                        } else {
+                        if (fresh) merged += readCache(source.cacheName)
+                        else {
                             val downloaded = runCatching { download(source.url) }.getOrNull()
                             if (!closed.get() && downloaded != null &&
                                 parseSupportedLines(downloaded).isNotEmpty() &&
-                                writeCache(source.cacheName, downloaded)
-                            ) {
-                                merged += parseSupportedLines(downloaded)
-                            } else if (!closed.get()) {
-                                merged += readCache(source.cacheName)
-                            }
+                                writeCache(source.cacheName, downloaded)) merged += parseSupportedLines(downloaded)
+                            else if (!closed.get()) merged += readCache(source.cacheName)
                         }
                     }
                     if (!closed.get() && merged.isNotEmpty()) engine.replaceFilters(merged)
@@ -61,9 +49,7 @@ internal class BrowserFilterListRepository(
                     if (!closed.get()) executor.shutdown()
                 }
             }
-        } catch (_: java.util.concurrent.RejectedExecutionException) {
-            // close() won the race with start(); no background work may be restarted.
-        }
+        } catch (_: java.util.concurrent.RejectedExecutionException) { }
     }
 
     override fun close() {
@@ -77,8 +63,7 @@ internal class BrowserFilterListRepository(
         if (closed.get()) return emptyList()
         val file = File(cacheDirectory, name)
         if (!file.isFile || file.length() !in 1..MAX_LIST_BYTES.toLong()) return emptyList()
-        return runCatching { parseSupportedLines(file.readText(Charsets.UTF_8)) }
-            .getOrDefault(emptyList())
+        return runCatching { parseSupportedLines(file.readText(Charsets.UTF_8)) }.getOrDefault(emptyList())
     }
 
     private fun writeCache(name: String, contents: String): Boolean = runCatching {
@@ -92,18 +77,15 @@ internal class BrowserFilterListRepository(
             temporary.delete()
             return false
         }
-        if (!temporary.renameTo(target)) {
-            temporary.delete()
-            return false
-        }
+        if (!temporary.renameTo(target)) { temporary.delete(); return false }
         true
     }.getOrDefault(false)
 
     private fun download(source: String): String {
         var current = URI(source)
         for (redirectCount in 0..MAX_REDIRECTS) {
-            check(!closed.get()) { "Filter repository is closed" }
-            require(isAllowedSource(current)) { "Untrusted filter-list URL" }
+            check(!closed.get())
+            require(isAllowedSource(current))
             val connection = (URL(current.toASCIIString()).openConnection() as HttpURLConnection).apply {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
@@ -114,38 +96,34 @@ internal class BrowserFilterListRepository(
             }
             activeConnection = connection
             try {
-                check(!closed.get()) { "Filter repository is closed" }
+                check(!closed.get())
                 val status = connection.responseCode
                 if (status in 300..399) {
-                    check(redirectCount < MAX_REDIRECTS) { "Too many filter-list redirects" }
-                    val location = connection.getHeaderField("Location")
-                        ?: error("Missing redirect location")
-                    current = current.resolve(location)
-                    check(isAllowedSource(current)) { "Filter-list redirect host is not trusted" }
+                    check(redirectCount < MAX_REDIRECTS)
+                    current = current.resolve(connection.getHeaderField("Location") ?: error("Missing redirect"))
+                    check(isAllowedSource(current))
                     continue
                 }
-                check(status == HttpURLConnection.HTTP_OK) { "Filter-list HTTP $status" }
-                check(isWithinSizeLimit(connection.contentLengthLong)) { "Filter list exceeds size limit" }
+                check(status == HttpURLConnection.HTTP_OK)
+                check(isWithinSizeLimit(connection.contentLengthLong))
                 val output = ByteArrayOutputStream()
                 connection.inputStream.use { input ->
                     val buffer = ByteArray(16 * 1024)
                     var total = 0
                     while (true) {
-                        check(!closed.get()) { "Filter repository is closed" }
+                        check(!closed.get())
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        check(total <= MAX_LIST_BYTES) { "Filter list exceeds size limit" }
+                        check(total <= MAX_LIST_BYTES)
                         output.write(buffer, 0, count)
                     }
                 }
                 val body = output.toString(Charsets.UTF_8.name())
                 val prefix = body.trimStart()
-                check(!prefix.startsWith("<!DOCTYPE", true) && !prefix.startsWith("<html", true)) {
-                    "Filter source returned HTML"
-                }
-                check(parseSupportedLines(body).isNotEmpty()) { "No supported filter rules found" }
-                check(!closed.get()) { "Filter repository is closed" }
+                check(!prefix.startsWith("<!DOCTYPE", true) && !prefix.startsWith("<html", true))
+                check(parseSupportedLines(body).isNotEmpty())
+                check(!closed.get())
                 return body
             } finally {
                 if (activeConnection === connection) activeConnection = null
@@ -164,19 +142,13 @@ internal class BrowserFilterListRepository(
         private const val MAX_RULE_LINES = 500_000
         private const val MAX_RULE_LENGTH = 2_048
         private val TRUSTED_HOSTS = setOf("easylist.to", "easylist-downloads.adblockplus.org")
-
         internal fun isAllowedSource(uri: URI): Boolean {
             val host = uri.host?.lowercase() ?: return false
-            return uri.scheme.equals("https", true) &&
-                host in TRUSTED_HOSTS &&
-                uri.userInfo == null &&
-                uri.port in listOf(-1, 443)
+            return uri.scheme.equals("https", true) && host in TRUSTED_HOSTS &&
+                uri.userInfo == null && uri.port in listOf(-1, 443)
         }
-
         internal fun isWithinSizeLimit(size: Long): Boolean = size < 0 || size <= MAX_LIST_BYTES
-
         private data class Source(val url: String, val cacheName: String)
-
         private val SOURCES = listOf(
             Source("https://easylist.to/easylist/easylist.txt", "easylist.txt"),
             Source("https://easylist.to/easylist/easyprivacy.txt", "easyprivacy.txt")
@@ -186,14 +158,29 @@ internal class BrowserFilterListRepository(
             contents.lineSequence().take(MAX_RULE_LINES).forEach { raw ->
                 val line = raw.trim()
                 if (line.isEmpty() || line.length > MAX_RULE_LENGTH || line.startsWith("!")) return@forEach
-                if (isSupportedDomainRule(line) || isHostsEntry(line)) add(line)
+                if (isSupportedNetworkRule(line) || isHostsEntry(line)) add(line)
             }
         }
 
-        private fun isSupportedDomainRule(line: String): Boolean {
-            val domainModifier = Regex.escape("\$domain=")
-            val pattern = "^(?:@@)?\\|\\|[A-Za-z0-9.-]+\\^(?:${domainModifier}[A-Za-z0-9.-]+(?:\\|~?[A-Za-z0-9.-]+)*)?$"
-            return Regex(pattern).matches(line)
+        private fun isSupportedNetworkRule(line: String): Boolean {
+            val rule = line.removePrefix("@@")
+            if (!rule.startsWith("||")) return false
+            val sections = rule.split('$', limit = 2)
+            val pattern = sections[0]
+            val body = pattern.removePrefix("||")
+            val host = body.substringBefore('/').substringBefore('^').substringBefore('*')
+                .substringBefore('|').trimEnd('.')
+            if (host.isBlank() || !host.matches(Regex("[A-Za-z0-9.-]+")) ||
+                host.startsWith(".") || host.endsWith(".") || ".." in host) return false
+            if (body.any { !(it.isLetterOrDigit() || it in ".-_/^*%?=&+#|") }) return false
+            val options = sections.getOrNull(1) ?: return true
+            if (!options.startsWith("domain=")) return false
+            val domains = options.removePrefix("domain=").split('|')
+            return domains.isNotEmpty() && domains.all { token ->
+                val domain = token.removePrefix("~")
+                token.isNotBlank() && domain.matches(Regex("[A-Za-z0-9.-]+")) &&
+                    !domain.startsWith(".") && !domain.endsWith(".") && ".." !in domain
+            }
         }
 
         private fun isHostsEntry(line: String): Boolean {
