@@ -172,7 +172,7 @@ internal class BrowserFilterListRepository(
 
         private fun isSupportedDomainRule(line: String): Boolean {
             return line.matches(
-                Regex("""^(?:@@)?\|\|[A-Za-z0-9.-]+\^(?:\${'=[A-Za-z0-9.-]+(?:\|~?[A-Za-z0-9.-]+)*)?$""")
+                Regex("""^(?:@@)?\|\|[A-Za-z0-9.-]+\^(?:${'$'}domain=[A-Za-z0-9.-]+(?:\|~?[A-Za-z0-9.-]+)*)?$""")
             )
         }
 
