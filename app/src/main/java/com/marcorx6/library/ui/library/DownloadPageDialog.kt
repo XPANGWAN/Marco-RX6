@@ -389,6 +389,38 @@ internal class DownloadPageDialog(
 
         root.addView(addressRow, LinearLayout.LayoutParams(-1, -2))
 
+        // Full in-app browser navigation controls. Keep the address/search row
+        // compact while exposing standard browser actions without leaving MARCO.
+        val navigationRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(5))
+        }
+        fun navigationAction(label: String, action: () -> Unit): TextView =
+            toolbarAction(label, action).apply {
+                textSize = 10f
+                minWidth = dp(48)
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                    marginEnd = dp(4)
+                }
+            }
+        navigationRow.addView(navigationAction(translate("رجوع")) {
+            if (webView.canGoBack()) webView.goBack()
+        })
+        navigationRow.addView(navigationAction(translate("تقدم")) {
+            if (webView.canGoForward()) webView.goForward()
+        })
+        navigationRow.addView(navigationAction(translate("تحديث")) {
+            webView.reload()
+        })
+        navigationRow.addView(navigationAction(translate("الرئيسية")) {
+            webView.loadUrl(safeStartUrl)
+        })
+        navigationRow.addView(navigationAction(translate("التبويبات")) {
+            openBrowserTabs()
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f) })
+        root.addView(navigationRow, LinearLayout.LayoutParams(-1, -2))
+
         val progress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progressTintList = android.content.res.ColorStateList.valueOf(primary)
@@ -686,6 +718,15 @@ internal class DownloadPageDialog(
             javaScriptEnabled = true
             domStorageEnabled = true
             loadsImagesAutomatically = true
+            // Modern responsive sites rely on viewport and standard browser
+            // storage behavior. Keep local-file access disabled for safety.
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            supportZoom = true
+            defaultTextEncodingName = "UTF-8"
+            cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             allowFileAccess = false
             allowContentAccess = false
             javaScriptCanOpenWindowsAutomatically = false
@@ -984,6 +1025,13 @@ internal class DownloadPageDialog(
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 activePageUrl.set(url)
+                // Cookie requirements vary by destination. Re-evaluate the
+                // third-party-cookie policy after every main-frame navigation,
+                // not only for the initial provider page.
+                val pageHost = Uri.parse(url).host.orEmpty().lowercase()
+                val providerNeedsThirdPartyCookies =
+                    pageHost == "akirabox.to" || pageHost.endsWith(".akirabox.to")
+                CookieManager.getInstance().setAcceptThirdPartyCookies(view, providerNeedsThirdPartyCookies)
                 if (activeTabIndex in browserTabs.indices && url.startsWith("https://")) {
                     browserTabs[activeTabIndex] = browserTabs[activeTabIndex].first to url
                 }
