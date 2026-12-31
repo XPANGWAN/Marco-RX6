@@ -1173,7 +1173,11 @@ internal class DownloadPageDialog(
                             if (scheme == "http") {
                                 val upgraded = SecureUrlPolicy.toHttpsUrl(request.url.toString()) ?: return true
                                 webView.loadUrl(upgraded)
-                                popupView.destroy()
+                                activePopupWebViews.remove(popupView)
+                                runCatching {
+                                    popupView.stopLoading()
+                                    popupView.destroy()
+                                }
                                 return true
                             }
                             if (scheme in setOf("mailto", "tel", "sms", "geo")) {
@@ -1184,8 +1188,11 @@ internal class DownloadPageDialog(
                         override fun onPageStarted(popupView: WebView, url: String, favicon: android.graphics.Bitmap?) {
                             if (url.startsWith("https://", ignoreCase = true)) {
                                 webView.loadUrl(url)
-                                popupView.stopLoading()
-                                popupView.destroy()
+                                activePopupWebViews.remove(popupView)
+                                runCatching {
+                                    popupView.stopLoading()
+                                    popupView.destroy()
+                                }
                             }
                         }
                     }
@@ -1200,6 +1207,21 @@ internal class DownloadPageDialog(
                         }
                     }
                 }
+                // Downloads can be initiated before the popup redirects back into
+                // the main WebView. Capture those events here as well.
+                popup.setDownloadListener(DownloadListener { url, _, contentDisposition, mimeType, _ ->
+                    val safeUrl = SecureUrlPolicy.toHttpsUrl(url)
+                    if (safeUrl == null) {
+                        Toast.makeText(activity, translate("رابط الملف غير آمن؛ تم إيقاف التنزيل"), Toast.LENGTH_LONG).show()
+                    } else {
+                        confirmDownload(
+                            safeUrl,
+                            contentDisposition.ifBlank { gameTitle },
+                            mimeType.orEmpty(),
+                            contentDisposition
+                        )
+                    }
+                })
                 val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
                     activePopupWebViews.remove(popup)
                     popup.destroy()
