@@ -37,6 +37,26 @@ class BrowserTabRegistryTest {
         assertNull(registry.activeTabId())
     }
 
+    @Test fun popupTabIsInsertedImmediatelyAfterItsOpener() {
+        val registry = BrowserTabRegistry(4)
+        val first = (registry.add() as BrowserTabRegistry.Result.Added).tab
+        val second = (registry.add() as BrowserTabRegistry.Result.Added).tab
+        val popup = (registry.add(openerId = first.id) as BrowserTabRegistry.Result.Added).tab
+
+        assertEquals(listOf(first.id, popup.id, second.id), registry.snapshot().map { it.id })
+        assertEquals(popup.id, registry.activeTabId())
+    }
+
+    @Test fun rejectedTabAtCapacityDoesNotChangeActiveTabOrSnapshot() {
+        val registry = BrowserTabRegistry(1)
+        val only = (registry.add() as BrowserTabRegistry.Result.Added).tab
+        val before = registry.snapshot()
+
+        assertEquals(BrowserTabRegistry.Result.LimitReached, registry.add(openerId = only.id))
+        assertEquals(before, registry.snapshot())
+        assertEquals(only.id, registry.activeTabId())
+    }
+
     @Test fun enforcesTabLimit() {
         val registry = BrowserTabRegistry(1)
         assertTrue(registry.add() is BrowserTabRegistry.Result.Added)
