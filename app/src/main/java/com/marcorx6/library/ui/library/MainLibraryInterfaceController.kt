@@ -1521,10 +1521,9 @@ internal class MainLibraryInterfaceController(
             root.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
         }
 
-        // Blogger post IDs are used as the available chronology signal; games without
-        // a Blogger ID remain after dated Blogger entries instead of using link-update time.
-        val latestGames = discoveryGames
-            .sortedWith(compareByDescending<Game> { it.bloggerPostId.toLongOrNull() ?: Long.MIN_VALUE })
+        // Use the same chronology as the "Recently added" sort option.
+        // Link-update timestamps must never make an old game look newly added.
+        val latestGames = GameLibraryManager.sortNewestFirst(discoveryGames)
         addDiscoveryShelf("أحدث الإضافات", latestGames.take(12), false, latestGames)
 
         val mostDownloadedShelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
