@@ -50,9 +50,12 @@ internal class BrowserDownloadEngine(context: Context) {
 
     internal companion object {
         fun safeFilename(candidate: String): String {
-            val cleaned = candidate
+            // Keep only the leaf name so traversal segments never reach the public Downloads folder.
+            val leaf = candidate.substringAfterLast('/').substringAfterLast('\\')
+            val cleaned = leaf
                 .replace(Regex("[\\u0000-\\u001F\\u007F\\\\/:*?\"<>|]"), "_")
                 .trim()
+                .trimStart('.', ' ')
                 .trimEnd('.', ' ')
                 .take(180)
             return cleaned.takeIf { it.isNotBlank() && it != "." && it != ".." }

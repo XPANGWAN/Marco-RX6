@@ -5,8 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BrowserDownloadEngineTest {
-    @Test fun sanitizesPathSeparatorsAndControlCharacters() {
-        assertEquals("folder_file.pkg", BrowserDownloadEngine.safeFilename("../folder\\file.pkg"))
+    @Test fun stripsPathTraversalAndControlCharacters() {
+        assertEquals("file.pkg", BrowserDownloadEngine.safeFilename("../folder\\file.pkg"))
         assertEquals("bad_name.pkg", BrowserDownloadEngine.safeFilename("bad\nname.pkg"))
     }
 
