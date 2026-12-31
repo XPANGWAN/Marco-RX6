@@ -1567,6 +1567,7 @@ internal class MainLibraryInterfaceController(
             )
         }
         refreshLatestAdditions = ::renderLatestAdditions
+        latestAdditionsSignature = null
         renderLatestAdditions()
 
         val mostDownloadedShelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
