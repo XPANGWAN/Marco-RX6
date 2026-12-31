@@ -40,6 +40,30 @@ class LocalBrowserAdBlockerTest {
     )
 
     @Test
+    fun keepsAkiraBoxProviderResourcesAvailableButHonorsUserBlocklist() {
+        assertFalse(
+            blocks(
+                "https://akirabox.to/assets/download.js",
+                page = "https://akirabox.to/LK0G15nvNG91/file",
+                headers = mapOf("Sec-Fetch-Dest" to "script")
+            )
+        )
+        assertFalse(
+            blocks(
+                "https://cdn.akirabox.to/file-handler",
+                page = "https://akirabox.to/LK0G15nvNG91/file"
+            )
+        )
+        assertTrue(
+            blocks(
+                "https://akirabox.to/assets/download.js",
+                page = "https://akirabox.to/LK0G15nvNG91/file",
+                blocked = setOf("akirabox.to")
+            )
+        )
+    }
+
+    @Test
     fun blocksKnownAdNetworksAndSubdomains() {
         assertTrue(blocks("https://securepubads.g.doubleclick.net/pagead/ads"))
         assertTrue(blocks("https://x.popads.net/script.js"))

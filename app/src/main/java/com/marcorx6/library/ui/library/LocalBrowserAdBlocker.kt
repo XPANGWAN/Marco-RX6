@@ -156,6 +156,9 @@ internal object LocalBrowserAdBlocker {
         if (allowedHosts.any { domainMatches(host, normalizeHost(it) ?: it) }) return false
         // User-managed blocked sites take precedence over direct-file exemptions.
         if (blockedHosts.any { domainMatches(host, normalizeHost(it) ?: return@any false) }) return true
+        // AkiraBox is an interactive download provider: keep its own page/resources
+        // available so its verification and user-initiated download controls can run.
+        if (domainMatches(host, "akirabox.to")) return false
         if (isDirectFile(url)) return false
 
         val page = parseUrl(pageUrl)

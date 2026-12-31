@@ -327,8 +327,8 @@ internal class DownloadPageDialog(
                 textSize = 11f
                 gravity = Gravity.CENTER
                 setTextColor(accentText)
-                minWidth = dp(44)
-                minHeight = dp(44)
+                setMinimumWidth(dp(44))
+                setMinimumHeight(dp(44))
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 13, 0.72f))
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
@@ -388,6 +388,64 @@ internal class DownloadPageDialog(
 
 
         root.addView(addressRow, LinearLayout.LayoutParams(-1, -2))
+
+        // Full in-app browser navigation controls. Keep the address/search row
+        // compact while exposing standard browser actions without leaving MARCO.
+        val navigationRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(5))
+        }
+        fun navigationAction(iconRes: Int, description: String, action: () -> Unit): android.widget.ImageButton =
+            android.widget.ImageButton(activity).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(accentText)
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+                contentDescription = translate(description)
+                setMinimumWidth(dp(44))
+                setMinimumHeight(dp(44))
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 13, 0.72f))
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    foreground = android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(
+                            Color.argb(if (dark) 70 else 45, Color.red(primary), Color.green(primary), Color.blue(primary))
+                        ), null, android.graphics.drawable.ColorDrawable(Color.WHITE)
+                    )
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                    marginEnd = dp(4)
+                }
+            }
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_action_back, "رجوع"
+        ) {
+            if (webView.canGoBack()) webView.goBack()
+        })
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_action_forward, "تقدم"
+        ) {
+            if (webView.canGoForward()) webView.goForward()
+        })
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_action_refresh, "تحديث"
+        ) {
+            webView.reload()
+        })
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_nav_home, "الرئيسية"
+        ) {
+            webView.loadUrl(safeStartUrl)
+        })
+        navigationRow.addView(navigationAction(
+            com.marcorx6.library.R.drawable.ic_action_tabs, "التبويبات"
+        ) {
+            openBrowserTabs()
+        }.apply { layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f) })
+        root.addView(navigationRow, LinearLayout.LayoutParams(-1, -2))
 
         val progress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -510,6 +568,9 @@ internal class DownloadPageDialog(
             val uri = try { Uri.parse(url) } catch (_: Exception) { return false }
             val path = uri.path.orEmpty().lowercase()
             val knownExtension = Regex("""\.(apk|xapk|apks|aab|exe|msi|dmg|deb|rpm|zip|7z|rar|r00|tar|tgz|gz|bz2|xz|zst|iso|img|bin|cue|chd|pkg|pbp|cso|nsp|xci|3ds|cia|wad|wbfs|rvz|gcz|nes|sfc|smc|gba|gbc|gb|nds|n64|z64|v64|torrent|pdf|epub|mobi|doc|docx|xls|xlsx|ppt|pptx|txt|csv|json|xml|mp4|m4v|mkv|webm|mov|avi|flv|3gp|mp3|m4a|aac|wav|flac|ogg|opus)$""", RegexOption.IGNORE_CASE).containsMatchIn(path)
+            // Keep browser-side detection aligned with the shared resolver so
+            // signed attachments and less-common package/archive extensions are
+            // recognized consistently across providers.
             val downloadFlag = listOf("download", "attachment", "file", "export").any { key ->
                 uri.getQueryParameter(key)?.let { value ->
                     value.equals("1", true) || value.equals("true", true) ||
@@ -526,7 +587,7 @@ internal class DownloadPageDialog(
             val providerLanding =
                 (host == "drive.google.com" || host == "docs.google.com") &&
                     (path.contains("/file/d/") || (path.endsWith("/uc") && uri.getQueryParameter("id") != null))
-            return knownExtension || downloadFlag || downloadPath || providerLanding
+            return knownExtension || com.marcorx6.library.network.DownloadSourceResolver.isDirectDownloadEndpointUrl(url) || downloadFlag || downloadPath || providerLanding
         }
 
         val candidateUrls = mutableSetOf<String>()
@@ -664,6 +725,9 @@ internal class DownloadPageDialog(
 
         // Tracks WebView renderer lifetime for the periodic scanner and lifecycle callbacks.
         var rendererGone = false
+        // Track auxiliary WebViews created for user-initiated popups so they are
+        // always released when a popup closes or the browser dialog is dismissed.
+        val activePopupWebViews = linkedSetOf<WebView>()
 
         // Re-scan only while the browser is visible. The observer keeps the
         // repeated scan cheap by returning immediately when the DOM is unchanged.
@@ -678,15 +742,31 @@ internal class DownloadPageDialog(
             javaScriptEnabled = true
             domStorageEnabled = true
             loadsImagesAutomatically = true
+            // Modern responsive sites rely on viewport and standard browser
+            // storage behavior. Keep local-file access disabled for safety.
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            setSupportZoom(true)
+            defaultTextEncodingName = "UTF-8"
+            cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             allowFileAccess = false
             allowContentAccess = false
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
+            // Allow standards-based popups only when WebChromeClient confirms
+            // a user gesture; unsolicited popup windows are rejected below.
+            javaScriptCanOpenWindowsAutomatically = true
+            setSupportMultipleWindows(true)
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
         }
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
+        // AkiraBox may complete its normal human-verification flow through a
+        // same-session third-party challenge. Permit third-party cookies only
+        // while this specific provider is open; keep the default off elsewhere.
+        val initialHost = Uri.parse(safeStartUrl).host.orEmpty().lowercase()
+        val akiraBoxPage = initialHost == "akirabox.to" || initialHost.endsWith(".akirabox.to")
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, akiraBoxPage)
         val adPreferences = appPreferences
         var adBlockerEnabled = adPreferences.getBoolean("download_page_ad_blocker", true)
         val allowedHosts = adPreferences.getString("download_page_ad_allowlist", "").orEmpty()
@@ -905,6 +985,10 @@ internal class DownloadPageDialog(
         }
         fun applyCosmeticFiltering() {
             if (!adBlockerEnabled) return
+            // Do not hide interactive provider controls on AkiraBox; its own
+            // verification and download buttons must remain visible.
+            val pageHost = Uri.parse(activePageUrl.get()).host.orEmpty().lowercase()
+            if (pageHost == "akirabox.to" || pageHost.endsWith(".akirabox.to")) return
             val script = LocalBrowserAdBlocker.buildCosmeticScript(activePageUrl.get())
             if (script.isBlank()) return
             webView.evaluateJavascript(script) { raw ->
@@ -945,16 +1029,35 @@ internal class DownloadPageDialog(
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val scheme = request.url.scheme?.lowercase()
-                if (scheme != "https") return true
+                val scheme = request.url.scheme?.lowercase().orEmpty()
                 val destination = request.url.toString()
+                if (scheme == "http") {
+                    // Upgrade ordinary web navigation instead of silently
+                    // breaking older sites that still publish HTTP links.
+                    val upgraded = SecureUrlPolicy.toHttpsUrl(destination) ?: return true
+                    view.loadUrl(upgraded)
+                    return true
+                }
+                if (scheme != "https") {
+                    // Support common user-initiated web intents without allowing
+                    // arbitrary intent:// or file:// navigation inside WebView.
+                    if (scheme in setOf("mailto", "tel", "sms", "geo")) {
+                        runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                    }
+                    return true
+                }
                 if (adBlockerEnabled && isBlockedAdRequest(destination, request.requestHeaders, request.isForMainFrame)) {
                     recordBlocked()
                     if (request.isForMainFrame) warnBlockedAdRedirect()
                     return true
                 }
                 if (isDirectFileUrl(request.url.toString())) {
-                    confirmDownload(request.url.toString(), request.url.lastPathSegment ?: translate("ملف مباشر"))
+                    val signedDisposition = request.url.getQueryParameter("response-content-disposition").orEmpty()
+                    confirmDownload(
+                        request.url.toString(),
+                        request.url.lastPathSegment ?: translate("ملف مباشر"),
+                        contentDisposition = signedDisposition
+                    )
                     return true
                 }
                 return false
@@ -962,6 +1065,13 @@ internal class DownloadPageDialog(
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 activePageUrl.set(url)
+                // Cookie requirements vary by destination. Re-evaluate the
+                // third-party-cookie policy after every main-frame navigation,
+                // not only for the initial provider page.
+                val pageHost = Uri.parse(url).host.orEmpty().lowercase()
+                val providerNeedsThirdPartyCookies =
+                    pageHost == "akirabox.to" || pageHost.endsWith(".akirabox.to")
+                CookieManager.getInstance().setAcceptThirdPartyCookies(view, providerNeedsThirdPartyCookies)
                 if (activeTabIndex in browserTabs.indices && url.startsWith("https://")) {
                     browserTabs[activeTabIndex] = browserTabs[activeTabIndex].first to url
                 }
@@ -1009,6 +1119,13 @@ internal class DownloadPageDialog(
                 // A crashed WebView renderer must be detached and destroyed. Returning
                 // true keeps the host app alive instead of propagating the renderer crash.
                 rendererGone = true
+                activePopupWebViews.toList().forEach { popup ->
+                    activePopupWebViews.remove(popup)
+                    runCatching {
+                        popup.stopLoading()
+                        popup.destroy()
+                    }
+                }
                 com.marcorx6.library.AppDiagnostics.log("ERROR", "Browser", "WebView renderer exited; renderer was detached and destroyed")
                 swipeRefresh.isRefreshing = false
                 progress.visibility = View.GONE
@@ -1023,21 +1140,127 @@ internal class DownloadPageDialog(
         var lastPopupWarningAt = 0L
         webView.webChromeClient = object : WebChromeClient() {
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
-                if (adBlockerEnabled) {
-                    recordBlocked()
-                    if (!isUserGesture) {
-                        val now = android.os.SystemClock.elapsedRealtime()
-                        if (now - lastPopupWarningAt >= 4_000L) {
-                            lastPopupWarningAt = now
-                            Toast.makeText(
-                                activity,
-                                translate("تم حظر نافذة منبثقة غير مطلوبة؛ بقيت في الصفحة الأصلية"),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                // Never open unsolicited popups. A click/tap-triggered popup is
+                // loaded in the current browser tab, avoiding a second hidden UI.
+                if (!isUserGesture) {
+                    if (adBlockerEnabled) recordBlocked()
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastPopupWarningAt >= 4_000L) {
+                        lastPopupWarningAt = now
+                        Toast.makeText(
+                            activity,
+                            translate("تم حظر نافذة منبثقة غير مطلوبة؛ بقيت في الصفحة الأصلية"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    return false
+                }
+                val popup = WebView(activity).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    // Apply the opener provider's cookie requirements before the popup's
+                    // first request; onPageStarted is too late for cookies on that request.
+                    val openerHost = Uri.parse(activePageUrl.get()).host.orEmpty().lowercase()
+                    val openerNeedsThirdPartyCookies =
+                        openerHost == "akirabox.to" || openerHost.endsWith(".akirabox.to")
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(
+                        this,
+                        openerNeedsThirdPartyCookies
+                    )
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(popupView: WebView, request: WebResourceRequest): Boolean {
+                            val scheme = request.url.scheme?.lowercase().orEmpty()
+                            if (scheme == "https") return false
+                            if (scheme == "http") {
+                                val upgraded = SecureUrlPolicy.toHttpsUrl(request.url.toString()) ?: return true
+                                webView.loadUrl(upgraded)
+                                activePopupWebViews.remove(popupView)
+                                runCatching {
+                                    popupView.stopLoading()
+                                    popupView.destroy()
+                                }
+                                return true
+                            }
+                            if (scheme in setOf("mailto", "tel", "sms", "geo")) {
+                                runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                            }
+                            return true
+                        }
+                        override fun onPageStarted(popupView: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            val popupHost = Uri.parse(url).host.orEmpty().lowercase()
+                            val popupNeedsThirdPartyCookies =
+                                popupHost == "akirabox.to" || popupHost.endsWith(".akirabox.to")
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(
+                                popupView,
+                                popupNeedsThirdPartyCookies
+                            )
+                            if (url.startsWith("https://", ignoreCase = true)) {
+                                webView.loadUrl(url)
+                                activePopupWebViews.remove(popupView)
+                                runCatching {
+                                    popupView.stopLoading()
+                                    popupView.destroy()
+                                }
+                            }
+                        }
+                        override fun onRenderProcessGone(
+                            popupView: WebView,
+                            detail: android.webkit.RenderProcessGoneDetail
+                        ): Boolean {
+                            activePopupWebViews.remove(popupView)
+                            runCatching {
+                                popupView.stopLoading()
+                                popupView.destroy()
+                            }
+                            com.marcorx6.library.AppDiagnostics.log(
+                                "ERROR",
+                                "Browser",
+                                "Popup WebView renderer exited; popup was detached and destroyed"
+                            )
+                            return true
                         }
                     }
                 }
-                return false
+                activePopupWebViews.add(popup)
+                popup.webChromeClient = object : WebChromeClient() {
+                    override fun onCloseWindow(window: WebView) {
+                        activePopupWebViews.remove(window)
+                        runCatching {
+                            window.stopLoading()
+                            window.destroy()
+                        }
+                    }
+                }
+                // Downloads can be initiated before the popup redirects back into
+                // the main WebView. Capture those events here as well.
+                popup.setDownloadListener(DownloadListener { url, _, contentDisposition, mimeType, _ ->
+                    val safeUrl = SecureUrlPolicy.toHttpsUrl(url)
+                    if (safeUrl == null) {
+                        Toast.makeText(activity, translate("رابط الملف غير آمن؛ تم إيقاف التنزيل"), Toast.LENGTH_LONG).show()
+                    } else {
+                        confirmDownload(
+                            safeUrl,
+                            contentDisposition.ifBlank { gameTitle },
+                            mimeType.orEmpty(),
+                            contentDisposition
+                        )
+                    }
+                })
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
+                    activePopupWebViews.remove(popup)
+                    popup.destroy()
+                    return false
+                }
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                return true
             }
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progress.progress = newProgress
@@ -1070,6 +1293,13 @@ internal class DownloadPageDialog(
             webView.removeCallbacks(dynamicScanRunnable)
             root.animate().cancel()
             com.marcorx6.library.AppDiagnostics.log("INFO", "Browser", "Closed download browser")
+            activePopupWebViews.toList().forEach { popup ->
+                activePopupWebViews.remove(popup)
+                runCatching {
+                    popup.stopLoading()
+                    popup.destroy()
+                }
+            }
             if (!rendererGone) {
                 webView.stopLoading()
                 webView.onPause()

@@ -127,7 +127,7 @@ internal class DownloadConfirmationPanel(
             gravity = Gravity.CENTER_VERTICAL
         }
         val headingBox = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        headingBox.addView(label("DOWNLOAD MANAGER  /  MARCO RX6", 9f, accentText, true))
+        headingBox.addView(label(translate("مدير التنزيلات • MARCO RX6"), 9f, accentText, true))
         headingBox.addView(label(translate("إضافة إلى التنزيلات"), 21f, heading, true).apply {
             setPadding(0, dp(4), 0, 0)
         })
@@ -323,22 +323,22 @@ internal class DownloadConfirmationPanel(
                 isFocusable = true
                 setOnClickListener {
                     val address = EditText(activity).apply {
-                        hint = "PS4 IP (مثال: 192.168.1.50)"
+                        hint = translate("PS4 IP (مثال: 192.168.1.50)")
                         setSingleLine(true)
                         inputType = InputType.TYPE_CLASS_TEXT
                     }
                     android.app.AlertDialog.Builder(activity)
-                        .setTitle("تثبيت PKG على PS4")
-                        .setMessage("أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090.")
+                        .setTitle(translate("تثبيت PKG على PS4"))
+                        .setMessage(translate("أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090."))
                         .setView(address)
                         .setNegativeButton(translate("إلغاء"), null)
-                        .setPositiveButton("بدء التثبيت") { _, _ ->
+                        .setPositiveButton(translate("بدء التثبيت")) { _, _ ->
                             val name = nameInput.text.toString().trim()
                             val ip = address.text.toString().trim()
                             if (!name.endsWith(".pkg", true)) {
-                                nameInput.error = "اختر ملف PKG صالحاً"
+                                nameInput.error = translate("اختر ملف PKG صالحاً")
                             } else if (ip.isBlank()) {
-                                Toast.makeText(activity, "أدخل عنوان IP لجهاز PS4", Toast.LENGTH_LONG).show()
+                                Toast.makeText(activity, translate("أدخل عنوان IP لجهاز PS4"), Toast.LENGTH_LONG).show()
                             } else {
                                 dialog.dismiss()
                                 onBinLoader(name, ip)

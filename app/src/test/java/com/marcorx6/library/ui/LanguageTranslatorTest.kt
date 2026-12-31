@@ -354,6 +354,75 @@ class LanguageTranslatorTest {
     }
 
     @Test
+    fun translatesSourceRecoveryActionIntoAllFourLanguages() {
+        assertEquals("فتح صفحة المصدر", LanguageTranslator.translate("فتح صفحة المصدر", "ar"))
+        assertEquals("Open source page", LanguageTranslator.translate("فتح صفحة المصدر", "en"))
+        assertEquals("Ouvrir la page source", LanguageTranslator.translate("فتح صفحة المصدر", "fr"))
+        assertEquals("Abrir la página de origen", LanguageTranslator.translate("فتح صفحة المصدر", "es"))
+    }
+
+    @Test
+    fun translatesRemainingDownloadBrowserDialogsAndActionsIntoAllFourLanguages() {
+        val labels = listOf(
+            "رجوع", "تقدم", "تحديث", "الرئيسية", "التبويبات",
+            "رابط صفحة التحميل غير آمن أو غير صالح",
+            "تمت إزالة الموقع من المفضلة",
+            "تم حفظ الموقع في المفضلة",
+            "لا توجد مواقع محفوظة في المفضلة",
+            "إغلاق", "مسح المفضلة", "تم مسح المواقع المحفوظة", "الخصوصية",
+            "سيتم مسح سجل التصفح وملفات تعريف الارتباط وبيانات المواقع المخزنة. لن تُحذف الملفات التي نزّلتها.",
+            "تم مسح بيانات التصفح", "لا يوجد سجل تصفح بعد", "سجل التصفح", "مسح السجل",
+            "تم مسح سجل التصفح", "الحد الأقصى 8 تبويبات", "أدخل رابط الموقع",
+            "فتح تبويب جديد", "الرابط غير صالح أو غير آمن", "إغلاق التبويب الحالي",
+            "يجب إبقاء تبويب واحد على الأقل", "جارٍ فتح صفحة التحميل…", "روابط ملفات محتملة",
+            "فتح رابط الملف المحتمل", "تفعيل حجب الإعلانات والمتتبعات",
+            "مواقع مسموح بها، افصل بينها بفاصلة", "استثناء نطاقات المواقع من الحجب",
+            "ملف مباشر",
+            "إذا ظهرت خطوة تحقق أو مؤقت، أكملها داخل هذه الصفحة. الروابط المحتملة تظهر أسفلها.",
+            "تعذر التحقق من أمان اتصال الموقع؛ تم إيقاف فتح الصفحة.",
+            "تعذر تحميل صفحة الموقع. جرّب فتحها بالمتصفح الخارجي.",
+            "توقف محرك الصفحة. أغلق هذه النافذة ثم أعد فتح صفحة التحميل.",
+            "رابط الملف غير آمن؛ تم إيقاف التنزيل"
+        )
+        labels.forEach { source ->
+            listOf("en", "fr", "es").forEach { language ->
+                assertTrue("Missing $language translation for: $source",
+                    LanguageTranslator.translate(source, language) != source)
+            }
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+        assertEquals("Tab 1", LanguageTranslator.translate("التبويب 1", "en"))
+        assertEquals("Onglet 1", LanguageTranslator.translate("التبويب 1", "fr"))
+        assertEquals("Pestaña 1", LanguageTranslator.translate("التبويب 1", "es"))
+        assertEquals("Ads blocked: 0", LanguageTranslator.translate("عدد الإعلانات المحجوبة: 0", "en"))
+        assertEquals("Publicités et traceurs bloqués : 4", LanguageTranslator.translate("الإعلانات والمتتبعات المحجوبة: 4", "fr"))
+        assertEquals("Anuncios bloqueados: 9", LanguageTranslator.translate("عدد الإعلانات المحجوبة: 9", "es"))
+    }
+
+    @Test
+    fun translatesRemainingDownloadConfirmationAndFtpDialogsIntoAllFourLanguages() {
+        val labels = listOf(
+            "PS4 IP (مثال: 192.168.1.50)",
+            "تثبيت PKG على PS4",
+            "أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090.",
+            "بدء التثبيت",
+            "اختر ملف PKG صالحاً",
+            "تأكيد الحذف",
+            "سيتم حذف المجلد وجميع محتوياته من الجهاز.",
+            "سيتم حذف الملف من الجهاز.",
+            "موافق",
+            "اسم المجلد"
+        )
+        labels.forEach { source ->
+            listOf("en", "fr", "es").forEach { language ->
+                assertTrue("Missing $language translation for: $source",
+                    LanguageTranslator.translate(source, language) != source)
+            }
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+    @Test
     fun translatesDownloadBrowserControlsAndValidation() {
         assertEquals("Download browser", LanguageTranslator.translate("متصفح التحميل", "en"))
         assertEquals("Rechercher ou saisir l’adresse d’un site", LanguageTranslator.translate("ابحث أو أدخل عنوان الموقع", "fr"))
@@ -842,5 +911,91 @@ class LanguageTranslatorTest {
         }
     }
 
+
+    @Test
+    fun translatesRemainingLibraryNavigationLabelsIntoAllFourLanguages() {
+        val cases = mapOf(
+            "اختر المنصة لعرض ألعابها مباشرة" to listOf(
+                "Choose a platform to view its games directly",
+                "Choisissez une plateforme pour afficher directement ses jeux",
+                "Elige una plataforma para ver sus juegos directamente"
+            ),
+            "عرض جميع الألعاب" to listOf(
+                "View all games",
+                "Afficher tous les jeux",
+                "Ver todos los juegos"
+            )
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+
+
+    @Test
+    fun translatesStartupAndUpdateDownloadMessagesIntoAllFourLanguages() {
+        val cases = mapOf(
+            "التحقق من التحديثات" to listOf("Checking for updates", "Vérification des mises à jour", "Buscando actualizaciones"),
+            "تثبيت على PS4" to listOf("Install on PS4", "Installer sur PS4", "Instalar en PS4"),
+            "مدير التنزيلات • MARCO RX6" to listOf("DOWNLOAD MANAGER • MARCO RX6", "GESTIONNAIRE DE TÉLÉCHARGEMENT • MARCO RX6", "GESTOR DE DESCARGAS • MARCO RX6"),
+            "انتهت مهلة التنزيل. افتح صفحة الموقع وحاول مجدداً." to listOf("The download timed out. Open the website page and try again.", "Le téléchargement a expiré. Ouvrez la page du site et réessayez.", "La descarga agotó el tiempo de espera. Abre la página del sitio e inténtalo de nuevo."),
+            "بانتظار اتصال الإنترنت" to listOf("Waiting for an internet connection", "En attente d’une connexion Internet", "Esperando conexión a Internet"),
+            "إعادة محاولة الاتصال بالخادم" to listOf("Retrying the server connection", "Nouvelle tentative de connexion au serveur", "Reintentando la conexión con el servidor"),
+            "التنزيل ينتظر شبكة Wi-Fi" to listOf("Download waiting for Wi-Fi", "Téléchargement en attente du Wi-Fi", "Descarga en espera de Wi-Fi"),
+            "تعذر استئناف التنزيل" to listOf("Could not resume the download", "Impossible de reprendre le téléchargement", "No se pudo reanudar la descarga"),
+            "مساحة التخزين غير متاحة" to listOf("Storage is unavailable", "Le stockage est indisponible", "El almacenamiento no está disponible"),
+            "ملف التحديث موجود مسبقاً" to listOf("The update file already exists", "Le fichier de mise à jour existe déjà", "El archivo de actualización ya existe"),
+            "خطأ في حفظ ملف التحديث" to listOf("Error saving the update file", "Erreur lors de l’enregistrement du fichier de mise à jour", "Error al guardar el archivo de actualización"),
+            "حدث خطأ أثناء نقل ملف APK" to listOf("An error occurred while transferring the APK file", "Une erreur s’est produite lors du transfert du fichier APK", "Se produjo un error al transferir el archivo APK"),
+            "مساحة التخزين غير كافية" to listOf("Not enough storage space", "Espace de stockage insuffisant", "No hay suficiente espacio de almacenamiento"),
+            "تعذر إكمال التحويل إلى خادم APK" to listOf("Could not complete the redirect to the APK server", "Impossible de terminer la redirection vers le serveur APK", "No se pudo completar la redirección al servidor APK"),
+            "خادم التنزيل أعاد استجابة غير مدعومة" to listOf("The download server returned an unsupported response", "Le serveur de téléchargement a renvoyé une réponse non prise en charge", "El servidor de descarga devolvió una respuesta no compatible"),
+            "خطأ غير معروف في التنزيل" to listOf("Unknown download error", "Erreur de téléchargement inconnue", "Error de descarga desconocido")
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+
+
+    @Test
+    fun translatesDownloadManagerActionsIntoAllFourLanguages() {
+        val cases = mapOf(
+            "إعادة محاولة التنزيل" to listOf("Retry download", "Réessayer le téléchargement", "Reintentar la descarga"),
+            "تفاصيل" to listOf("Details", "Détails", "Detalles"),
+            "أولوية" to listOf("Priority", "Priorité", "Prioridad"),
+            "الأولوية" to listOf("Priority", "Priorité", "Prioridad")
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+
+
+    @Test
+    fun translatesFollowButtonLabelsWithoutGlyphsIntoAllFourLanguages() {
+        val cases = mapOf(
+            "متابعة المستخدم" to listOf("Follow", "Suivre", "Seguir"),
+            "تتابعه" to listOf("Following", "Abonné", "Siguiendo")
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
 
 }

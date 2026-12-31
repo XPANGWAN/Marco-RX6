@@ -31,6 +31,26 @@ internal object DownloadSourceResolver {
         return "https://drive.google.com/uc?export=download&id=$id"
     }
 
+    /** External HTTPS pages are valid retry sources after WebView captured a file URL. */
+    fun isExternalRetryPageUrl(
+        rawUrl: String,
+        officialHostOverride: String? = com.marcorx6.library.security.NativeSecurityConfig.officialHost()
+    ): Boolean {
+        val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.userInfo != null) return false
+        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+        if (host.isBlank() || !SecureUrlPolicy.isAllowedDownloadUrl(rawUrl)) return false
+        val officialHost = officialHostOverride
+            ?.lowercase(Locale.ROOT)
+            ?.trim()
+            .orEmpty()
+        val isGameCatalogHost = host == "marcorx6.blogspot.com" ||
+            host.endsWith(".marcorx6.blogspot.com") ||
+            (officialHost.isNotBlank() &&
+                (host == officialHost || host.endsWith(".$officialHost")))
+        return !isGameCatalogHost
+    }
+
     /**
      * These provider URLs are landing pages, not file endpoints. Do not probe them
      * with an HTTP GET before the browser opens them: the probe can consume a
@@ -46,7 +66,7 @@ internal object DownloadSourceResolver {
             .matches(path)
         val knownVikingHost = host in setOf(
             "vik1ngfile.site", "vikingfile.site",
-            "vikingfile.com", "www.vikingfile.com"
+            "vik1ngf1le.online", "vikingfile.com", "www.vikingfile.com"
         )
         // MediaFire share URLs are HTML landing pages, even when the path
         // contains the game's filename and extension (for example /file/ID/game.zip/file).
@@ -108,8 +128,29 @@ internal object DownloadSourceResolver {
      */
     fun isDirectDownloadEndpointUrl(rawUrl: String): Boolean {
         val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.userInfo != null) {
+            return false
+        }
         val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
         val path = uri.path.orEmpty()
+        // Signed object-storage URLs often use opaque paths and carry the real
+        // filename only in response-content-disposition. Support filename and
+        // RFC 5987 filename* values for every extension recognized above.
+        // Preserve the original URL: its query may contain a provider signature.
+        val disposition = queryParameter(uri.rawQuery.orEmpty(), "response-content-disposition").orEmpty()
+        val signedFileName = Regex(
+            """filename\*?\s*=\s*(?:UTF-8''|["'])([^"';]+)|filename\*?\s*=\s*([^;\s]+)""",
+            RegexOption.IGNORE_CASE
+        ).find(disposition)?.let { match ->
+            match.groupValues.getOrNull(1).orEmpty().ifBlank {
+                match.groupValues.getOrNull(2).orEmpty()
+            }.trim().trim('"', '\'')
+        }.orEmpty()
+        val signedAttachment = disposition.contains("attachment", true) &&
+            fileExtension.containsMatchIn(signedFileName)
+        if (signedAttachment) return true
+
         // MediaFire's main/www hosts serve share pages, not file bytes.
         // CDN hosts such as download123.mediafire.com remain eligible below.
         if (host == "mediafire.com" || host == "www.mediafire.com") return false

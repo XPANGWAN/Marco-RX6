@@ -16,6 +16,7 @@ on:
       - feature/marco-rx6-updates
       - feature/notifications-rebuild
       - binloader-on-port-9090
+      - fix/provider-downloads-and-localization
     paths:
       - "app/**"
       - "gradle/**"

@@ -2427,7 +2427,18 @@ internal class FirebaseAccountController(
         userDocuments.isFollowing(currentUser.uid, targetUid).addOnSuccessListener { initialFollowing ->
             var followingState = initialFollowing
             fun updateLabel() {
-                followButton.text = translate(if (followingState) "تتابعه ✓" else "＋ متابعة")
+                followButton.text = translate(if (followingState) "تتابعه" else "متابعة المستخدم")
+                val followIcon = if (followingState) {
+                    com.marcorx6.library.R.drawable.ic_action_check
+                } else {
+                    com.marcorx6.library.R.drawable.ic_action_add
+                }
+                followButton.setCompoundDrawablesRelativeWithIntrinsicBounds(followIcon, 0, 0, 0)
+                followButton.compoundDrawablePadding = dp(8)
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    followButton.compoundDrawableTintList =
+                        android.content.res.ColorStateList.valueOf(followButton.currentTextColor)
+                }
                 followButton.contentDescription = translate(
                     if (followingState) "أنت تتابع هذا المستخدم. اضغط لإلغاء المتابعة"
                     else "اضغط لمتابعة هذا المستخدم"
@@ -3118,7 +3129,7 @@ internal class FirebaseAccountController(
             .setTitle(translate("تأكيد هوية صاحب الحساب"))
             .setMessage(translate("أدخل كلمة المرور الحالية للتحقق من هويتك قبل الحذف."))
             .setView(password)
-            .setNegativeButton("إلغاء", null)
+            .setNegativeButton(translate("إلغاء"), null)
             .setPositiveButton(translate("تحقق وحذف"), null)
             .create()
         dialog.setOnShowListener {

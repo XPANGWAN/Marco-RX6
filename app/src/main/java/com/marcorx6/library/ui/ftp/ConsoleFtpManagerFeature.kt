@@ -521,10 +521,10 @@ internal class ConsoleFtpManagerFeature(
 
     private fun confirmDelete(entry: ConsoleFtpEntry) {
         AlertDialog.Builder(activity)
-            .setTitle("تأكيد الحذف")
-            .setMessage(if (entry.isDirectory) "سيتم حذف المجلد وجميع محتوياته من الجهاز." else "سيتم حذف الملف من الجهاز.")
-            .setNegativeButton("إلغاء", null)
-            .setPositiveButton("حذف") { _, _ ->
+            .setTitle(translate("تأكيد الحذف"))
+            .setMessage(translate(if (entry.isDirectory) "سيتم حذف المجلد وجميع محتوياته من الجهاز." else "سيتم حذف الملف من الجهاز."))
+            .setNegativeButton(translate("إلغاء"), null)
+            .setPositiveButton(translate("حذف")) { _, _ ->
                 val client = ftp ?: return@setPositiveButton
                 executor.execute {
                     try {
@@ -549,10 +549,10 @@ internal class ConsoleFtpManagerFeature(
             setHintTextColor(muted())
         }
         AlertDialog.Builder(activity)
-            .setTitle(title)
+            .setTitle(translate(title))
             .setView(field)
-            .setNegativeButton("إلغاء", null)
-            .setPositiveButton("موافق") { _, _ ->
+            .setNegativeButton(translate("إلغاء"), null)
+            .setPositiveButton(translate("موافق")) { _, _ ->
                 val value = field.text?.toString()?.trim().orEmpty()
                 if (value.isNotBlank()) onSave(value)
             }

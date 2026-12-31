@@ -39,6 +39,28 @@ class DownloadSourceResolverTest {
         assertEquals(url, DownloadSourceResolver.normalizeKnownProviderUrl(url))
     }
 
+
+    @Test
+    fun recognizesAnyExternalHttpsPageAsAProviderRetrySource() {
+        listOf(
+            "https://akirabox.to/LK0G15nvNG91/file",
+            "https://files.example.net/share/abc",
+            "https://unknown-host.example.org/download?id=123"
+        ).forEach { url ->
+            assertEquals(true, DownloadSourceResolver.isExternalRetryPageUrl(url))
+        }
+        assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("http://files.example.net/share/abc"))
+        assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("https://marcorx6.blogspot.com/2026/01/game.html"))
+        assertEquals(
+            false,
+            DownloadSourceResolver.isExternalRetryPageUrl(
+                "https://marcorx6app.dpdns.org/#download",
+                officialHostOverride = "marcorx6app.dpdns.org"
+            )
+        )
+        assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("javascript:alert(1)"))
+    }
+
     @Test
     fun recognizesVikingFileLandingPagesWithoutMatchingOtherPaths() {
         assertEquals(
@@ -57,6 +79,36 @@ class DownloadSourceResolverTest {
             false,
             DownloadSourceResolver.isKnownLandingPageUrl("https://example.com/f/AFklphNAHo")
         )
+    }
+
+    @Test
+    fun recognizesVikingFileAlternateHostAndSignedOvhAttachmentUrls() {
+        assertEquals(
+            true,
+            DownloadSourceResolver.isKnownLandingPageUrl("https://vik1ngf1le.online/f/BtAEwKKEOm")
+        )
+        val signed = "https://quick-thales.s3.ca-east-tor.io.cloud.ovh.net/ZgoIAsL7WZ?response-content-disposition=attachment%3B%20filename%3D%22game.pkg%22&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc"
+        assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(signed))
+        assertEquals(false, DownloadSourceResolver.shouldOpenInBrowserBeforeProbe(signed))
+        listOf("update.xapk", "archive.docx", "bundle.apks", "movie.mkv").forEach { fileName ->
+            val encodedName = java.net.URLEncoder.encode(fileName, "UTF-8")
+            val signedOther = "https://storage.example.net/object?response-content-disposition=attachment%3B%20filename%3D%22$encodedName%22&signature=abc"
+            assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(signedOther))
+        }
+        val rfc5987 = "https://storage.example.net/object?response-content-disposition=attachment%3B%20filename%2A%3DUTF-8%27%27update%2Exapk&signature=abc"
+        assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(rfc5987))
+        listOf("game.nsp", "save.wbfs", "patch.tar.gz", "manual.epub", "sound.flac").forEach { fileName ->
+            val encodedName = java.net.URLEncoder.encode(fileName, "UTF-8")
+            val signedOther = "https://storage.example.net/object?response-content-disposition=attachment%3B%20filename%3D%22$encodedName%22&signature=abc"
+            assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(signedOther))
+        }
+    }
+
+    @Test
+    fun rejectsNonHttpSchemesAndCredentialBearingDirectFileUrls() {
+        assertEquals(false, DownloadSourceResolver.isDirectDownloadEndpointUrl("file:///sdcard/game.pkg"))
+        assertEquals(false, DownloadSourceResolver.isDirectDownloadEndpointUrl("javascript:download.pkg"))
+        assertEquals(false, DownloadSourceResolver.isDirectDownloadEndpointUrl("https://user:pass@cdn.example.org/game.pkg"))
     }
 
     @Test
