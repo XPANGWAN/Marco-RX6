@@ -282,7 +282,7 @@ internal class BrowserWorkspaceDialog(
                 }
                 val label = TextView(activity).apply {
                     val name = tab.title.ifBlank { translate("تبويب") + " " + (index + 1) }
-                    text = (if (tab.id == registry.activeTabId()) "● " else "") + name + "\\n" + tab.url
+                    text = (if (tab.id == registry.activeTabId()) "● " else "") + name + "\n" + tab.url
                     textSize = 12f
                     maxLines = 2
                     setTextColor(foreground)
