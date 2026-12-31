@@ -394,7 +394,7 @@ class LanguageTranslatorTest {
         assertEquals("Onglet 1", LanguageTranslator.translate("التبويب 1", "fr"))
         assertEquals("Pestaña 1", LanguageTranslator.translate("التبويب 1", "es"))
         assertEquals("Ads blocked: 0", LanguageTranslator.translate("عدد الإعلانات المحجوبة: 0", "en"))
-        assertEquals("Publicités bloquées : 4", LanguageTranslator.translate("الإعلانات والمتتبعات المحجوبة: 4", "fr"))
+        assertEquals("Publicités et traceurs bloqués : 4", LanguageTranslator.translate("الإعلانات والمتتبعات المحجوبة: 4", "fr"))
         assertEquals("Anuncios bloqueados: 9", LanguageTranslator.translate("عدد الإعلانات المحجوبة: 9", "es"))
     }
 
