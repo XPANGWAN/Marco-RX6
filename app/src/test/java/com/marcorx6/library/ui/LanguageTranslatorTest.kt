@@ -364,6 +364,7 @@ class LanguageTranslatorTest {
     @Test
     fun translatesRemainingDownloadBrowserDialogsAndActionsIntoAllFourLanguages() {
         val labels = listOf(
+            "رجوع", "تقدم", "تحديث", "الرئيسية", "التبويبات",
             "رابط صفحة التحميل غير آمن أو غير صالح",
             "تمت إزالة الموقع من المفضلة",
             "تم حفظ الموقع في المفضلة",
