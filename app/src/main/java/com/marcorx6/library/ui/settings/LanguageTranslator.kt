@@ -972,6 +972,8 @@ internal object LanguageTranslator {
             "أنشئ حساب MARCO لمتابعة هذا الملف الشخصي" to listOf("Create a MARCO account to follow this profile", "Créez un compte MARCO pour suivre ce profil", "Crea una cuenta MARCO para seguir este perfil"),
             "تتابعه ✓" to listOf("Following ✓", "Abonné ✓", "Siguiendo ✓"),
             "＋ متابعة" to listOf("＋ Follow", "＋ Suivre", "＋ Seguir"),
+            "تتابعه" to listOf("Following", "Abonné", "Siguiendo"),
+            "متابعة المستخدم" to listOf("Follow", "Suivre", "Seguir"),
             "الحجم (مثال: 2.5 GB)" to listOf("Size (example: 2.5 GB)", "Taille (exemple : 2,5 Go)", "Tamaño (ejemplo: 2,5 GB)"),
             "النسخة (مثال: v1.5)" to listOf("Version (example: v1.5)", "Version (exemple : v1.5)", "Versión (ejemplo: v1.5)"),
             "الصيغة (مثال: PKG)" to listOf("Format (example: PKG)", "Format (exemple : PKG)", "Formato (ejemplo: PKG)"),
