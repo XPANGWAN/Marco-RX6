@@ -876,4 +876,14 @@ class LanguageTranslatorTest {
         }
     }
 
+
+    @Test
+    fun translatesInvalidIpAddressPolicyErrorIntoAllSupportedLanguages() {
+        val source = "عنوان IP غير صالح"
+        assertEquals("The IP address is invalid", LanguageTranslator.translate(source, "en"))
+        assertEquals("L’adresse IP est invalide", LanguageTranslator.translate(source, "fr"))
+        assertEquals("La dirección IP no es válida", LanguageTranslator.translate(source, "es"))
+        assertEquals(source, LanguageTranslator.translate(source, "ar"))
+    }
+
 }
