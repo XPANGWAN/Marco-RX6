@@ -354,10 +354,16 @@ internal class BrowserWorkspaceDialog(
             } else false
         }
         dialog.setOnDismissListener {
+            // Detach every WebView before destroy(); Android WebView must not be
+            // destroyed while it is still attached to a parent view hierarchy.
             session.close()
-            views.values.toList().forEach(engine::destroy)
-            views.clear()
             pageHost.removeAllViews()
+            val ownedViews = views.values.toList()
+            views.clear()
+            ownedViews.forEach { webView ->
+                (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+                engine.destroy(webView)
+            }
         }
         createTab(startUrl)
         dialog.show()
