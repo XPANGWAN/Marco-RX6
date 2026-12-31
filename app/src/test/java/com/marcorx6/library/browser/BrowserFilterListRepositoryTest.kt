@@ -56,4 +56,13 @@ class BrowserFilterListRepositoryTest {
         assertEquals(listOf("||valid.example^"), parsed)
         assertTrue(parsed.none { it.startsWith("!") })
     }
+
+    @Test fun rejectsMalformedHostnameLabelsInNetworkAndHostsRules() {
+        val parsed = BrowserFilterListRepository.parseSupportedLines(
+            "||-bad.example^\\n||bad-.example^\\n||good.example^\\n0.0.0.0 bad..host.example good-host.example"
+        )
+        assertEquals(listOf("||good.example^", "0.0.0.0 bad..host.example good-host.example").filter {
+            it == "||good.example^"
+        }, parsed)
+    }
 }
