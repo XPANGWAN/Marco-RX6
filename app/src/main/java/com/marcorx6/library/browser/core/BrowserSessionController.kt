@@ -75,6 +75,12 @@ internal class BrowserSessionController(
                     adBlock.shouldBlockNavigation(requestedUrl, view.url.orEmpty())
                 ) return true
                 val safeUrl = decision.normalizedUrl ?: return true
+                if (request.isForMainFrame && android.os.Build.VERSION.SDK_INT >= 24 &&
+                    request.hasGesture() && isLikelyFileDownload(safeUrl)
+                ) {
+                    dispatchDownload(view, safeUrl, view.settings.userAgentString, null, null)
+                    return true
+                }
                 if (request.isForMainFrame && safeUrl != requestedUrl) {
                     engine.load(view, safeUrl)
                     return true
@@ -167,22 +173,45 @@ internal class BrowserSessionController(
             }
         }
         view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            if (closed.get()) return@setDownloadListener
-            val request = BrowserDownloadEngine.DownloadRequest(
-                url = url,
-                userAgent = userAgent,
-                contentDisposition = contentDisposition,
-                mimeType = mimeType,
-                referrer = view.url
-            )
-            val handler = onDownloadRequested
-            if (handler != null) {
-                runCatching { handler(request, view.title) }
-                    .onFailure { onDownloadRejected(it.message ?: "فشل التنزيل") }
-            } else {
-                val result = downloads.enqueue(request)
-                result.id?.let(onDownloadQueued) ?: onDownloadRejected(result.error ?: "فشل التنزيل")
-            }
+            if (!closed.get()) dispatchDownload(view, url, userAgent, contentDisposition, mimeType)
+        }
+    }
+
+    private fun dispatchDownload(
+        view: WebView,
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        if (closed.get()) return
+        val request = BrowserDownloadEngine.DownloadRequest(
+            url = url,
+            userAgent = userAgent,
+            contentDisposition = contentDisposition,
+            mimeType = mimeType,
+            referrer = view.url
+        )
+        val handler = onDownloadRequested
+        if (handler != null) {
+            runCatching { handler(request, view.title) }
+                .onFailure { onDownloadRejected(it.message ?: "فشل التنزيل") }
+        } else {
+            val result = downloads.enqueue(request)
+            result.id?.let(onDownloadQueued) ?: onDownloadRejected(result.error ?: "فشل التنزيل")
+        }
+    }
+
+    internal companion object {
+        private val DOWNLOAD_EXTENSIONS = setOf(
+            ".pkg", ".zip", ".rar", ".7z", ".iso", ".bin", ".apk", ".xapk",
+            ".tar", ".gz", ".bz2", ".xz", ".torrent", ".psarc"
+        )
+
+        internal fun isLikelyFileDownload(url: String): Boolean {
+            val path = runCatching { java.net.URI(url).path }.getOrNull()
+                ?.lowercase(java.util.Locale.ROOT) ?: return false
+            return DOWNLOAD_EXTENSIONS.any(path::endsWith)
         }
     }
 
