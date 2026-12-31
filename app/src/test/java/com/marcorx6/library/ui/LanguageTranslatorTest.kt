@@ -399,6 +399,28 @@ class LanguageTranslatorTest {
     }
 
     @Test
+    fun translatesRemainingDownloadConfirmationAndFtpDialogsIntoAllFourLanguages() {
+        val labels = listOf(
+            "PS4 IP (مثال: 192.168.1.50)",
+            "تثبيت PKG على PS4",
+            "أدخل عنوان IP لجهاز PS4. يجب أن يكون الهاتف والجهاز على نفس الشبكة، وأن يكون BinLoader في GoldHEN مفعّلاً على المنفذ 9090.",
+            "بدء التثبيت",
+            "اختر ملف PKG صالحاً",
+            "تأكيد الحذف",
+            "سيتم حذف المجلد وجميع محتوياته من الجهاز.",
+            "سيتم حذف الملف من الجهاز.",
+            "موافق"
+        )
+        labels.forEach { source ->
+            listOf("en", "fr", "es").forEach { language ->
+                assertTrue("Missing $language translation for: $source",
+                    LanguageTranslator.translate(source, language) != source)
+            }
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
+    @Test
     fun translatesDownloadBrowserControlsAndValidation() {
         assertEquals("Download browser", LanguageTranslator.translate("متصفح التحميل", "en"))
         assertEquals("Rechercher ou saisir l’adresse d’un site", LanguageTranslator.translate("ابحث أو أدخل عنوان الموقع", "fr"))
