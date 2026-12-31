@@ -172,7 +172,18 @@ internal class BrowserFilterListRepository(
 
         private fun isSupportedDomainRule(line: String): Boolean {
             return line.matches(
-                Regex("""^(?:@@)?\|\|[A-Za-z0-9.-]+\^(?:\$domain=[A-Za-z0-9.-]+(?:\|~?[A-Za-z0-9.-]+)*)?$""")
+                Regex("""^(?:@@)?\|\|[A-Za-z0-9.-]+\^(?:\${'=[A-Za-z0-9.-]+(?:\|~?[A-Za-z0-9.-]+)*)?$""")
+            )
+        }
+
+        private fun isHostsEntry(line: String): Boolean {
+            val fields = line.split(Regex("\\s+"), limit = 3)
+            if (fields.size < 2) return false
+            return fields[0] in setOf("0.0.0.0", "127.0.0.1", "::", "::1")
+        }
+    }
+}
+}domain=[A-Za-z0-9.-]+(?:\|~?[A-Za-z0-9.-]+)*)?$""")
             )
         }
 
