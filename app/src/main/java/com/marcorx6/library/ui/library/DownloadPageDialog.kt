@@ -1202,6 +1202,22 @@ internal class DownloadPageDialog(
                                 }
                             }
                         }
+                        override fun onRenderProcessGone(
+                            popupView: WebView,
+                            detail: android.webkit.RenderProcessGoneDetail
+                        ): Boolean {
+                            activePopupWebViews.remove(popupView)
+                            runCatching {
+                                popupView.stopLoading()
+                                popupView.destroy()
+                            }
+                            com.marcorx6.library.AppDiagnostics.log(
+                                "ERROR",
+                                "Browser",
+                                "Popup WebView renderer exited; popup was detached and destroyed"
+                            )
+                            return true
+                        }
                     }
                 }
                 activePopupWebViews.add(popup)
