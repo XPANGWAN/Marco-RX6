@@ -18,7 +18,8 @@ internal object BrowserRequestPolicy {
         if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
             return Decision(false, reason = "Local network destinations are blocked")
         }
-        val address = runCatching { InetAddress.getByName(host) }.getOrNull()
+        val isIpLiteral = host.matches(Regex("""[0-9.]+""")) || host.contains(':')
+        val address = if (isIpLiteral) runCatching { InetAddress.getByName(host) }.getOrNull() else null
         if (address != null && (address.isAnyLocalAddress || address.isLoopbackAddress ||
                     address.isLinkLocalAddress || address.isSiteLocalAddress || address.isMulticastAddress)) {
             return Decision(false, reason = "Private network destinations are blocked")
