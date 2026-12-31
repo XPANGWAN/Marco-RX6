@@ -82,6 +82,9 @@ jobs:
       - name: Run unit tests
         run: gradle --no-daemon testReleaseUnitTest
 
+      - name: Verify release security contract
+        run: python3 tools/verify_security_contract.py
+
       - name: Run Android lint checks
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/marcorx6-release.jks
