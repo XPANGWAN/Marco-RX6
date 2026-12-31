@@ -171,6 +171,16 @@ internal class BrowserWorkspaceDialog(
                 }
                 engine.destroy(popup)
                 renderActiveTab()
+            },
+            onPageStateChanged = { page, pageUrl, pageTitle, loading ->
+                val id = views.entries.firstOrNull { it.value === page }?.key
+                if (id != null) registry.update(id, url = pageUrl, title = pageTitle, isLoading = loading)
+                if (page === activeView()) {
+                    if (!pageUrl.isNullOrBlank()) address.setText(pageUrl)
+                    if (!pageTitle.isNullOrBlank()) {
+                        title.text = "MARCO RX6  /  " + pageTitle
+                    }
+                }
             }
         )
 

@@ -20,10 +20,19 @@ internal class BrowserSessionController(
     private val onDownloadQueued: (Long) -> Unit,
     private val onDownloadRejected: (String) -> Unit,
     private val onPopupCreated: (WebView) -> Unit,
-    private val onPopupClosed: (WebView) -> Unit
+    private val onPopupClosed: (WebView) -> Unit,
+    private val onPageStateChanged: (WebView, String?, String?, Boolean?) -> Unit = { _, _, _, _ -> }
 ) {
     fun attach(view: WebView) {
         view.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                onPageStateChanged(view, url, null, true)
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                onPageStateChanged(view, url, view.title, false)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame) return false
                 val decision = BrowserRequestPolicy.evaluate(request.url.toString())
@@ -47,6 +56,10 @@ internal class BrowserSessionController(
             }
         }
         view.webChromeClient = object : WebChromeClient() {
+            override fun onReceivedTitle(view: WebView, title: String?) {
+                onPageStateChanged(view, view.url, title, null)
+            }
+
             override fun onCreateWindow(
                 view: WebView,
                 isDialog: Boolean,
