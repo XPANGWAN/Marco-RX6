@@ -27,7 +27,8 @@ internal class DownloadMiniPanelDialog(
     private val activity: Activity,
     private val repository: DownloadRepository,
     private val translate: (String) -> String,
-    private val isDarkMode: () -> Boolean
+    private val isDarkMode: () -> Boolean,
+    private val onOpenSource: ((String) -> Unit)? = null
 ) {
     fun show() {
         if (activity.isFinishing || activity.isDestroyed) return
@@ -323,6 +324,14 @@ internal class DownloadMiniPanelDialog(
                                 }
                             })
                         } else if (item.status == DownloadManager.STATUS_PAUSED || item.status == DownloadManager.STATUS_FAILED) {
+                            if (item.status == DownloadManager.STATUS_FAILED &&
+                                item.sourcePostUrl.isNotBlank() && onOpenSource != null
+                            ) {
+                                row.actions.addView(action(translate("فتح صفحة المصدر")) {
+                                    onOpenSource.invoke(item.sourcePostUrl)
+                                    dialog.dismiss()
+                                })
+                            }
                             row.actions.addView(action(translate("استكمال")) {
                                 refreshExecutor.execute {
                                     repository.resumeDownload(item.id)
