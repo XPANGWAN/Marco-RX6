@@ -27,7 +27,9 @@ internal class BrowserSessionController(
     private val onPopupCreated: (WebView) -> Boolean,
     private val onPopupClosed: (WebView) -> Unit,
     private val onPageStateChanged: (WebView, String?, String?, Boolean?) -> Unit = { _, _, _, _ -> },
-    private val onPageProgressChanged: (WebView, Int) -> Unit = { _, _ -> }
+    private val onPageProgressChanged: (WebView, Int) -> Unit = { _, _ -> },
+    private val onPageError: (WebView, String) -> Unit = { _, _ -> },
+    private val onRendererGone: (WebView) -> Unit = {}
 ) : AutoCloseable {
     private var filterListRepository: BrowserFilterListRepository? = null
     private val closed = AtomicBoolean(false)
@@ -59,6 +61,33 @@ internal class BrowserSessionController(
 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (!closed.get()) onPageStateChanged(view, url, view.title, false)
+            }
+
+            override fun onReceivedSslError(
+                view: WebView,
+                handler: android.webkit.SslErrorHandler,
+                error: android.net.http.SslError
+            ) {
+                handler.cancel()
+                if (!closed.get()) onPageError(view, "تعذر التحقق من أمان اتصال الموقع")
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                if (request.isForMainFrame && !closed.get()) {
+                    onPageError(view, "تعذر تحميل صفحة الموقع")
+                }
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: android.webkit.RenderProcessGoneDetail
+            ): Boolean {
+                if (!closed.get()) onRendererGone(view)
+                return true
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

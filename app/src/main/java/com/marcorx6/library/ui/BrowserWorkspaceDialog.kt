@@ -23,6 +23,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.webkit.WebView
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import com.marcorx6.library.R
 import com.marcorx6.library.browser.adblock.BrowserAdBlockEngine
 import com.marcorx6.library.browser.core.AndroidChromiumBrowserEngine
@@ -132,12 +134,15 @@ internal class BrowserWorkspaceDialog(
         val registry = BrowserTabRegistry(maxTabs = 12)
         val views = LinkedHashMap<String, WebView>()
         lateinit var session: BrowserSessionController
+        val lifecycleOwner = activity as? LifecycleOwner
+        var lifecycleObserver: DefaultLifecycleObserver? = null
 
         fun activeView(): WebView? = registry.activeTabId()?.let(views::get)
 
         fun detachAndDestroy(view: WebView?) {
             if (view == null) return
             (view.parent as? android.view.ViewGroup)?.removeView(view)
+            runCatching { view.onPause() }
             runCatching { engine.destroy(view) }
         }
 
@@ -230,6 +235,21 @@ internal class BrowserWorkspaceDialog(
                     pageProgress.progress = progress
                     pageProgress.visibility = if (progress in 0..99) View.VISIBLE else View.GONE
                 }
+            },
+            onPageError = { _, message ->
+                Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+            },
+            onRendererGone = { page ->
+                val id = views.entries.firstOrNull { it.value === page }?.key
+                (page.parent as? android.view.ViewGroup)?.removeView(page)
+                if (id != null) {
+                    views.remove(id)
+                    registry.close(id)
+                }
+                detachAndDestroy(page)
+                pageProgress.visibility = View.GONE
+                Toast.makeText(activity, translate("توقف محرك الصفحة"), Toast.LENGTH_LONG).show()
+                runCatching { renderActiveTab() }
             }
         )
 
@@ -395,6 +415,8 @@ internal class BrowserWorkspaceDialog(
         dialog.setOnDismissListener {
             // Detach every WebView before destroy(); Android WebView must not be
             // destroyed while it is still attached to a parent view hierarchy.
+            lifecycleObserver?.let { lifecycleOwner?.lifecycle?.removeObserver(it) }
+            lifecycleObserver = null
             session.close()
             pageHost.removeAllViews()
             val ownedViews = views.values.toList()
@@ -404,5 +426,21 @@ internal class BrowserWorkspaceDialog(
         createTab(startUrl)
         dialog.show()
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        val observer = object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) {
+                if (dialog.isShowing) views.values.forEach { runCatching { it.onResume() } }
+            }
+
+            override fun onPause(owner: LifecycleOwner) {
+                views.values.forEach { runCatching { it.onPause() } }
+            }
+
+            override fun onDestroy(owner: LifecycleOwner) {
+                if (dialog.isShowing) dialog.dismiss()
+                owner.lifecycle.removeObserver(this)
+            }
+        }
+        lifecycleObserver = observer
+        lifecycleOwner?.lifecycle?.addObserver(observer)
     }
 }
