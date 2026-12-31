@@ -155,6 +155,25 @@ internal object GameLibraryManager {
             else -> null
         }
     }
+    /**
+     * Blogger post IDs are monotonic creation identifiers. Sort them as decimal
+     * strings (not Longs) so ordering remains correct for IDs of any length.
+     * Records without a Blogger ID keep their relative order at the end because
+     * the model has no trustworthy creation timestamp for manual entries.
+     */
+    fun sortNewestFirst(games: List<Game>): List<Game> =
+        games.withIndex().sortedWith { left, right ->
+            val leftId = left.value.bloggerPostId.filter { it.isDigit() }.trimStart('0')
+            val rightId = right.value.bloggerPostId.filter { it.isDigit() }.trimStart('0')
+            when {
+                leftId.isEmpty() && rightId.isEmpty() -> left.index.compareTo(right.index)
+                leftId.isEmpty() -> 1
+                rightId.isEmpty() -> -1
+                leftId.length != rightId.length -> rightId.length.compareTo(leftId.length)
+                else -> rightId.compareTo(leftId)
+            }
+        }.map { it.value }
+
     fun filterAndSort(
         games: List<Game>,
         category: String,
@@ -201,7 +220,7 @@ internal object GameLibraryManager {
         return when (sortMode) {
             "A-Z" -> filtered.sortedBy { it.name.lowercase(Locale.ROOT) }
             "FAVORITES" -> filtered.sortedByDescending { it.isFavorite }
-            "NEW" -> filtered.reversed()
+            "NEW" -> sortNewestFirst(filtered)
             else -> if (category == "ALL") filtered.sortedBy { allPlatformOrder(it) } else filtered
         }
     }
