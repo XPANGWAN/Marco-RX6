@@ -31,6 +31,19 @@ internal object DownloadSourceResolver {
         return "https://drive.google.com/uc?export=download&id=$id"
     }
 
+    /** External HTTPS pages are valid retry sources after WebView captured a file URL. */
+    fun isExternalRetryPageUrl(rawUrl: String): Boolean {
+        val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.userInfo != null) return false
+        val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
+        if (host.isBlank() || !SecureUrlPolicy.isAllowedDownloadUrl(rawUrl)) return false
+        val isGameCatalogHost = host == "marcorx6.blogspot.com" ||
+            host.endsWith(".marcorx6.blogspot.com") ||
+            host == "marcorx6app.dpdns.org" ||
+            host.endsWith(".marcorx6app.dpdns.org")
+        return !isGameCatalogHost
+    }
+
     /**
      * These provider URLs are landing pages, not file endpoints. Do not probe them
      * with an HTTP GET before the browser opens them: the probe can consume a
