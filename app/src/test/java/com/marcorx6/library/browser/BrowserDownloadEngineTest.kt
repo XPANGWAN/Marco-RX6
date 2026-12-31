@@ -24,4 +24,16 @@ class BrowserDownloadEngineTest {
         assertEquals(null, BrowserDownloadEngine.safeCookieHeader("x".repeat(4097)))
         assertEquals("session=ok; theme=dark", BrowserDownloadEngine.safeCookieHeader("session=ok; theme=dark"))
     }
+
+    @Test fun rejectsUnsafeUserAgentHeaders() {
+        assertEquals(null, BrowserDownloadEngine.safeHeader("Mozilla/5.0\\r\\nCookie: injected"))
+        assertEquals(null, BrowserDownloadEngine.safeHeader("x".repeat(1025)))
+        assertEquals("MARCO RX6 Browser", BrowserDownloadEngine.safeHeader("MARCO RX6 Browser"))
+    }
+
+    @Test fun onlyForwardsPublicHttpReferrers() {
+        assertEquals("https://publisher.example/watch", BrowserDownloadEngine.safeReferrer("https://publisher.example/watch"))
+        assertEquals(null, BrowserDownloadEngine.safeReferrer("javascript:alert(1)"))
+        assertEquals(null, BrowserDownloadEngine.safeReferrer("http://127.0.0.1/private"))
+    }
 }
