@@ -24,7 +24,10 @@ internal object BrowserRequestPolicy {
             return Decision(false, reason = "تم حظر عناوين الشبكة المحلية")
         }
         val isIpLiteral = host.matches(Regex("""[0-9.]+""")) || host.contains(':')
-        val address = if (isIpLiteral) runCatching { InetAddress.getByName(host) }.getOrNull() else null
+        val address = if (isIpLiteral) {
+            val literal = host.removePrefix("[").removeSuffix("]")
+            runCatching { InetAddress.getByName(literal) }.getOrNull()
+        } else null
         if (address != null && isNonPublicAddress(address)) {
             return Decision(false, reason = "تم حظر عناوين الشبكات الخاصة")
         }
