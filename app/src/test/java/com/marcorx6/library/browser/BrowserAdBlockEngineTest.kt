@@ -14,38 +14,52 @@ class BrowserAdBlockEngineTest {
         assertFalse(engine.shouldBlock("https://allowed.ads.example/banner.js", "https://site.test/", false))
         assertFalse(engine.shouldBlock("https://ads.example/banner.js", "https://ads.example/", false))
     }
-
     @Test fun supportsDomainScopedRulesAndExceptions() {
         val engine = BrowserAdBlockEngine()
-        engine.replaceFilters(listOf(
-            "||ads.example^\$domain=publisher.test|~allowed.publisher.test",
-            "@@||safe.ads.example^\$domain=publisher.test"
-        ))
+        engine.replaceFilters(listOf("||ads.example^\$domain=publisher.test|~allowed.publisher.test",
+            "@@||safe.ads.example^\$domain=publisher.test"))
         assertTrue(engine.shouldBlock("https://ads.example/ad.js", "https://publisher.test/", false))
         assertFalse(engine.shouldBlock("https://ads.example/ad.js", "https://allowed.publisher.test/", false))
         assertFalse(engine.shouldBlock("https://ads.example/ad.js", "https://other.test/", false))
         assertFalse(engine.shouldBlock("https://safe.ads.example/ad.js", "https://publisher.test/", false))
     }
-
+    @Test fun supportsUrlPathWildcardsAndSeparators() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("||cdn.example/banners/*/ad^"))
+        assertTrue(engine.shouldBlock("https://cdn.example/banners/728/ad.js", "https://site.test/", false))
+        assertTrue(engine.shouldBlock("https://cdn.example/banners/728/ad", "https://site.test/", false))
+        assertFalse(engine.shouldBlock("https://cdn.example/images/logo.png", "https://site.test/", false))
+        assertFalse(engine.shouldBlock("https://notcdn.example/banners/728/ad.js", "https://site.test/", false))
+    }
+    @Test fun urlPatternExceptionsOverrideMatchingBlockRules() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("||cdn.example/banners/*/ad^", "@@||cdn.example/banners/allowed/ad^"))
+        assertTrue(engine.shouldBlock("https://cdn.example/banners/blocked/ad.js", "https://site.test/", false))
+        assertFalse(engine.shouldBlock("https://cdn.example/banners/allowed/ad.js", "https://site.test/", false))
+    }
+    @Test fun appliesUrlPatternDomainScopes() {
+        val engine = BrowserAdBlockEngine()
+        engine.replaceFilters(listOf("||cdn.example/ad.js\$domain=publisher.test|~allowed.publisher.test"))
+        assertTrue(engine.shouldBlock("https://cdn.example/ad.js", "https://publisher.test/", false))
+        assertFalse(engine.shouldBlock("https://cdn.example/ad.js", "https://allowed.publisher.test/", false))
+        assertFalse(engine.shouldBlock("https://cdn.example/ad.js", "https://other.test/", false))
+    }
     @Test fun ignoresUnsupportedModifiersInsteadOfBroadeningThem() {
         val engine = BrowserAdBlockEngine()
         engine.replaceFilters(listOf("||ads.example^\$script"))
         assertFalse(engine.shouldBlock("https://ads.example/ad.js", "https://publisher.test/", false))
     }
-
     @Test fun hostsFileEntriesBlockEveryListedHost() {
         val engine = BrowserAdBlockEngine()
         engine.replaceFilters(listOf("0.0.0.0 ads-one.example ads-two.example"))
         assertTrue(engine.shouldBlock("https://ads-one.example/a.js", "https://publisher.test/", false))
         assertTrue(engine.shouldBlock("https://cdn.ads-two.example/a.js", "https://publisher.test/", false))
     }
-
     @Test fun publisherSubdomainDoesNotBypassAdRule() {
         val engine = BrowserAdBlockEngine()
         engine.replaceFilters(listOf("||ads.publisher.test^"))
         assertTrue(engine.shouldBlock("https://ads.publisher.test/ad.js", "https://publisher.test/", false))
     }
-
     @Test fun neverBlocksMainFrameOrWhenDisabled() {
         val engine = BrowserAdBlockEngine()
         engine.replaceFilters(listOf("||ads.example^"))
@@ -53,7 +67,6 @@ class BrowserAdBlockEngineTest {
         engine.enabled = false
         assertFalse(engine.shouldBlock("https://ads.example/a.js", "https://site.test/", false))
     }
-
     @Test fun doesNotMatchLookalikeDomains() {
         val engine = BrowserAdBlockEngine()
         engine.replaceFilters(listOf("||ads.example^"))
