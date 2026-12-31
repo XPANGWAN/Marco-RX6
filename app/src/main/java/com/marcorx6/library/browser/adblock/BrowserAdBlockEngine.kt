@@ -1,6 +1,6 @@
 package com.marcorx6.library.browser.adblock
 
-import android.net.Uri
+import java.net.URI
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
@@ -30,8 +30,8 @@ internal class BrowserAdBlockEngine {
 
     fun shouldBlock(resourceUrl: String, pageUrl: String, isMainFrame: Boolean, userAllowed: Set<String> = emptySet()): Boolean {
         if (!enabled || isMainFrame) return false
-        val target = normalize(Uri.parse(resourceUrl).host ?: return false) ?: return false
-        val page = normalize(Uri.parse(pageUrl).host.orEmpty())
+        val target = normalize(runCatching { URI(resourceUrl).host }.getOrNull() ?: return false) ?: return false
+        val page = normalize(runCatching { URI(pageUrl).host }.getOrNull().orEmpty())
         val current = snapshot.get()
         if (matches(target, userAllowed) || matches(target, current.allowedHosts)) return false
         if (page != null && (target == page || target.endsWith(".$page"))) return false
