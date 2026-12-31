@@ -62,7 +62,7 @@ internal class BrowserDownloadEngine(context: Context) {
                 ?: "download"
         }
 
-        private fun safeHeader(value: String?): String? =
+        internal fun safeHeader(value: String?): String? =
             value?.trim()?.takeIf { it.isNotEmpty() && it.length <= 1024 && it.none(::isHeaderControl) }
 
         internal fun safeCookieHeader(value: String?): String? =
