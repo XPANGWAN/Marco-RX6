@@ -1119,6 +1119,13 @@ internal class DownloadPageDialog(
                 // A crashed WebView renderer must be detached and destroyed. Returning
                 // true keeps the host app alive instead of propagating the renderer crash.
                 rendererGone = true
+                activePopupWebViews.toList().forEach { popup ->
+                    activePopupWebViews.remove(popup)
+                    runCatching {
+                        popup.stopLoading()
+                        popup.destroy()
+                    }
+                }
                 com.marcorx6.library.AppDiagnostics.log("ERROR", "Browser", "WebView renderer exited; renderer was detached and destroyed")
                 swipeRefresh.isRefreshing = false
                 progress.visibility = View.GONE
