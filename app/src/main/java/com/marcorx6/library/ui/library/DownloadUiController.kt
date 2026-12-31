@@ -57,17 +57,17 @@ internal class DownloadUiController(
         }.getOrDefault(value)
 
         val dispositionName = Regex(
-            """(?i)filename\\*?\\s*=\\s*(?:UTF-8''|\\")?([^\\\";]+)"""
+            """(?i)filename\*?\s*=\s*(?:UTF-8''|")?([^";]+)"""
         ).find(contentDisposition)?.groupValues?.getOrNull(1)?.trim()?.trim('"')
             ?.let(::decode)
 
         val decodedUrl = decode(link)
         val urlName = Regex(
-            """(?i)([^/\\\\?&#"'=]+\\.pkg)(?=$|[?&#"'&])"""
+            """(?i)([^/\\?&#"'=]+\.pkg)(?=$|[?&#"'&])"""
         ).find(decodedUrl)?.groupValues?.getOrNull(1)
 
         return sequenceOf(dispositionName, urlName, guessedName, title)
-            .mapNotNull { it?.trim()?.substringAfterLast('/')?.substringAfterLast('\\\') }
+            .mapNotNull { it?.trim()?.replace('\\', '/')?.substringAfterLast('/') }
             .firstOrNull { it.endsWith(".pkg", ignoreCase = true) }
     }
 
