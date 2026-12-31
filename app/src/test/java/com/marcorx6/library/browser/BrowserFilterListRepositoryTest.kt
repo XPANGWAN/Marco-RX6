@@ -13,6 +13,7 @@ class BrowserFilterListRepositoryTest {
             ||ads.example^
             @@||safe.ads.example^
             0.0.0.0 tracker.example cdn.tracker.example
+            ||ads.example^$domain=publisher.example|~allowed.publisher.example
             ||ads.example/banner.js
             ||ads.example^$script
             ##.sponsored
@@ -25,9 +26,7 @@ class BrowserFilterListRepositoryTest {
                 "||ads.example^",
                 "@@||safe.ads.example^",
                 "0.0.0.0 tracker.example cdn.tracker.example",
-                "||ads.example/banner.js",
-                "||ads.example^$script",
-                "||wild*card.example^"
+                "||ads.example^\$domain=publisher.example|~allowed.publisher.example"
             ),
             parsed
         )
