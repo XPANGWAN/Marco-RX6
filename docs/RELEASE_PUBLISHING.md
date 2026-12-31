@@ -33,10 +33,11 @@ The website update API and APK redirect endpoint prefer the dedicated releases r
 
 1. Configure `MARCO_RELEASES_TOKEN` in the source repository.
 2. Validate and merge the source publishing and Worker changes.
-3. Confirm the first release is present in `MARCO-RX6-RELEASES` with all three APK assets and SHA-256 digests.
-4. Validate and deploy the website API changes.
-5. Confirm the Worker detects the new release and the existing FCM app-update notification is queued.
-6. Test update metadata, each APK redirect, and mandatory update behavior on a real device.
-7. Only after successful end-to-end testing, change the source repository visibility to Private.
+3. Run **Seed MARCO RX6 releases repository** once to copy the current stable release and its three signed APKs; the existing FCM cursor should recognize the same tag as its baseline and avoid a duplicate update alert.
+4. Confirm the seeded release is present in `MARCO-RX6-RELEASES` with all three APK assets and SHA-256 digests.
+5. Validate and deploy the website API changes.
+6. Confirm the Worker reads the seeded release and later detects a newly published tag through the existing FCM app-update pipeline.
+7. Test update metadata, each APK redirect, and mandatory update behavior on a real device.
+8. Only after successful end-to-end testing, change the source repository visibility to Private.
 
 The existing Android package ID, signing certificate, Firebase project, website design, FCM configuration, and mandatory update UI must remain unchanged.
