@@ -1402,7 +1402,11 @@ internal object LanguageTranslator {
         "مساحة التخزين غير كافية" to listOf("Not enough storage space", "Espace de stockage insuffisant", "No hay suficiente espacio de almacenamiento"),
         "تعذر إكمال التحويل إلى خادم APK" to listOf("Could not complete the redirect to the APK server", "Impossible de terminer la redirection vers le serveur APK", "No se pudo completar la redirección al servidor APK"),
         "خادم التنزيل أعاد استجابة غير مدعومة" to listOf("The download server returned an unsupported response", "Le serveur de téléchargement a renvoyé une réponse non prise en charge", "El servidor de descarga devolvió una respuesta no compatible"),
-        "خطأ غير معروف في التنزيل" to listOf("Unknown download error", "Erreur de téléchargement inconnue", "Error de descarga desconocido")
+        "خطأ غير معروف في التنزيل" to listOf("Unknown download error", "Erreur de téléchargement inconnue", "Error de descarga desconocido"),
+        "إعادة محاولة التنزيل" to listOf("Retry download", "Réessayer le téléchargement", "Reintentar la descarga"),
+        "تفاصيل" to listOf("Details", "Détails", "Detalles"),
+        "أولوية" to listOf("Priority", "Priorité", "Prioridad"),
+        "الأولوية" to listOf("Priority", "Priorité", "Prioridad")
     )
 
     private val serverHttpErrorPattern = Regex("^الخادم رفض رابط التنزيل \\(HTTP ([^)]+)\\)$")
