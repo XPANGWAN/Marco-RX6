@@ -53,11 +53,14 @@ internal class BrowserSessionController(
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (closed.get()) return true
-                if (!request.isForMainFrame) return false
-                val decision = BrowserRequestPolicy.evaluate(request.url.toString(), allowHttpUpgrade = false)
+                // Apply the same scheme/host policy to iframe navigations as top-level
+                // navigations. Otherwise an embedded frame could navigate to a local
+                // or unsupported scheme even though the address bar is protected.
+                val requestedUrl = request.url.toString()
+                val decision = BrowserRequestPolicy.evaluate(requestedUrl, allowHttpUpgrade = false)
                 if (!decision.allowed) return true
                 val safeUrl = decision.normalizedUrl ?: return true
-                if (safeUrl != request.url.toString()) {
+                if (request.isForMainFrame && safeUrl != requestedUrl) {
                     engine.load(view, safeUrl)
                     return true
                 }
@@ -66,11 +69,23 @@ internal class BrowserSessionController(
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 if (closed.get()) return null
-                if (adBlock.shouldBlock(request.url.toString(), view.url.orEmpty(), request.isForMainFrame)) {
-                    return WebResourceResponse(
-                        "text/plain", "utf-8", 204, "No Content", emptyMap(),
-                        ByteArrayInputStream(ByteArray(0))
-                    )
+                val requestedUrl = request.url.toString()
+                val scheme = request.url.scheme?.lowercase(java.util.Locale.ROOT)
+                if (scheme == "http" || scheme == "https") {
+                    // Block direct requests to loopback/private IPs and local hostnames,
+                    // including subresources and iframe resources, before they reach the network.
+                    if (!BrowserRequestPolicy.evaluate(requestedUrl, allowHttpUpgrade = false).allowed) {
+                        return WebResourceResponse(
+                            "text/plain", "utf-8", 403, "Forbidden", emptyMap(),
+                            ByteArrayInputStream(ByteArray(0))
+                        )
+                    }
+                    if (adBlock.shouldBlock(requestedUrl, view.url.orEmpty(), request.isForMainFrame)) {
+                        return WebResourceResponse(
+                            "text/plain", "utf-8", 204, "No Content", emptyMap(),
+                            ByteArrayInputStream(ByteArray(0))
+                        )
+                    }
                 }
                 return super.shouldInterceptRequest(view, request)
             }
