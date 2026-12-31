@@ -171,9 +171,13 @@ internal class BrowserFilterListRepository(
         }
 
         private fun isHostsEntry(line: String): Boolean {
-            val fields = line.split(Regex("\\s+"), limit = 3)
-            if (fields.size < 2) return false
-            return fields[0] in setOf("0.0.0.0", "127.0.0.1", "::", "::1")
+            val fields = line.split(Regex("\\s+")).filter(String::isNotBlank)
+            if (fields.size < 2 || fields.size > 20) return false
+            if (fields.first() !in setOf("0.0.0.0", "127.0.0.1", "::", "::1")) return false
+            return fields.drop(1).all { host ->
+                host.length <= 253 && host.matches(Regex("[A-Za-z0-9.-]+")) &&
+                    !host.startsWith(".") && !host.endsWith(".") && ".." !in host
+            }
         }
     }
 }
