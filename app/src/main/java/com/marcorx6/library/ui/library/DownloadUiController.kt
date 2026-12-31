@@ -45,6 +45,30 @@ internal class DownloadUiController(
         }
     }
 
+    private fun isRetryProviderUrl(url: String): Boolean {
+        val host = runCatching { Uri.parse(url).host.orEmpty().lowercase() }.getOrDefault("")
+        return host == "akirabox.to" || host.endsWith(".akirabox.to") ||
+            host == "vik1ngf1le.online" || host.endsWith(".vik1ngf1le.online") ||
+            host == "vikingfile.com" || host.endsWith(".vikingfile.com") ||
+            host == "vikingfile.site" || host.endsWith(".vikingfile.site") ||
+            host == "vik1ngfile.site" || host.endsWith(".vik1ngfile.site")
+    }
+
+    private fun openDownloadSourcePage(url: String) {
+        DownloadPageDialog(activity, translate).show(
+            url,
+            translate("إعادة محاولة التنزيل"),
+            onDownload = { fileUrl, title, userAgent, disposition, mimeType, pageUrl ->
+                val retrySource = if (isRetryProviderUrl(pageUrl)) pageUrl else url
+                enqueueGameDownload(
+                    fileUrl, title, userAgent, disposition, mimeType,
+                    pageUrl, retrySource, allowBinLoaderChoice = false
+                )
+            },
+            onOpenDownloads = { showDownloadManager() }
+        )
+    }
+
     fun enqueueGameDownload(
         link: String,
         title: String,
@@ -132,7 +156,9 @@ internal class DownloadUiController(
                     when (result) {
                     is DownloadStartResult.Enqueued -> {
                         Toast.makeText(activity, translate("تم التحقق من الملف وإضافته إلى مدير التنزيلات"), Toast.LENGTH_LONG).show()
-                        DownloadMiniPanelDialog(activity, downloadRepository, translate, isDarkMode, openGameSource).show()
+                        DownloadMiniPanelDialog(activity, downloadRepository, translate, isDarkMode, { source ->
+                            if (isRetryProviderUrl(source)) openDownloadSourcePage(source) else openGameSource(source)
+                        }).show()
                     }
                     is DownloadStartResult.AlreadyQueued -> {
                         Toast.makeText(activity, translate("هذا التنزيل موجود بالفعل في قائمة التنزيلات") + ": " + result.title, Toast.LENGTH_LONG).show()
@@ -144,13 +170,7 @@ internal class DownloadUiController(
                             result.finalUrl,
                             title,
                             onDownload = { url, gameTitle, userAgent, disposition, mimeType, pageUrl ->
-                                val pageHost = runCatching { Uri.parse(pageUrl).host.orEmpty().lowercase() }.getOrDefault("")
-                                val providerRetryPage = pageHost == "akirabox.to" || pageHost.endsWith(".akirabox.to") ||
-                                    pageHost == "vik1ngf1le.online" || pageHost.endsWith(".vik1ngf1le.online") ||
-                                    pageHost == "vikingfile.com" || pageHost.endsWith(".vikingfile.com") ||
-                                    pageHost == "vikingfile.site" || pageHost.endsWith(".vikingfile.site") ||
-                                    pageHost == "vik1ngfile.site" || pageHost.endsWith(".vik1ngfile.site")
-                                val retrySource = if (providerRetryPage) pageUrl else sourcePostUrl
+                                val retrySource = if (isRetryProviderUrl(pageUrl)) pageUrl else sourcePostUrl
                                 enqueueGameDownload(
                                     url, gameTitle, userAgent, disposition, mimeType,
                                     pageUrl, retrySource, allowBinLoaderChoice = false
@@ -1055,7 +1075,8 @@ internal class DownloadUiController(
             }
             if (item.status == DownloadManager.STATUS_FAILED && item.sourcePostUrl.isNotBlank()) {
                 addAction(smallAction(translate("تحديث رابط التحميل"), true) {
-                    openGameSource(item.sourcePostUrl)
+                    if (isRetryProviderUrl(item.sourcePostUrl)) openDownloadSourcePage(item.sourcePostUrl)
+                    else openGameSource(item.sourcePostUrl)
                 })
             }
             if (item.status == DownloadManager.STATUS_SUCCESSFUL || item.status == DownloadManager.STATUS_FAILED) {
