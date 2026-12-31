@@ -1360,6 +1360,20 @@ internal object LanguageTranslator {
             "تم إيقاف إعادة محاولة مصدر PKG" to listOf("The PKG source retry was interrupted", "La nouvelle tentative de la source PKG a été interrompue", "Se interrumpió el reintento de la fuente PKG"),
             "جارٍ تجهيز الاتصال بـ PS4 عبر BinLoader…" to listOf("Preparing the connection to PS4 via BinLoader…", "Préparation de la connexion à la PS4 via BinLoader…", "Preparando la conexión con PS4 mediante BinLoader…"),
             "أدخل عنوان IP لجهاز PS4" to listOf("Enter the PS4 IP address", "Saisissez l’adresse IP de la PS4", "Introduce la dirección IP de PS4"),
+            "المتصفح" to listOf("Browser", "Navigateur", "Navegador"),
+            "أدخل رابط الموقع" to listOf("Enter website address", "Saisir l’adresse du site", "Introducir la dirección del sitio"),
+            "تم الوصول إلى الحد الأقصى من التبويبات" to listOf("Maximum number of tabs reached", "Nombre maximal d’onglets atteint", "Se alcanzó el número máximo de pestañas"),
+            "الرابط غير صالح أو غير آمن" to listOf("The link is invalid or unsafe", "Le lien est invalide ou dangereux", "El enlace no es válido o no es seguro"),
+            "تمت إضافة الملف إلى التنزيلات" to listOf("File added to downloads", "Fichier ajouté aux téléchargements", "Archivo añadido a las descargas"),
+            "تقدم" to listOf("Forward", "Avancer", "Adelante"),
+            "تحديث" to listOf("Refresh", "Actualiser", "Actualizar"),
+            "التبويبات" to listOf("Tabs", "Onglets", "Pestañas"),
+            "التبويبات المفتوحة" to listOf("Open tabs", "Onglets ouverts", "Pestañas abiertas"),
+            "+ تبويب جديد" to listOf("+ New tab", "+ Nouvel onglet", "+ Nueva pestaña"),
+            "إغلاق" to listOf("Close", "Fermer", "Cerrar"),
+            "التنزيلات" to listOf("Downloads", "Téléchargements", "Descargas"),
+            "تبويب" to listOf("Tab", "Onglet", "Pestaña"),
+            "تبويب جديد" to listOf("New tab", "Nouvel onglet", "Nueva pestaña"),
         )
 
     // Compile parameterized-message patterns once. Translation is called while building
