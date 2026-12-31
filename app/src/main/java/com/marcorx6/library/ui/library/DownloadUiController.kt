@@ -153,7 +153,7 @@ internal class DownloadUiController(
                                     mimeType.orEmpty(),
                                     pageUrl.orEmpty(),
                                     sourcePostUrl,
-                                    allowBinLoaderChoice = false
+                                    allowBinLoaderChoice = true
                                 )
                             }
                         ).show(result.finalUrl)
