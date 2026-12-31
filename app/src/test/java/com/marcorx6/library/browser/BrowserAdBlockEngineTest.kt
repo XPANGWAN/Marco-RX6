@@ -18,8 +18,8 @@ class BrowserAdBlockEngineTest {
     @Test fun supportsDomainScopedRulesAndExceptions() {
         val engine = BrowserAdBlockEngine()
         engine.replaceFilters(listOf(
-            "||ads.example^$domain=publisher.test|~allowed.publisher.test",
-            "@@||safe.ads.example^$domain=publisher.test"
+            "||ads.example^\$domain=publisher.test|~allowed.publisher.test",
+            "@@||safe.ads.example^\$domain=publisher.test"
         ))
         assertTrue(engine.shouldBlock("https://ads.example/ad.js", "https://publisher.test/", false))
         assertFalse(engine.shouldBlock("https://ads.example/ad.js", "https://allowed.publisher.test/", false))
@@ -29,7 +29,7 @@ class BrowserAdBlockEngineTest {
 
     @Test fun ignoresUnsupportedModifiersInsteadOfBroadeningThem() {
         val engine = BrowserAdBlockEngine()
-        engine.replaceFilters(listOf("||ads.example^$script"))
+        engine.replaceFilters(listOf("||ads.example^\$script"))
         assertFalse(engine.shouldBlock("https://ads.example/ad.js", "https://publisher.test/", false))
     }
 
