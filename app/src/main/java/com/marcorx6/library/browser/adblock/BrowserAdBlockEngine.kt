@@ -7,31 +7,45 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * Independent host-rule filter engine.
  *
- * Supports domain rules (||host^), domain exceptions (@@||host^), and hosts-file
- * entries. Full cosmetic and URL-pattern ABP syntax is deliberately not claimed;
- * unsupported rules are ignored rather than interpreted too broadly.
+ * Supports domain anchors, exceptions, hosts-file entries and $domain= scopes.
+ * Rules with unsupported modifiers are ignored rather than broadened into
+ * unconditional blocks. This is not a complete EasyList/cosmetic-filter parser.
  */
 internal class BrowserAdBlockEngine {
-    data class Snapshot(val blockedHosts: Set<String>, val allowedHosts: Set<String>, val generation: Long)
-    private val snapshot = AtomicReference(Snapshot(emptySet(), emptySet(), 0L))
+    internal data class DomainRule(
+        val host: String,
+        val includeDomains: Set<String> = emptySet(),
+        val excludeDomains: Set<String> = emptySet()
+    )
+
+    data class Snapshot(
+        val blockedRules: List<DomainRule>,
+        val allowedRules: List<DomainRule>,
+        val generation: Long
+    )
+
+    private val snapshot = AtomicReference(Snapshot(emptyList(), emptyList(), 0L))
     @Volatile var enabled: Boolean = true
 
     fun replaceFilters(contents: Iterable<String>) {
-        val blocked = linkedSetOf<String>()
-        val allowed = linkedSetOf<String>()
+        val blocked = mutableListOf<DomainRule>()
+        val allowed = mutableListOf<DomainRule>()
         contents.forEach { raw ->
             val line = raw.substringBefore('!').trim()
-            if (line.isEmpty() || line.startsWith("[") || line.startsWith("@@") && !line.startsWith("@@||")) {
-                return@forEach
-            }
-            when {
-                line.startsWith("@@||") -> domainRule(line.removePrefix("@@||"))?.let(allowed::add)
-                line.startsWith("||") -> domainRule(line.removePrefix("||"))?.let(blocked::add)
-                else -> parseHostsEntry(line)?.forEach(blocked::add)
+            if (line.isEmpty() || line.startsWith("[")) return@forEach
+
+            val exception = line.startsWith("@@||")
+            val anchored = line.startsWith("||") || exception
+            if (anchored) {
+                val prefix = if (exception) "@@||" else "||"
+                parseDomainRule(line.removePrefix(prefix))?.let {
+                    if (exception) allowed += it else blocked += it
+                }
+            } else {
+                parseHostsEntry(line).forEach { blocked += DomainRule(it) }
             }
         }
-        val previous = snapshot.get()
-        snapshot.set(Snapshot(blocked, allowed, previous.generation + 1L))
+        snapshot.set(Snapshot(blocked.toList(), allowed.toList(), snapshot.get().generation + 1L))
     }
 
     fun shouldBlock(
@@ -44,20 +58,33 @@ internal class BrowserAdBlockEngine {
         val target = normalize(runCatching { URI(resourceUrl).host }.getOrNull() ?: return false) ?: return false
         val page = normalize(runCatching { URI(pageUrl).host }.getOrNull().orEmpty())
         val current = snapshot.get()
-        if (matches(target, userAllowed) || matches(target, current.allowedHosts)) return false
-        // Do not exempt every subdomain: ad networks commonly use a subdomain of the publisher.
+        if (matches(target, userAllowed)) return false
         if (page != null && target == page) return false
-        return matches(target, current.blockedHosts) || matches(target, builtInHosts)
+        if (current.allowedRules.any { matchesRule(target, page, it) }) return false
+        return current.blockedRules.any { matchesRule(target, page, it) } ||
+            matches(target, builtInHosts)
     }
 
     fun currentGeneration(): Long = snapshot.get().generation
 
-    private fun domainRule(raw: String): String? {
-        val candidate = raw.substringBefore('^').substringBefore('$').trim().trimEnd('.')
-        if (candidate.isBlank() || candidate.contains('/') || candidate.contains('*') ||
-            candidate.contains('|') || candidate.contains(':')
+    private fun parseDomainRule(raw: String): DomainRule? {
+        val sections = raw.split('$', limit = 2)
+        val hostPart = sections[0].substringBefore('^').trim().trimEnd('.')
+        if (hostPart.isBlank() || hostPart.contains('/') || hostPart.contains('*') ||
+            hostPart.contains('|') || hostPart.contains(':')
         ) return null
-        return normalize(candidate)
+        val host = normalize(hostPart) ?: return null
+        val options = sections.getOrNull(1)?.split(',')?.map(String::trim).orEmpty()
+        var includes = emptySet<String>()
+        var excludes = emptySet<String>()
+        for (option in options) {
+            if (!option.startsWith("domain=")) return null
+            val domains = option.removePrefix("domain=").split('|')
+            includes = domains.filterNot { it.startsWith("~") }.mapNotNull(::normalize).toSet()
+            excludes = domains.filter { it.startsWith("~") }.mapNotNull { normalize(it.removePrefix("~")) }.toSet()
+            if (domains.isEmpty() || includes.isEmpty() && excludes.isEmpty()) return null
+        }
+        return DomainRule(host, includes, excludes)
     }
 
     private fun parseHostsEntry(line: String): Set<String> {
@@ -68,6 +95,13 @@ internal class BrowserAdBlockEngine {
             address == "::" || address == "::1"
         if (!isHostsAddress) return emptySet()
         return fields.drop(1).mapNotNull(::normalize).toSet()
+    }
+
+    private fun matchesRule(target: String, page: String?, rule: DomainRule): Boolean {
+        if (!matches(target, setOf(rule.host))) return false
+        if (page == null) return rule.includeDomains.isEmpty() && rule.excludeDomains.isEmpty()
+        if (matches(page, rule.excludeDomains)) return false
+        return rule.includeDomains.isEmpty() || matches(page, rule.includeDomains)
     }
 
     private fun matches(host: String, rules: Set<String>): Boolean =
