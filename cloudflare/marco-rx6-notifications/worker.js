@@ -1113,7 +1113,7 @@ async function deliverCreatedNotifications(env, notifications, storage) {
   }
 }
 
-async function getLatestRelease() {
+export async function getLatestRelease() {
   // Prefer the dedicated public APK repository. Keep the original source-repo
   // release feed as a migration fallback until the first stable release exists.
   const feeds = [
