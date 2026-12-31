@@ -59,7 +59,7 @@ class BrowserFilterListRepositoryTest {
 
     @Test fun rejectsMalformedHostnameLabelsInNetworkAndHostsRules() {
         val parsed = BrowserFilterListRepository.parseSupportedLines(
-            "||-bad.example^\\n||bad-.example^\\n||good.example^\\n0.0.0.0 bad..host.example good-host.example"
+            "||-bad.example^\n||bad-.example^\n||good.example^\n0.0.0.0 bad..host.example good-host.example"
         )
         assertEquals(listOf("||good.example^"), parsed)
     }
