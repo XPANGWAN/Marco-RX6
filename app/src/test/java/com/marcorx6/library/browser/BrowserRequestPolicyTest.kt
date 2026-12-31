@@ -50,4 +50,8 @@ class BrowserRequestPolicyTest {
         assertFalse(BrowserRequestPolicy.evaluate("http://100.64.0.1/").allowed)
         assertFalse(BrowserRequestPolicy.evaluate("http://[fc00::1]/").allowed)
     }
+
+    @Test fun rejectsMalformedNumericIpLiteralsInsteadOfTreatingThemAsHosts() {
+        assertFalse(BrowserRequestPolicy.evaluate("http://999.999.999.999/").allowed)
+    }
 }
