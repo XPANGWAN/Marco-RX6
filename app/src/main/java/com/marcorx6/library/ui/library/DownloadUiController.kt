@@ -67,7 +67,7 @@ internal class DownloadUiController(
         ).find(decodedUrl)?.groupValues?.getOrNull(1)
 
         return sequenceOf(dispositionName, urlName, guessedName, title)
-            .mapNotNull { it?.trim()?.substringAfterLast('/')?.substringAfterLast('\\\\') }
+            .mapNotNull { it?.trim()?.substringAfterLast('/')?.substringAfterLast('\\\') }
             .firstOrNull { it.endsWith(".pkg", ignoreCase = true) }
     }
 
