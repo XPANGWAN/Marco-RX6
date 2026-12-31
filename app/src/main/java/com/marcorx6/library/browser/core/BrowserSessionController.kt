@@ -23,6 +23,7 @@ internal class BrowserSessionController(
     private val downloads: BrowserDownloadEngine,
     private val onDownloadQueued: (Long) -> Unit,
     private val onDownloadRejected: (String) -> Unit,
+    private val onDownloadRequested: ((BrowserDownloadEngine.DownloadRequest, String?) -> Unit)? = null,
     private val onPopupCreated: (WebView) -> Boolean,
     private val onPopupClosed: (WebView) -> Unit,
     private val onPageStateChanged: (WebView, String?, String?, Boolean?) -> Unit = { _, _, _, _ -> },
@@ -167,16 +168,21 @@ internal class BrowserSessionController(
         }
         view.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             if (closed.get()) return@setDownloadListener
-            val result = downloads.enqueue(
-                BrowserDownloadEngine.DownloadRequest(
-                    url = url,
-                    userAgent = userAgent,
-                    contentDisposition = contentDisposition,
-                    mimeType = mimeType,
-                    referrer = view.url
-                )
+            val request = BrowserDownloadEngine.DownloadRequest(
+                url = url,
+                userAgent = userAgent,
+                contentDisposition = contentDisposition,
+                mimeType = mimeType,
+                referrer = view.url
             )
-            result.id?.let(onDownloadQueued) ?: onDownloadRejected(result.error ?: "فشل التنزيل")
+            val handler = onDownloadRequested
+            if (handler != null) {
+                runCatching { handler(request, view.title) }
+                    .onFailure { onDownloadRejected(it.message ?: "فشل التنزيل") }
+            } else {
+                val result = downloads.enqueue(request)
+                result.id?.let(onDownloadQueued) ?: onDownloadRejected(result.error ?: "فشل التنزيل")
+            }
         }
     }
 
