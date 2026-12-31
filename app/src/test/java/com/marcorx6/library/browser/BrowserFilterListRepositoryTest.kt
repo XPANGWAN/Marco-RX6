@@ -7,28 +7,31 @@ import org.junit.Test
 import java.net.URI
 
 class BrowserFilterListRepositoryTest {
-    @Test fun keepsSupportedDomainAndHostsRulesOnly() {
+    @Test fun keepsSupportedNetworkPatternsAndHostsRulesOnly() {
         val input = listOf(
-            "! EasyList comment",
+            "! comment",
             "||ads.example^",
             "@@||safe.ads.example^",
             "0.0.0.0 tracker.example cdn.tracker.example",
             "||ads.example^\$domain=publisher.example|~allowed.publisher.example",
             "||ads.example/banner.js",
+            "||ads.example/banners/*/ad^",
             "||ads.example^\$script",
+            "||ads.example^\$third-party",
             "##.sponsored",
             "||wild*card.example^"
         ).joinToString("\n")
-        val parsed = BrowserFilterListRepository.parseSupportedLines(input)
-
         assertEquals(
             listOf(
                 "||ads.example^",
                 "@@||safe.ads.example^",
                 "0.0.0.0 tracker.example cdn.tracker.example",
-                "||ads.example^\$domain=publisher.example|~allowed.publisher.example"
+                "||ads.example^\$domain=publisher.example|~allowed.publisher.example",
+                "||ads.example/banner.js",
+                "||ads.example/banners/*/ad^",
+                "||wild*card.example^"
             ),
-            parsed
+            BrowserFilterListRepository.parseSupportedLines(input)
         )
     }
 
