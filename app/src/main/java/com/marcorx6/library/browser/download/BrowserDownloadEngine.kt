@@ -70,7 +70,7 @@ internal class BrowserDownloadEngine(context: Context) {
 
         private fun isHeaderControl(char: Char): Boolean = char.code < 0x20 || char.code == 0x7f
 
-        private fun safeReferrer(value: String?): String? {
+        internal fun safeReferrer(value: String?): String? {
             val candidate = safeHeader(value) ?: return null
             val decision = BrowserRequestPolicy.evaluate(candidate, allowHttpUpgrade = false)
             return candidate.takeIf { decision.allowed }
