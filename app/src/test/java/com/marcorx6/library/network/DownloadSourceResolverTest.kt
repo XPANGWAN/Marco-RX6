@@ -39,6 +39,22 @@ class DownloadSourceResolverTest {
         assertEquals(url, DownloadSourceResolver.normalizeKnownProviderUrl(url))
     }
 
+
+    @Test
+    fun recognizesAnyExternalHttpsPageAsAProviderRetrySource() {
+        listOf(
+            "https://akirabox.to/LK0G15nvNG91/file",
+            "https://files.example.net/share/abc",
+            "https://unknown-host.example.org/download?id=123"
+        ).forEach { url ->
+            assertEquals(true, DownloadSourceResolver.isExternalRetryPageUrl(url))
+        }
+        assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("http://files.example.net/share/abc"))
+        assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("https://marcorx6.blogspot.com/2026/01/game.html"))
+        assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("https://marcorx6app.dpdns.org/#download"))
+        assertEquals(false, DownloadSourceResolver.isExternalRetryPageUrl("javascript:alert(1)"))
+    }
+
     @Test
     fun recognizesVikingFileLandingPagesWithoutMatchingOtherPaths() {
         assertEquals(
