@@ -157,7 +157,7 @@ internal class BrowserWorkspaceDialog(
             }
             val view = try {
                 alreadyAttached ?: engine.createView(activity)
-            } catch (error: Throwable) {
+            } catch (_: Exception) {
                 registry.close(tab.id)
                 Toast.makeText(activity, translate("تعذر إنشاء صفحة المتصفح"), Toast.LENGTH_LONG).show()
                 return false
