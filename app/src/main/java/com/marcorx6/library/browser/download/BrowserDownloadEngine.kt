@@ -76,16 +76,16 @@ internal class BrowserDownloadEngine(context: Context) {
             if (!decision.allowed) return null
             if (destinationUrl.isNullOrBlank()) return candidate
 
-            val source = runCatching { Uri.parse(candidate) }.getOrNull() ?: return null
-            val destination = runCatching { Uri.parse(destinationUrl) }.getOrNull() ?: return null
+            val source = runCatching { java.net.URI(candidate) }.getOrNull() ?: return null
+            val destination = runCatching { java.net.URI(destinationUrl) }.getOrNull() ?: return null
             val sameOrigin = source.scheme.equals(destination.scheme, true) &&
                 source.host.equals(destination.host, true) &&
                 effectivePort(source) == effectivePort(destination)
             // Do not leak path/query tokens to a different origin.
-            return if (sameOrigin) candidate else "${source.scheme}://${source.encodedAuthority}/"
+            return if (sameOrigin) candidate else "${source.scheme}://${source.rawAuthority}/"
         }
 
-        private fun effectivePort(uri: Uri): Int = when {
+        private fun effectivePort(uri: java.net.URI): Int = when {
             uri.port >= 0 -> uri.port
             uri.scheme.equals("https", true) -> 443
             uri.scheme.equals("http", true) -> 80
