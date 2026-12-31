@@ -37,10 +37,14 @@ internal object DownloadSourceResolver {
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.userInfo != null) return false
         val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
         if (host.isBlank() || !SecureUrlPolicy.isAllowedDownloadUrl(rawUrl)) return false
+        val officialHost = com.marcorx6.library.security.NativeSecurityConfig.officialHost()
+            ?.lowercase(Locale.ROOT)
+            ?.trim()
+            .orEmpty()
         val isGameCatalogHost = host == "marcorx6.blogspot.com" ||
             host.endsWith(".marcorx6.blogspot.com") ||
-            host == "marcorx6app.dpdns.org" ||
-            host.endsWith(".marcorx6app.dpdns.org")
+            (officialHost.isNotBlank() &&
+                (host == officialHost || host.endsWith(".$officialHost")))
         return !isGameCatalogHost
     }
 
