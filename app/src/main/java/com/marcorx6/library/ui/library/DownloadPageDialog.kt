@@ -402,8 +402,8 @@ internal class DownloadPageDialog(
                 imageTintList = android.content.res.ColorStateList.valueOf(accentText)
                 scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
                 contentDescription = translate(description)
-                minWidth = dp(44)
-                minHeight = dp(44)
+                setMinimumWidth(dp(44))
+                setMinimumHeight(dp(44))
                 setPadding(dp(9), dp(9), dp(9), dp(9))
                 setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 13, 0.72f))
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
