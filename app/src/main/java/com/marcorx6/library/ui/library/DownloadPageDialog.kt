@@ -327,8 +327,8 @@ internal class DownloadPageDialog(
                 textSize = 11f
                 gravity = Gravity.CENTER
                 setTextColor(accentText)
-                minWidth = dp(44)
-                minHeight = dp(44)
+                setMinimumWidth(dp(44))
+                setMinimumHeight(dp(44))
                 setPadding(dp(5), dp(5), dp(5), dp(5))
                 setBackground(MaterialGlassSurface.drawable(::dp, dark, primary, 13, 0.72f))
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
@@ -748,7 +748,7 @@ internal class DownloadPageDialog(
             loadWithOverviewMode = true
             builtInZoomControls = true
             displayZoomControls = false
-            supportZoom = true
+            setSupportZoom(true)
             defaultTextEncodingName = "UTF-8"
             cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             allowFileAccess = false
