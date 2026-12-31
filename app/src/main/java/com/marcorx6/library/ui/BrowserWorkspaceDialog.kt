@@ -17,6 +17,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -102,6 +103,15 @@ internal class BrowserWorkspaceDialog(
             bottomMargin = dp(8)
         })
 
+        val pageProgress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(accent)
+            visibility = View.GONE
+        }
+        root.addView(pageProgress, LinearLayout.LayoutParams(-1, dp(3)))
+
         val pageHost = FrameLayout(activity).apply {
             setBackgroundColor(if (dark) Color.rgb(9, 11, 15) else Color.rgb(248, 249, 251))
         }
@@ -176,11 +186,12 @@ internal class BrowserWorkspaceDialog(
             onPageStateChanged = { page, pageUrl, pageTitle, loading ->
                 val id = views.entries.firstOrNull { it.value === page }?.key
                 if (id != null) registry.update(id, url = pageUrl, title = pageTitle, isLoading = loading)
+                if (page === activeView() && !pageUrl.isNullOrBlank()) address.setText(pageUrl)
+            },
+            onPageProgressChanged = { page, progress ->
                 if (page === activeView()) {
-                    if (!pageUrl.isNullOrBlank()) address.setText(pageUrl)
-                    if (!pageTitle.isNullOrBlank()) {
-                        title.text = "MARCO RX6  /  " + pageTitle
-                    }
+                    pageProgress.progress = progress
+                    pageProgress.visibility = if (progress in 0..99) View.VISIBLE else View.GONE
                 }
             }
         )
@@ -278,8 +289,15 @@ internal class BrowserWorkspaceDialog(
         }
 
         registry.addListener { tabs, activeId ->
-            title.text = "MARCO RX6  /  " + translate("المتصفح") + "  ·  " + tabs.size + "/12"
-            if (tabs.none { it.id == activeId }) pageHost.removeAllViews()
+            val activeTab = tabs.firstOrNull { it.id == activeId }
+            val tabTitle = activeTab?.title?.takeIf { it.isNotBlank() }
+            title.text = "MARCO RX6  /  " + (tabTitle ?: translate("المتصفح")) + "  ·  " + tabs.size + "/12"
+            if (activeTab == null) {
+                pageHost.removeAllViews()
+                pageProgress.visibility = View.GONE
+            } else if (activeView() !== pageHost.getChildAt(0)) {
+                renderActiveTab()
+            }
         }
 
         dialog.setContentView(root)

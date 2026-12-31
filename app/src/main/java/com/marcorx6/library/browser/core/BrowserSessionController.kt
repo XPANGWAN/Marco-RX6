@@ -21,7 +21,8 @@ internal class BrowserSessionController(
     private val onDownloadRejected: (String) -> Unit,
     private val onPopupCreated: (WebView) -> Unit,
     private val onPopupClosed: (WebView) -> Unit,
-    private val onPageStateChanged: (WebView, String?, String?, Boolean?) -> Unit = { _, _, _, _ -> }
+    private val onPageStateChanged: (WebView, String?, String?, Boolean?) -> Unit = { _, _, _, _ -> },
+    private val onPageProgressChanged: (WebView, Int) -> Unit = { _, _ -> }
 ) {
     fun attach(view: WebView) {
         view.webViewClient = object : WebViewClient() {
@@ -56,6 +57,10 @@ internal class BrowserSessionController(
             }
         }
         view.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                onPageProgressChanged(view, newProgress.coerceIn(0, 100))
+            }
+
             override fun onReceivedTitle(view: WebView, title: String?) {
                 onPageStateChanged(view, view.url, title, null)
             }
