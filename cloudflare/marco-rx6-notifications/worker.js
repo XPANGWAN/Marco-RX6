@@ -1114,21 +1114,35 @@ async function deliverCreatedNotifications(env, notifications, storage) {
 }
 
 async function getLatestRelease() {
-  // GitHub's public Atom feed avoids unauthenticated REST API rate limits
-  // while this Worker checks once per minute.
-  const response = await fetch("https://github.com/XPANGWAN/MARCO-RX6-RELEASES/releases.atom", {
-    headers: { accept: "application/atom+xml", "user-agent": "MARCO-RX6-Notifications" }
-  });
-  if (!response.ok) throw new Error("GitHub releases feed returned HTTP " + response.status);
-  const xml = await response.text();
-  const entry = xml.match(/<entry\b[^>]*>([\s\S]*?)<\/entry>/i)?.[1] || "";
-  const url = entry.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
-  const title = decodeHtml(entry.match(/<title(?:\s+type=["'][^"']+["'])?>([\s\S]*?)<\/title>/i)?.[1] || "").trim();
-  const tag = url.match(/\/releases\/tag\/([^/?#]+)/i)?.[1] || "";
-  if (!tag || !/^https:\/\/github\.com\/XPANGWAN\/Marco-RX6\/releases\/tag\//i.test(url)) {
-    throw new Error("GitHub releases feed has no valid latest release entry");
+  // Prefer the dedicated public APK repository. Keep the original source-repo
+  // release feed as a migration fallback until the first stable release exists.
+  const feeds = [
+    "https://github.com/XPANGWAN/MARCO-RX6-RELEASES/releases.atom",
+    "https://github.com/XPANGWAN/Marco-RX6/releases.atom"
+  ];
+  for (const feed of feeds) {
+    try {
+      const response = await fetch(feed, {
+        headers: { accept: "application/atom+xml", "user-agent": "MARCO-RX6-Notifications" }
+      });
+      if (!response.ok) continue;
+      const xml = await response.text();
+      const entry = xml.match(/<entry\\b[^>]*>([\\s\\S]*?)<\\/entry>/i)?.[1] || "";
+      const url = entry.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
+      const title = decodeHtml(entry.match(/<title(?:\\s+type=["'][^"']+["'])?>([\\s\\S]*?)<\\/title>/i)?.[1] || "").trim();
+      const tag = url.match(/\\/releases\\/tag\\/([^/?#]+)/i)?.[1] || "";
+      const expectedPrefix = feed.replace(/\\.atom$/, "/tag/");
+      if (!tag || !url.startsWith(expectedPrefix)) continue;
+      return {
+        tag: decodeURIComponent(tag),
+        name: (title || decodeURIComponent(tag)).slice(0, 100),
+        url: "https://marcorx6app.dpdns.org/#download"
+      };
+    } catch (error) {
+      console.warn("MARCO release feed lookup failed; trying fallback", error?.message || String(error));
+    }
   }
-  return { tag: decodeURIComponent(tag), name: (title || decodeURIComponent(tag)).slice(0, 100), url: "https://marcorx6app.dpdns.org/#download" };
+  throw new Error("No valid stable release found in the official or legacy GitHub release feeds");
 }
 async function getAppUpdateCursor(env, storage, fallbackTag = "") {
   if (storage) {
