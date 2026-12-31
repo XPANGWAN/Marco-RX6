@@ -89,6 +89,15 @@ class DownloadSourceResolverTest {
             val signedOther = "https://storage.example.net/object?response-content-disposition=attachment%3B%20filename%3D%22$encodedName%22&signature=abc"
             assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(signedOther))
         }
+        val rfc5987 = "https://storage.example.net/object?response-content-disposition=attachment%3B%20filename%2A%3DUTF-8%27%27update%252Exapk&signature=abc"
+        assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(rfc5987))
+    }
+
+    @Test
+    fun rejectsNonHttpSchemesAndCredentialBearingDirectFileUrls() {
+        assertEquals(false, DownloadSourceResolver.isDirectDownloadEndpointUrl("file:///sdcard/game.pkg"))
+        assertEquals(false, DownloadSourceResolver.isDirectDownloadEndpointUrl("javascript:download.pkg"))
+        assertEquals(false, DownloadSourceResolver.isDirectDownloadEndpointUrl("https://user:pass@cdn.example.org/game.pkg"))
     }
 
     @Test
