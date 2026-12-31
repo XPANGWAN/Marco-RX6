@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Connects the new renderer to its independent navigation, ad-block, popup and download services.
@@ -44,6 +45,9 @@ internal class BrowserSessionController(
 
     fun attach(view: WebView) {
         check(!closed.get()) { "Browser session is closed" }
+        // shouldInterceptRequest runs on Chromium's background thread. Keep the
+        // committed top-level URL in an atomic snapshot instead of querying WebView there.
+        val mainFrameUrl = AtomicReference<String?>(null)
         if (filterListRepository == null) {
             filterListRepository = BrowserFilterListRepository(view.context, adBlock).also { it.start() }
         }
@@ -56,10 +60,12 @@ internal class BrowserSessionController(
         }
         view.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                mainFrameUrl.set(url)
                 if (!closed.get()) onPageStateChanged(view, url, null, true)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
+                mainFrameUrl.set(url)
                 if (!closed.get()) onPageStateChanged(view, url, view.title, false)
             }
 
@@ -130,7 +136,7 @@ internal class BrowserSessionController(
                             ByteArrayInputStream(ByteArray(0))
                         )
                     }
-                    if (adBlock.shouldBlock(requestedUrl, view.url.orEmpty(), request.isForMainFrame)) {
+                    if (adBlock.shouldBlock(requestedUrl, mainFrameUrl.get().orEmpty(), request.isForMainFrame)) {
                         return WebResourceResponse(
                             "text/plain", "utf-8", 204, "No Content", emptyMap(),
                             ByteArrayInputStream(ByteArray(0))
