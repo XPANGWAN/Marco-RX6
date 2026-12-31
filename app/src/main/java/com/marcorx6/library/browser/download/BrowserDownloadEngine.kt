@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.URLUtil
+import com.marcorx6.library.browser.core.BrowserRequestPolicy
 
 /** Independent background transfer owner for the rebuilt browser. */
 internal class BrowserDownloadEngine(context: Context) {
@@ -22,30 +23,52 @@ internal class BrowserDownloadEngine(context: Context) {
     private val manager = appContext.getSystemService(DownloadManager::class.java)
 
     fun enqueue(request: DownloadRequest): EnqueueResult {
-        val uri = runCatching { Uri.parse(request.url) }.getOrNull()
-            ?: return EnqueueResult(null, "Invalid download URL")
-        if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.userInfo != null) {
-            return EnqueueResult(null, "Only valid HTTP(S) downloads are supported")
-        }
-        val filename = URLUtil.guessFileName(request.url, request.contentDisposition, request.mimeType)
-            .replace(Regex("[\\r\\n\\\\/:*?\"<>|]"), "_")
-            .take(180)
-            .ifBlank { "download_" + System.currentTimeMillis() }
+        val decision = BrowserRequestPolicy.evaluate(request.url, allowHttpUpgrade = false)
+        if (!decision.allowed) return EnqueueResult(null, decision.reason ?: "Invalid download URL")
+        val safeUrl = decision.normalizedUrl ?: return EnqueueResult(null, "Invalid download URL")
+        val filename = safeFilename(URLUtil.guessFileName(safeUrl, request.contentDisposition, request.mimeType))
+        if (manager == null) return EnqueueResult(null, "Android download service is unavailable")
+
         return runCatching {
-            val builder = DownloadManager.Request(uri)
+            val builder = DownloadManager.Request(Uri.parse(safeUrl))
                 .setTitle(filename)
                 .setDescription("MARCO RX6")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
-            request.userAgent?.takeIf { it.isNotBlank() }?.let { builder.addRequestHeader("User-Agent", it) }
-            request.referrer?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                ?.let { builder.addRequestHeader("Referer", it) }
-            CookieManager.getInstance().getCookie(request.url)?.takeIf { it.isNotBlank() }
+
+            safeHeader(request.userAgent)?.let { builder.addRequestHeader("User-Agent", it) }
+            safeReferrer(request.referrer)?.let { builder.addRequestHeader("Referer", it) }
+            CookieManager.getInstance().getCookie(safeUrl)
+                ?.takeIf { it.isNotBlank() && !it.contains('\r') && !it.contains('\n') }
                 ?.let { builder.addRequestHeader("Cookie", it) }
-            request.mimeType?.takeIf { it.isNotBlank() }?.let(builder::setMimeType)
+            request.mimeType?.trim()?.takeIf(::isSafeMimeType)?.let(builder::setMimeType)
             EnqueueResult(manager.enqueue(builder))
         }.getOrElse { EnqueueResult(null, it.message ?: "Download could not be queued") }
+    }
+
+    internal companion object {
+        fun safeFilename(candidate: String): String {
+            val cleaned = candidate
+                .replace(Regex("[\\u0000-\\u001F\\u007F\\\\/:*?\"<>|]"), "_")
+                .trim()
+                .trimEnd('.', ' ')
+                .take(180)
+            return cleaned.takeIf { it.isNotBlank() && it != "." && it != ".." }
+                ?: "download"
+        }
+
+        private fun safeHeader(value: String?): String? =
+            value?.trim()?.takeIf { it.isNotEmpty() && it.length <= 1024 && !it.contains('\r') && !it.contains('\n') }
+
+        private fun safeReferrer(value: String?): String? {
+            val candidate = safeHeader(value) ?: return null
+            val decision = BrowserRequestPolicy.evaluate(candidate, allowHttpUpgrade = false)
+            return candidate.takeIf { decision.allowed }
+        }
+
+        private fun isSafeMimeType(value: String): Boolean =
+            value.length <= 128 && value.matches(Regex("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+"))
     }
 }
