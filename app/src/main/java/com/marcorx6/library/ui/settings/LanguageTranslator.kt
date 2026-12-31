@@ -1385,6 +1385,8 @@ internal object LanguageTranslator {
         "التطبيقات والادوات" to "التطبيقات والأدوات",
         "افتارات" to "صور رمزية",
         "ثيمات" to "السمات",
+        "اختر المنصة لعرض ألعابها مباشرة" to listOf("Choose a platform to view its games directly", "Choisissez une plateforme pour afficher directement ses jeux", "Elige una plataforma para ver sus juegos directamente"),
+        "عرض جميع الألعاب" to listOf("View all games", "Afficher tous les jeux", "Ver todos los juegos"),
     )
 
     private val serverHttpErrorPattern = Regex("^الخادم رفض رابط التنزيل \\(HTTP ([^)]+)\\)$")
