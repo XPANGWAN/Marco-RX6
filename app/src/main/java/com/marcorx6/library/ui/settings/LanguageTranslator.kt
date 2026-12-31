@@ -1407,28 +1407,6 @@ internal object LanguageTranslator {
         "التطبيقات والادوات" to "التطبيقات والأدوات",
         "افتارات" to "صور رمزية",
         "ثيمات" to "السمات",
-        "اختر المنصة لعرض ألعابها مباشرة" to listOf("Choose a platform to view its games directly", "Choisissez une plateforme pour afficher directement ses jeux", "Elige una plataforma para ver sus juegos directamente"),
-        "عرض جميع الألعاب" to listOf("View all games", "Afficher tous les jeux", "Ver todos los juegos"),
-        "التحقق من التحديثات" to listOf("Checking for updates", "Vérification des mises à jour", "Buscando actualizaciones"),
-        "تثبيت على PS4" to listOf("Install on PS4", "Installer sur PS4", "Instalar en PS4"),
-        "مدير التنزيلات • MARCO RX6" to listOf("DOWNLOAD MANAGER • MARCO RX6", "GESTIONNAIRE DE TÉLÉCHARGEMENT • MARCO RX6", "GESTOR DE DESCARGAS • MARCO RX6"),
-        "انتهت مهلة التنزيل. افتح صفحة الموقع وحاول مجدداً." to listOf("The download timed out. Open the website page and try again.", "Le téléchargement a expiré. Ouvrez la page du site et réessayez.", "La descarga agotó el tiempo de espera. Abre la página del sitio e inténtalo de nuevo."),
-        "بانتظار اتصال الإنترنت" to listOf("Waiting for an internet connection", "En attente d’une connexion Internet", "Esperando conexión a Internet"),
-        "إعادة محاولة الاتصال بالخادم" to listOf("Retrying the server connection", "Nouvelle tentative de connexion au serveur", "Reintentando la conexión con el servidor"),
-        "التنزيل ينتظر شبكة Wi-Fi" to listOf("Download waiting for Wi-Fi", "Téléchargement en attente du Wi-Fi", "Descarga en espera de Wi-Fi"),
-        "تعذر استئناف التنزيل" to listOf("Could not resume the download", "Impossible de reprendre le téléchargement", "No se pudo reanudar la descarga"),
-        "مساحة التخزين غير متاحة" to listOf("Storage is unavailable", "Le stockage est indisponible", "El almacenamiento no está disponible"),
-        "ملف التحديث موجود مسبقاً" to listOf("The update file already exists", "Le fichier de mise à jour existe déjà", "El archivo de actualización ya existe"),
-        "خطأ في حفظ ملف التحديث" to listOf("Error saving the update file", "Erreur lors de l’enregistrement du fichier de mise à jour", "Error al guardar el archivo de actualización"),
-        "حدث خطأ أثناء نقل ملف APK" to listOf("An error occurred while transferring the APK file", "Une erreur s’est produite lors du transfert du fichier APK", "Se produjo un error al transferir el archivo APK"),
-        "مساحة التخزين غير كافية" to listOf("Not enough storage space", "Espace de stockage insuffisant", "No hay suficiente espacio de almacenamiento"),
-        "تعذر إكمال التحويل إلى خادم APK" to listOf("Could not complete the redirect to the APK server", "Impossible de terminer la redirection vers le serveur APK", "No se pudo completar la redirección al servidor APK"),
-        "خادم التنزيل أعاد استجابة غير مدعومة" to listOf("The download server returned an unsupported response", "Le serveur de téléchargement a renvoyé une réponse non prise en charge", "El servidor de descarga devolvió una respuesta no compatible"),
-        "خطأ غير معروف في التنزيل" to listOf("Unknown download error", "Erreur de téléchargement inconnue", "Error de descarga desconocido"),
-        "إعادة محاولة التنزيل" to listOf("Retry download", "Réessayer le téléchargement", "Reintentar la descarga"),
-        "تفاصيل" to listOf("Details", "Détails", "Detalles"),
-        "أولوية" to listOf("Priority", "Priorité", "Prioridad"),
-        "الأولوية" to listOf("Priority", "Priorité", "Prioridad")
     )
 
     private val serverHttpErrorPattern = Regex("^الخادم رفض رابط التنزيل \\(HTTP ([^)]+)\\)$")
