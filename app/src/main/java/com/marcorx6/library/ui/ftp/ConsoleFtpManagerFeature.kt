@@ -549,7 +549,7 @@ internal class ConsoleFtpManagerFeature(
             setHintTextColor(muted())
         }
         AlertDialog.Builder(activity)
-            .setTitle(title)
+            .setTitle(translate(title))
             .setView(field)
             .setNegativeButton(translate("إلغاء"), null)
             .setPositiveButton(translate("موافق")) { _, _ ->
