@@ -59,6 +59,11 @@ internal class BrowserSessionController(
                 val requestedUrl = request.url.toString()
                 val decision = BrowserRequestPolicy.evaluate(requestedUrl, allowHttpUpgrade = false)
                 if (!decision.allowed) return true
+                // WebView's download callback does not cover top-level ad redirects
+                // or every popup flow; filter those destinations before navigation.
+                if (request.isForMainFrame &&
+                    adBlock.shouldBlockNavigation(requestedUrl, view.url.orEmpty())
+                ) return true
                 val safeUrl = decision.normalizedUrl ?: return true
                 if (request.isForMainFrame && safeUrl != requestedUrl) {
                     engine.load(view, safeUrl)
