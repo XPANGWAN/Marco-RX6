@@ -45,6 +45,32 @@ internal class DownloadUiController(
         }
     }
 
+    private fun detectPkgFileName(
+        link: String,
+        title: String,
+        contentDisposition: String,
+        mimeType: String,
+        guessedName: String
+    ): String? {
+        fun decode(value: String): String = runCatching {
+            java.net.URLDecoder.decode(value.replace("+", "%2B"), "UTF-8")
+        }.getOrDefault(value)
+
+        val dispositionName = Regex(
+            """(?i)filename\\*?\\s*=\\s*(?:UTF-8''|\\")?([^\\\";]+)"""
+        ).find(contentDisposition)?.groupValues?.getOrNull(1)?.trim()?.trim('"')
+            ?.let(::decode)
+
+        val decodedUrl = decode(link)
+        val urlName = Regex(
+            """(?i)([^/\\\\?&#"'=]+\\.pkg)(?=$|[?&#"'&])"""
+        ).find(decodedUrl)?.groupValues?.getOrNull(1)
+
+        return sequenceOf(dispositionName, urlName, guessedName, title)
+            .mapNotNull { it?.trim()?.substringAfterLast('/')?.substringAfterLast('\\\\') }
+            .firstOrNull { it.endsWith(".pkg", ignoreCase = true) }
+    }
+
     fun enqueueGameDownload(
         link: String,
         title: String,
@@ -62,9 +88,10 @@ internal class DownloadUiController(
         }
         if (allowBinLoaderChoice) {
             val guessed = android.webkit.URLUtil.guessFileName(secureLink, contentDisposition, hintedMimeType)
-            val pkgName = if (guessed.endsWith(".pkg", true)) guessed
-                else if (title.endsWith(".pkg", true)) title else guessed
-            if (pkgName.endsWith(".pkg", true)) {
+            val pkgName = detectPkgFileName(
+                secureLink, title, contentDisposition, hintedMimeType, guessed
+            )
+            if (pkgName != null) {
                 val choices = arrayOf(translate("تنزيل إلى الهاتف"), translate("تثبيت على PS4 عبر BinLoader"))
                 AlertDialog.Builder(activity)
                     .setTitle(translate("طريقة التعامل مع ملف PKG"))
