@@ -130,6 +130,16 @@ internal class BrowserWorkspaceDialog(
 
         val engine = AndroidChromiumBrowserEngine()
         val adBlock = BrowserAdBlockEngine()
+        val adPreferences = AppearancePreferencesStore.appearance(activity)
+        adBlock.enabled = adPreferences.getBoolean("download_page_ad_blocker", true)
+        fun savedHostSet(key: String): Set<String> = adPreferences.getString(key, "").orEmpty()
+            .split(',', ';')
+            .map { it.trim().lowercase(java.util.Locale.ROOT).trimEnd('.') }
+            .filter { host ->
+                host.length <= 253 && host.matches(Regex("(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}"))
+            }.toSet()
+        adBlock.userAllowedHosts = savedHostSet("download_page_ad_allowlist")
+        adBlock.userBlockedHosts = savedHostSet("download_page_blocked_sites")
         val downloads = BrowserDownloadEngine(activity)
         val registry = BrowserTabRegistry(maxTabs = 12)
         val views = LinkedHashMap<String, WebView>()
@@ -274,7 +284,7 @@ internal class BrowserWorkspaceDialog(
             }
         }
 
-        fun iconButton(icon: Int, description: String, parent: LinearLayout, action: () -> Unit) {
+        fun iconButton(icon: Int, description: String, parent: LinearLayout, action: () -> Unit): ImageButton {
             val button = ImageButton(activity).apply {
                 setImageResource(icon)
                 imageTintList = android.content.res.ColorStateList.valueOf(accent)
@@ -289,6 +299,23 @@ internal class BrowserWorkspaceDialog(
                 marginStart = dp(3)
                 marginEnd = dp(3)
             })
+            return button
+        }
+
+        var shieldButton: ImageButton? = null
+        shieldButton = iconButton(R.drawable.ic_action_shield, "إعدادات حجب الإعلانات", toolbar) {
+            adBlock.enabled = !adBlock.enabled
+            adPreferences.edit().putBoolean("download_page_ad_blocker", adBlock.enabled).apply()
+            shieldButton?.imageTintList = android.content.res.ColorStateList.valueOf(
+                if (adBlock.enabled) accent else muted
+            )
+            Toast.makeText(
+                activity,
+                translate(if (adBlock.enabled) "تم تفعيل حجب الإعلانات" else "تم إيقاف حجب الإعلانات"),
+                Toast.LENGTH_SHORT
+            ).show()
+        }.also {
+            it.imageTintList = android.content.res.ColorStateList.valueOf(if (adBlock.enabled) accent else muted)
         }
 
         iconButton(R.drawable.ic_action_back, "رجوع", toolbar) {

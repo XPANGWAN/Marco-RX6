@@ -1366,6 +1366,8 @@ internal object LanguageTranslator {
             "أدخل عنوان IP لجهاز PS4" to listOf("Enter the PS4 IP address", "Saisissez l’adresse IP de la PS4", "Introduce la dirección IP de PS4"),
             "المتصفح" to listOf("Browser", "Navigateur", "Navegador"),
             "تعذر إنشاء صفحة المتصفح" to listOf("Could not create browser page", "Impossible de créer la page du navigateur", "No se pudo crear la página del navegador"),
+             "تم تفعيل حجب الإعلانات" to listOf("Ad blocking enabled", "Blocage des publicités activé", "Bloqueo de anuncios activado"),
+             "تم إيقاف حجب الإعلانات" to listOf("Ad blocking disabled", "Blocage des publicités désactivé", "Bloqueo de anuncios desactivado"),
              "تعذر التحقق من أمان اتصال الموقع" to listOf("Could not verify the website connection security", "Impossible de vérifier la sécurité de la connexion au site", "No se pudo verificar la seguridad de la conexión al sitio"),
              "تعذر تحميل صفحة الموقع" to listOf("Could not load the website page", "Impossible de charger la page du site", "No se pudo cargar la página del sitio"),
              "توقف محرك الصفحة" to listOf("The page renderer stopped", "Le moteur de rendu de la page s’est arrêté", "El motor de la página se detuvo"),

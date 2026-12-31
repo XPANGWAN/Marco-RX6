@@ -26,6 +26,8 @@ internal class BrowserAdBlockEngine {
 
     private val snapshot = AtomicReference(Snapshot(emptyList(), emptyList(), emptyList(), emptyList(), 0L))
     @Volatile var enabled: Boolean = true
+    @Volatile var userAllowedHosts: Set<String> = emptySet()
+    @Volatile var userBlockedHosts: Set<String> = emptySet()
 
     fun replaceFilters(contents: Iterable<String>) {
         val blocked = mutableListOf<DomainRule>()
@@ -78,7 +80,9 @@ internal class BrowserAdBlockEngine {
         val target = normalize(targetUri.host ?: return false) ?: return false
         val page = normalize(runCatching { URI(pageUrl).host }.getOrNull().orEmpty())
         val current = snapshot.get()
-        if (matches(target, userAllowed) || page != null && target == page) return false
+        if (matches(target, userAllowed) || matches(target, userAllowedHosts)) return false
+        if (matches(target, userBlockedHosts)) return true
+        if (page != null && target == page) return false
         if (current.allowedRules.any { matchesRule(target, page, it) }) return false
         if (current.allowedUrlRules.any { matchesUrlRule(resourceUrl, page, it) }) return false
         return current.blockedRules.any { matchesRule(target, page, it) } ||
