@@ -878,6 +878,15 @@ class LanguageTranslatorTest {
 
 
     @Test
+    fun translatesBrowserPageCreationFailureIntoAllSupportedLanguages() {
+        val source = "تعذر إنشاء صفحة المتصفح"
+        assertEquals("Could not create browser page", LanguageTranslator.translate(source, "en"))
+        assertEquals("Impossible de créer la page du navigateur", LanguageTranslator.translate(source, "fr"))
+        assertEquals("No se pudo crear la página del navegador", LanguageTranslator.translate(source, "es"))
+        assertEquals(source, LanguageTranslator.translate(source, "ar"))
+    }
+
+    @Test
     fun translatesInvalidIpAddressPolicyErrorIntoAllSupportedLanguages() {
         val source = "عنوان IP غير صالح"
         assertEquals("The IP address is invalid", LanguageTranslator.translate(source, "en"))
