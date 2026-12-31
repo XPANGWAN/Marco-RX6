@@ -25,17 +25,17 @@ class BrowserAdBlockEngineTest {
     }
     @Test fun supportsUrlPathWildcardsAndSeparators() {
         val engine = BrowserAdBlockEngine()
-        engine.replaceFilters(listOf("||cdn.example/banners/*/ad^"))
+        engine.replaceFilters(listOf("||cdn.example/banners/*/ad.js^"))
+        assertTrue(engine.shouldBlock("https://cdn.example/banners/728/ad.js?size=728", "https://site.test/", false))
         assertTrue(engine.shouldBlock("https://cdn.example/banners/728/ad.js", "https://site.test/", false))
-        assertTrue(engine.shouldBlock("https://cdn.example/banners/728/ad", "https://site.test/", false))
         assertFalse(engine.shouldBlock("https://cdn.example/images/logo.png", "https://site.test/", false))
         assertFalse(engine.shouldBlock("https://notcdn.example/banners/728/ad.js", "https://site.test/", false))
     }
     @Test fun urlPatternExceptionsOverrideMatchingBlockRules() {
         val engine = BrowserAdBlockEngine()
-        engine.replaceFilters(listOf("||cdn.example/banners/*/ad^", "@@||cdn.example/banners/allowed/ad^"))
-        assertTrue(engine.shouldBlock("https://cdn.example/banners/blocked/ad.js", "https://site.test/", false))
-        assertFalse(engine.shouldBlock("https://cdn.example/banners/allowed/ad.js", "https://site.test/", false))
+        engine.replaceFilters(listOf("||cdn.example/banners/*/ad.js^", "@@||cdn.example/banners/allowed/ad.js^"))
+        assertTrue(engine.shouldBlock("https://cdn.example/banners/blocked/ad.js?x=1", "https://site.test/", false))
+        assertFalse(engine.shouldBlock("https://cdn.example/banners/allowed/ad.js?x=1", "https://site.test/", false))
     }
     @Test fun appliesUrlPatternDomainScopes() {
         val engine = BrowserAdBlockEngine()
