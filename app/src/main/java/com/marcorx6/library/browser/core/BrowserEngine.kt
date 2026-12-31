@@ -2,6 +2,7 @@ package com.marcorx6.library.browser.core
 
 import android.content.Context
 import android.webkit.WebView
+import android.webkit.WebViewClient
 
 /** Browser surface contract; UI code must not configure WebView directly. */
 internal interface BrowserEngine {
