@@ -729,8 +729,10 @@ internal class DownloadPageDialog(
             cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             allowFileAccess = false
             allowContentAccess = false
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
+            // Allow standards-based popups only when WebChromeClient confirms
+            // a user gesture; unsolicited popup windows are rejected below.
+            javaScriptCanOpenWindowsAutomatically = true
+            setSupportMultipleWindows(true)
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
         }
@@ -1003,9 +1005,23 @@ internal class DownloadPageDialog(
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val scheme = request.url.scheme?.lowercase()
-                if (scheme != "https") return true
+                val scheme = request.url.scheme?.lowercase().orEmpty()
                 val destination = request.url.toString()
+                if (scheme == "http") {
+                    // Upgrade ordinary web navigation instead of silently
+                    // breaking older sites that still publish HTTP links.
+                    val upgraded = SecureUrlPolicy.toHttpsUrl(destination) ?: return true
+                    view.loadUrl(upgraded)
+                    return true
+                }
+                if (scheme != "https") {
+                    // Support common user-initiated web intents without allowing
+                    // arbitrary intent:// or file:// navigation inside WebView.
+                    if (scheme in setOf("mailto", "tel", "sms", "geo")) {
+                        runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                    }
+                    return true
+                }
                 if (adBlockerEnabled && isBlockedAdRequest(destination, request.requestHeaders, request.isForMainFrame)) {
                     recordBlocked()
                     if (request.isForMainFrame) warnBlockedAdRedirect()
@@ -1093,21 +1109,63 @@ internal class DownloadPageDialog(
         var lastPopupWarningAt = 0L
         webView.webChromeClient = object : WebChromeClient() {
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
-                if (adBlockerEnabled) {
-                    recordBlocked()
-                    if (!isUserGesture) {
-                        val now = android.os.SystemClock.elapsedRealtime()
-                        if (now - lastPopupWarningAt >= 4_000L) {
-                            lastPopupWarningAt = now
-                            Toast.makeText(
-                                activity,
-                                translate("تم حظر نافذة منبثقة غير مطلوبة؛ بقيت في الصفحة الأصلية"),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                // Never open unsolicited popups. A click/tap-triggered popup is
+                // loaded in the current browser tab, avoiding a second hidden UI.
+                if (!isUserGesture) {
+                    if (adBlockerEnabled) recordBlocked()
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastPopupWarningAt >= 4_000L) {
+                        lastPopupWarningAt = now
+                        Toast.makeText(
+                            activity,
+                            translate("تم حظر نافذة منبثقة غير مطلوبة؛ بقيت في الصفحة الأصلية"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    return false
+                }
+                val popup = WebView(activity).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(popupView: WebView, request: WebResourceRequest): Boolean {
+                            val scheme = request.url.scheme?.lowercase().orEmpty()
+                            if (scheme == "https") return false
+                            if (scheme == "http") {
+                                val upgraded = SecureUrlPolicy.toHttpsUrl(request.url.toString()) ?: return true
+                                webView.loadUrl(upgraded)
+                                popupView.destroy()
+                                return true
+                            }
+                            if (scheme in setOf("mailto", "tel", "sms", "geo")) {
+                                runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                            }
+                            return true
+                        }
+                        override fun onPageStarted(popupView: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            if (url.startsWith("https://", ignoreCase = true)) {
+                                webView.loadUrl(url)
+                                popupView.stopLoading()
+                                popupView.destroy()
+                            }
                         }
                     }
                 }
-                return false
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
+                    popup.destroy()
+                    return false
+                }
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                return true
             }
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progress.progress = newProgress
