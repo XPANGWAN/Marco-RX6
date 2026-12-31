@@ -1165,7 +1165,15 @@ internal class DownloadPageDialog(
                     settings.allowContentAccess = false
                     settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                    // Apply the opener provider's cookie requirements before the popup's
+                    // first request; onPageStarted is too late for cookies on that request.
+                    val openerHost = Uri.parse(activePageUrl.get()).host.orEmpty().lowercase()
+                    val openerNeedsThirdPartyCookies =
+                        openerHost == "akirabox.to" || openerHost.endsWith(".akirabox.to")
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(
+                        this,
+                        openerNeedsThirdPartyCookies
+                    )
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(popupView: WebView, request: WebResourceRequest): Boolean {
                             val scheme = request.url.scheme?.lowercase().orEmpty()
