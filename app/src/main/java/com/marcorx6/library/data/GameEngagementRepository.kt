@@ -162,42 +162,71 @@ internal class GameEngagementRepository(
         val downloadsTask = root.collection("downloads").count()
             .get(com.google.firebase.firestore.AggregateSource.SERVER)
 
-        // Keep each typed Task as the source of its own result. Indexing the
-        // whenAllSuccess result list made this path vulnerable to an
-        // ArrayIndexOutOfBoundsException when the aggregate contained fewer entries.
-        Tasks.whenAll(viewsTask, ratingsTask, downloadsTask)
+        // Keep server-side aggregate counts for views/downloads.
+        // Complete all reads independently so one failed metric cannot hide the others.
+        Tasks.whenAllComplete(viewsTask, ratingsTask, downloadsTask)
             .addOnSuccessListener {
-                val views: AggregateQuerySnapshot = viewsTask.result
-                val ratings: QuerySnapshot = ratingsTask.result
-                val downloads: AggregateQuerySnapshot = downloadsTask.result
-                val values = ratings.documents.mapNotNull { document ->
-                    document.getLong("rating")?.takeIf { it in 1L..5L }
+                val previouslyKnownSummary = synchronized(summaryLock) {
+                    summaryCache[id]?.value
                 }
-                val summary = Summary(
-                    views = views.count,
-                    ratingAverage = if (values.isEmpty()) 0.0 else values.average(),
-                    ratingCount = values.size.toLong(),
-                    downloads = downloads.count
-                )
+                var summary = previouslyKnownSummary ?: Summary()
+                val allMetricsLoaded = viewsTask.isSuccessful &&
+                    ratingsTask.isSuccessful && downloadsTask.isSuccessful
+
+                if (viewsTask.isSuccessful) {
+                    summary = summary.copy(views = viewsTask.result.count)
+                } else {
+                    val error = viewsTask.exception ?: IllegalStateException("Views query failed")
+                    AppDiagnostics.log("WARN", "GameEngagement", "Views query failed for gameId=$id", error)
+                }
+
+                if (ratingsTask.isSuccessful) {
+                    val values = ratingsTask.result.documents.mapNotNull { document ->
+                        document.getLong("rating")?.takeIf { it in 1L..5L }
+                    }
+                    summary = summary.copy(
+                        ratingAverage = if (values.isEmpty()) 0.0 else values.average(),
+                        ratingCount = values.size.toLong()
+                    )
+                } else {
+                    val error = ratingsTask.exception ?: IllegalStateException("Ratings query failed")
+                    AppDiagnostics.log("WARN", "GameEngagement", "Ratings query failed for gameId=$id", error)
+                }
+
+                if (downloadsTask.isSuccessful) {
+                    summary = summary.copy(downloads = downloadsTask.result.count)
+                } else {
+                    val error = downloadsTask.exception ?: IllegalStateException("Downloads query failed")
+                    AppDiagnostics.log("WARN", "GameEngagement", "Downloads query failed for gameId=$id", error)
+                }
 
                 val callbacks = synchronized(summaryLock) {
-                    summaryCache[id] = CachedSummary(summary, System.currentTimeMillis())
-                    while (summaryCache.size > MAX_CACHED_SUMMARIES) {
-                        val oldestKey = summaryCache.entries.minByOrNull { it.value.cachedAt }?.key
-                            ?: break
-                        summaryCache.remove(oldestKey)
+                    if (allMetricsLoaded) {
+                        summaryCache[id] = CachedSummary(summary, System.currentTimeMillis())
+                        while (summaryCache.size > MAX_CACHED_SUMMARIES) {
+                            val oldestKey = summaryCache.entries.minByOrNull { it.value.cachedAt }?.key
+                                ?: break
+                            summaryCache.remove(oldestKey)
+                        }
                     }
                     pendingSummaryCallbacks.remove(id).orEmpty()
                 }
-                AppDiagnostics.log(
-                    "DEBUG",
-                    "GameEngagement",
-                    "Engagement summary loaded views=${summary.views} ratings=${summary.ratingCount} downloads=${summary.downloads}"
-                )
-                callbacks.forEach { it.success(summary) }
+
+                if (allMetricsLoaded || previouslyKnownSummary != null) {
+                    AppDiagnostics.log(
+                        "DEBUG",
+                        "GameEngagement",
+                        "Engagement summary loaded views=${summary.views} ratings=${summary.ratingCount} downloads=${summary.downloads} complete=$allMetricsLoaded"
+                    )
+                    callbacks.forEach { it.success(summary) }
+                } else {
+                    val error = viewsTask.exception ?: ratingsTask.exception ?: downloadsTask.exception
+                        ?: IllegalStateException("All engagement queries failed")
+                    callbacks.forEach { it.failure(error) }
+                }
             }
             .addOnFailureListener { error ->
-                AppDiagnostics.log("WARN", "GameEngagement", "Engagement summary request failed", error)
+                AppDiagnostics.log("WARN", "GameEngagement", "Engagement summary completion failed", error)
                 val callbacks = synchronized(summaryLock) {
                     pendingSummaryCallbacks.remove(id).orEmpty()
                 }

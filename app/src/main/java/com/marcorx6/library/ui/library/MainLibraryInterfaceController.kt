@@ -1580,7 +1580,7 @@ internal class MainLibraryInterfaceController(
             mainHandler.post {
                 mostDownloadedShelf.removeAllViews()
                 val allRankedGames = discoveryGames.sortedWith(
-                    compareByDescending<Game> { downloadCounts[it.bloggerPostId.ifBlank { it.name + "|" + it.platform }] }
+                    compareByDescending<Game> { downloadCounts[it.bloggerPostId.ifBlank { it.name + "|" + it.platform }] ?: Long.MIN_VALUE }
                         .thenBy { it.name.lowercase() }
                 )
                 val rankedGames = allRankedGames.take(10)
@@ -1698,7 +1698,8 @@ internal class MainLibraryInterfaceController(
                         contentDescription = tr("التنزيلات")
                     }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
                     downloadInfo.addView(makeText(
-                        (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: 0L).toString(),
+                        (downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] ?: -1L)
+                            .takeIf { it >= 0L }?.toString() ?: "—",
                         14f, silver, true
                     ).apply {
                         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)

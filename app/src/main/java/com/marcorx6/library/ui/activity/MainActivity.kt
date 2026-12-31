@@ -1125,23 +1125,30 @@ class MainActivity : ComponentActivity() {
             applyUnifiedSkin = ::applyUnifiedSkin,
             applyMotionPreferences = ::applyMotionPreferences,
             loadEngagementSummary = { game, callback ->
-                gameEngagementRepository.loadSummary(game, { summary ->
-                    callback(summary.views, summary.ratingAverage, summary.ratingCount)
-                })
+                gameEngagementRepository.loadSummary(
+                    game,
+                    { summary -> callback(summary.views, summary.ratingAverage, summary.ratingCount) },
+                    { error ->
+                        android.util.Log.w(
+                            "GameEngagement",
+                            "Engagement counters unavailable for ${game.name}; retaining displayed values",
+                            error
+                        )
+                    }
+                )
             },
             loadDownloadCount = { game, callback ->
                 gameEngagementRepository.loadSummary(
                     game,
                     { summary -> callback(summary.downloads) },
                     { error ->
-                        // A failed stats read must still complete this game's slot;
-                        // otherwise the home ranking waits forever and appears missing.
+                        // Do not replace an unavailable count with a false zero.
                         android.util.Log.w(
                             "GameEngagement",
-                            "Download ranking count unavailable for ${game.name}",
+                            "Download ranking count unavailable for ${game.name}; marking it unknown",
                             error
                         )
-                        callback(0L)
+                        callback(-1L)
                     }
                 )
             },
