@@ -267,10 +267,6 @@ internal class BrowserWorkspaceDialog(
                     setOnClickListener {
                         registry.select(tab.id)
                         renderActiveTab()
-                        (it.parent as? android.view.ViewGroup)?.let { parent ->
-                            var current: android.view.View? = parent
-                            while (current != null && current !is android.app.Dialog) current = current.parent as? android.view.View
-                        }
                     }
                 }
                 row.addView(label, LinearLayout.LayoutParams(0, dp(54), 1f))
