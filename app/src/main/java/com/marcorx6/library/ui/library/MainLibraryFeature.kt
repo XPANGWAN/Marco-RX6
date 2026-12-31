@@ -98,6 +98,7 @@ internal class MainLibraryFeature(
         controller.updatePalette(bg, panel, red, white, gray)
     fun create() = controller.create()
     fun restoreHomeIfDiscoveryList() = controller.restoreHomeIfDiscoveryList()
+    fun refreshHomeDiscoverySections() = controller.refreshHomeDiscoverySections()
     fun updateAdminAction() = controller.updateAdminAction()
     fun dispose() = controller.dispose()
 }
