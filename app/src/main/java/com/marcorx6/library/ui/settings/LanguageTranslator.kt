@@ -3,6 +3,11 @@ package com.marcorx6.library.ui
 /** Centralized static translations for the app interface. */
 internal object LanguageTranslator {
     private val translations = mapOf(
+            "رجوع" to listOf("Back", "Retour", "Atrás"),
+            "تقدم" to listOf("Forward", "Avancer", "Adelante"),
+            "تحديث" to listOf("Refresh", "Actualiser", "Actualizar"),
+            "الرئيسية" to listOf("Home", "Accueil", "Inicio"),
+            "التبويبات" to listOf("Tabs", "Onglets", "Pestañas"),
             "هذه حزمة PS3 PKG وليست PS4؛ تم رفضها ولن تُرسل عبر BinLoader" to listOf("This is a PS3 PKG, not a PS4 package; BinLoader rejected it.", "Il s’agit d’un PKG PS3, pas d’un paquet PS4 ; BinLoader l’a refusé.", "Este es un PKG de PS3, no de PS4; BinLoader lo rechazó."),
             "ملفات ZIP/RAR/7Z أرشيفات وليست حزم PS4 مباشرة؛ استخرج ملف PS4 PKG أولاً ثم أرسله" to listOf("ZIP/RAR/7Z files are archives, not direct PS4 packages; extract the PS4 PKG first, then send it.", "Les fichiers ZIP/RAR/7Z sont des archives, pas des paquets PS4 directs ; extrayez d’abord le PKG PS4, puis envoyez-le.", "Los archivos ZIP/RAR/7Z son archivos comprimidos, no paquetes directos de PS4; extrae primero el PKG de PS4 y luego envíalo."),
             "BinLoader يقبل حزم PS4 PKG فقط؛ هذا النوع غير قابل للإرسال" to listOf("BinLoader accepts PS4 PKG packages only; this file type cannot be sent.", "BinLoader accepte uniquement les paquets PKG PS4 ; ce type de fichier ne peut pas être envoyé.", "BinLoader solo acepta paquetes PKG de PS4; este tipo de archivo no se puede enviar."),
