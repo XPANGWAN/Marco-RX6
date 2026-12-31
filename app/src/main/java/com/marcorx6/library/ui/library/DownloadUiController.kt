@@ -162,7 +162,9 @@ internal class DownloadUiController(
                     }
                     is DownloadStartResult.AlreadyQueued -> {
                         Toast.makeText(activity, translate("هذا التنزيل موجود بالفعل في قائمة التنزيلات") + ": " + result.title, Toast.LENGTH_LONG).show()
-                        DownloadMiniPanelDialog(activity, downloadRepository, translate, isDarkMode, openGameSource).show()
+                        DownloadMiniPanelDialog(activity, downloadRepository, translate, isDarkMode, { source ->
+                            if (isRetryProviderUrl(source)) openDownloadSourcePage(source) else openGameSource(source)
+                        }).show()
                     }
                     is DownloadStartResult.OpenInBrowser -> {
                         Toast.makeText(activity, translate("هذا رابط صفحة تحميل؛ افتح الصفحة لإكمال الخطوات واختيار الملف المباشر"), Toast.LENGTH_LONG).show()
