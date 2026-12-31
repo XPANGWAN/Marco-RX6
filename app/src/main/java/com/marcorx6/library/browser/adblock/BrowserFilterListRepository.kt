@@ -36,18 +36,15 @@ internal class BrowserFilterListRepository(
                 if (cachedRules.isNotEmpty()) engine.replaceFilters(cachedRules)
 
                 val refreshedRules = mutableListOf<String>()
-                var hasFreshSource = false
                 SOURCES.forEach { source ->
                     val cachedFile = File(cacheDirectory, source.cacheName)
                     if (cachedFile.isFile && System.currentTimeMillis() - cachedFile.lastModified() < REFRESH_INTERVAL_MS) {
-                        hasFreshSource = true
                         refreshedRules += readCache(source.cacheName)
                     } else {
                         val downloaded = runCatching { download(source.url) }.getOrNull()
                         if (downloaded != null) {
                             val supported = parseSupportedLines(downloaded)
                             if (supported.isNotEmpty() && writeCache(source.cacheName, downloaded)) {
-                                hasFreshSource = true
                                 refreshedRules += supported
                             } else {
                                 refreshedRules += readCache(source.cacheName)
@@ -164,12 +161,18 @@ internal class BrowserFilterListRepository(
             contents.lineSequence().take(MAX_RULE_LINES).forEach { raw ->
                 val line = raw.trim()
                 if (line.isEmpty() || line.length > MAX_RULE_LENGTH || line.startsWith("!")) return@forEach
-                if (line.startsWith("||") || line.startsWith("@@||") || isHostsEntry(line)) add(line)
+                if (isSupportedDomainRule(line) || isHostsEntry(line)) add(line)
             }
         }
 
         private const val MAX_RULE_LINES = 500_000
         private const val MAX_RULE_LENGTH = 2_048
+
+        private fun isSupportedDomainRule(line: String): Boolean {
+            return line.matches(
+                Regex("""^(?:@@)?\\|\\|[A-Za-z0-9.-]+\\^(?:\\$domain=[A-Za-z0-9.-]+(?:\\|~?[A-Za-z0-9.-]+)*)?$""")
+            )
+        }
 
         private fun isHostsEntry(line: String): Boolean {
             val fields = line.split(Regex("\\s+"), limit = 3)
