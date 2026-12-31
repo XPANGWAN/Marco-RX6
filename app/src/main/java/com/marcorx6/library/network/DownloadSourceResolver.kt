@@ -46,7 +46,7 @@ internal object DownloadSourceResolver {
             .matches(path)
         val knownVikingHost = host in setOf(
             "vik1ngfile.site", "vikingfile.site",
-            "vikingfile.com", "www.vikingfile.com"
+            "vik1ngf1le.online", "vikingfile.com", "www.vikingfile.com"
         )
         // MediaFire share URLs are HTML landing pages, even when the path
         // contains the game's filename and extension (for example /file/ID/game.zip/file).
@@ -110,6 +110,14 @@ internal object DownloadSourceResolver {
         val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
         val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
         val path = uri.path.orEmpty()
+        // Signed object-storage URLs often use opaque paths and carry the real
+        // filename only in response-content-disposition. Recognize that evidence
+        // without altering or rebuilding the signed query string.
+        val disposition = queryParameter(uri.rawQuery.orEmpty(), "response-content-disposition").orEmpty()
+        val signedAttachment = disposition.contains("attachment", true) &&
+            Regex("""filename\\*?\\s*=\\s*["']?[^"';]+\\.(apk|zip|7z|rar|iso|pkg|pdf|mp4|mp3)(?:["';]|$)""", RegexOption.IGNORE_CASE)
+                .containsMatchIn(disposition)
+        if (signedAttachment) return true
         // MediaFire's main/www hosts serve share pages, not file bytes.
         // CDN hosts such as download123.mediafire.com remain eligible below.
         if (host == "mediafire.com" || host == "www.mediafire.com") return false
