@@ -115,7 +115,7 @@ internal object DownloadSourceResolver {
         // without altering or rebuilding the signed query string.
         val disposition = queryParameter(uri.rawQuery.orEmpty(), "response-content-disposition").orEmpty()
         val signedAttachment = disposition.contains("attachment", true) &&
-            Regex("""filename\\*?\\s*=\\s*["']?[^"';]+\\.(apk|zip|7z|rar|iso|pkg|pdf|mp4|mp3)(?:["';]|$)""", RegexOption.IGNORE_CASE)
+            Regex("""filename\*?\s*=\s*["']?[^"';]+\\.(apk|zip|7z|rar|iso|pkg|pdf|mp4|mp3)(?:["';]|$)""", RegexOption.IGNORE_CASE)
                 .containsMatchIn(disposition)
         if (signedAttachment) return true
         // MediaFire's main/www hosts serve share pages, not file bytes.
