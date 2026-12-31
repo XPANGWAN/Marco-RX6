@@ -730,6 +730,9 @@ internal class DownloadPageDialog(
 
         // Tracks WebView renderer lifetime for the periodic scanner and lifecycle callbacks.
         var rendererGone = false
+        // Track auxiliary WebViews created for user-initiated popups so they are
+        // always released when a popup closes or the browser dialog is dismissed.
+        val activePopupWebViews = linkedSetOf<WebView>()
 
         // Re-scan only while the browser is visible. The observer keeps the
         // repeated scan cheap by returning immediately when the DOM is unchanged.
@@ -1185,7 +1188,18 @@ internal class DownloadPageDialog(
                         }
                     }
                 }
+                activePopupWebViews.add(popup)
+                popup.webChromeClient = object : WebChromeClient() {
+                    override fun onCloseWindow(window: WebView) {
+                        activePopupWebViews.remove(window)
+                        runCatching {
+                            window.stopLoading()
+                            window.destroy()
+                        }
+                    }
+                }
                 val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
+                    activePopupWebViews.remove(popup)
                     popup.destroy()
                     return false
                 }
@@ -1224,6 +1238,13 @@ internal class DownloadPageDialog(
             webView.removeCallbacks(dynamicScanRunnable)
             root.animate().cancel()
             com.marcorx6.library.AppDiagnostics.log("INFO", "Browser", "Closed download browser")
+            activePopupWebViews.toList().forEach { popup ->
+                activePopupWebViews.remove(popup)
+                runCatching {
+                    popup.stopLoading()
+                    popup.destroy()
+                }
+            }
             if (!rendererGone) {
                 webView.stopLoading()
                 webView.onPause()
