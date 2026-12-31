@@ -60,6 +60,17 @@ class DownloadSourceResolverTest {
     }
 
     @Test
+    fun recognizesVikingFileAlternateHostAndSignedOvhAttachmentUrls() {
+        assertEquals(
+            true,
+            DownloadSourceResolver.isKnownLandingPageUrl("https://vik1ngf1le.online/f/BtAEwKKEOm")
+        )
+        val signed = "https://quick-thales.s3.ca-east-tor.io.cloud.ovh.net/ZgoIAsL7WZ?response-content-disposition=attachment%3B%20filename%3D%22game.pkg%22&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc"
+        assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(signed))
+        assertEquals(false, DownloadSourceResolver.shouldOpenInBrowserBeforeProbe(signed))
+    }
+
+    @Test
     fun recognizesMediaFireSharePagesAsBrowserLandingPagesNotDirectFiles() {
         val shareUrls = listOf(
             "https://www.mediafire.com/file/abc123/game.zip/file",
