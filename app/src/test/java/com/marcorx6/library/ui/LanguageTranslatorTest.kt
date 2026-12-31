@@ -983,4 +983,19 @@ class LanguageTranslatorTest {
     }
 
 
+
+    @Test
+    fun translatesFollowButtonLabelsWithoutGlyphsIntoAllFourLanguages() {
+        val cases = mapOf(
+            "متابعة المستخدم" to listOf("Follow", "Suivre", "Seguir"),
+            "تتابعه" to listOf("Following", "Abonné", "Siguiendo")
+        )
+        cases.forEach { (source, expected) ->
+            assertEquals(expected[0], LanguageTranslator.translate(source, "en"))
+            assertEquals(expected[1], LanguageTranslator.translate(source, "fr"))
+            assertEquals(expected[2], LanguageTranslator.translate(source, "es"))
+            assertEquals(source, LanguageTranslator.translate(source, "ar"))
+        }
+    }
+
 }
