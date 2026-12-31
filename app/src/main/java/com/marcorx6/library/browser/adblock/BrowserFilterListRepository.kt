@@ -170,7 +170,7 @@ internal class BrowserFilterListRepository(
             val body = pattern.removePrefix("||")
             val host = body.substringBefore('/').substringBefore('^').substringBefore('*')
                 .substringBefore('|').trimEnd('.')
-            if (host.isBlank() || !host.matches(Regex("[A-Za-z0-9.-]+")) ||
+            if (host.isBlank() || !host.contains(".") || !host.matches(Regex("[A-Za-z0-9.-]+")) ||
                 host.startsWith(".") || host.endsWith(".") || ".." in host) return false
             if (body.any { !(it.isLetterOrDigit() || it in ".-_/^*%?=&+#|") }) return false
             val options = sections.getOrNull(1) ?: return true
