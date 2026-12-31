@@ -1374,6 +1374,17 @@ internal object LanguageTranslator {
             "التنزيلات" to listOf("Downloads", "Téléchargements", "Descargas"),
             "تبويب" to listOf("Tab", "Onglet", "Pestaña"),
             "تبويب جديد" to listOf("New tab", "Nouvel onglet", "Nueva pestaña"),
+            "الرابط غير صالح" to listOf("The URL is invalid", "L’URL est invalide", "La URL no es válida"),
+            "صيغة الرابط غير صحيحة" to listOf("The URL format is invalid", "Le format de l’URL est invalide", "El formato de la URL no es válido"),
+            "لا يُسمح ببيانات تسجيل الدخول داخل الرابط" to listOf("Credentials embedded in URLs are not allowed", "Les identifiants intégrés aux URL ne sont pas autorisés", "No se permiten credenciales dentro de las URL"),
+            "نوع الرابط غير مدعوم" to listOf("The URL scheme is not supported", "Le protocole de l’URL n’est pas pris en charge", "El esquema de URL no es compatible"),
+            "الرابط لا يحتوي على اسم موقع صالح" to listOf("The URL has no valid host", "L’URL ne contient pas d’hôte valide", "La URL no contiene un host válido"),
+            "تم حظر عناوين الشبكة المحلية" to listOf("Local network addresses are blocked", "Les adresses du réseau local sont bloquées", "Las direcciones de red local están bloqueadas"),
+            "تم حظر عناوين الشبكات الخاصة" to listOf("Private network addresses are blocked", "Les adresses des réseaux privés sont bloquées", "Las direcciones de redes privadas están bloqueadas"),
+            "تعذر تحويل الرابط إلى HTTPS" to listOf("Could not upgrade the URL to HTTPS", "Impossible de convertir l’URL en HTTPS", "No se pudo cambiar la URL a HTTPS"),
+            "رابط التنزيل غير صالح" to listOf("The download URL is invalid", "L’URL de téléchargement est invalide", "La URL de descarga no es válida"),
+            "خدمة التنزيل في Android غير متاحة" to listOf("Android download service is unavailable", "Le service de téléchargement Android est indisponible", "El servicio de descargas de Android no está disponible"),
+            "تعذرت إضافة التنزيل إلى القائمة" to listOf("Could not add the download to the queue", "Impossible d’ajouter le téléchargement à la file", "No se pudo añadir la descarga a la cola"),
         )
 
     // Compile parameterized-message patterns once. Translation is called while building
