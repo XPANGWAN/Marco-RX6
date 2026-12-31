@@ -56,7 +56,24 @@ internal class BrowserAdBlockEngine {
 
     fun shouldBlock(resourceUrl: String, pageUrl: String, isMainFrame: Boolean,
                     userAllowed: Set<String> = emptySet()): Boolean {
-        if (!enabled || isMainFrame) return false
+        if (isMainFrame) return false
+        return matchesNetworkRule(resourceUrl, pageUrl, userAllowed)
+    }
+
+    /**
+     * Main-frame navigations are normally not filtered, but redirects and
+     * user-gesture popups can land on ad hosts. This separate entry point lets
+     * the session reject those destinations without blocking address-bar loads.
+     */
+    fun shouldBlockNavigation(destinationUrl: String, sourcePageUrl: String): Boolean =
+        matchesNetworkRule(destinationUrl, sourcePageUrl, emptySet())
+
+    private fun matchesNetworkRule(
+        resourceUrl: String,
+        pageUrl: String,
+        userAllowed: Set<String>
+    ): Boolean {
+        if (!enabled) return false
         val targetUri = runCatching { URI(resourceUrl) }.getOrNull() ?: return false
         val target = normalize(targetUri.host ?: return false) ?: return false
         val page = normalize(runCatching { URI(pageUrl).host }.getOrNull().orEmpty())
