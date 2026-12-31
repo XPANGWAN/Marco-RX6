@@ -25,8 +25,7 @@ internal object BrowserRequestPolicy {
         }
         val isIpLiteral = host.matches(Regex("""[0-9.]+""")) || host.contains(':')
         val address = if (isIpLiteral) runCatching { InetAddress.getByName(host) }.getOrNull() else null
-        if (address != null && (address.isAnyLocalAddress || address.isLoopbackAddress ||
-                    address.isLinkLocalAddress || address.isSiteLocalAddress || address.isMulticastAddress)) {
+        if (address != null && isNonPublicAddress(address)) {
             return Decision(false, reason = "تم حظر عناوين الشبكات الخاصة")
         }
         val normalized = if (scheme == "http" && allowHttpUpgrade) {
@@ -34,5 +33,36 @@ internal object BrowserRequestPolicy {
                 .getOrElse { return Decision(false, reason = "تعذر تحويل الرابط إلى HTTPS") }
         } else value
         return Decision(true, normalizedUrl = normalized)
+    }
+
+    private fun isNonPublicAddress(address: InetAddress): Boolean {
+        if (address.isAnyLocalAddress || address.isLoopbackAddress ||
+            address.isLinkLocalAddress || address.isSiteLocalAddress || address.isMulticastAddress
+        ) return true
+
+        val bytes = address.address
+        if (bytes.size == 16) {
+            // IPv4-mapped IPv6 literals inherit the restrictions of their IPv4 address.
+            val mappedV4 = bytes.take(10).all { it == 0.toByte() } &&
+                bytes[10] == 0xff.toByte() && bytes[11] == 0xff.toByte()
+            if (mappedV4) return isRestrictedIpv4(bytes.takeLast(4).map { it.toInt() and 0xff })
+            // Unique-local IPv6 (fc00::/7) is not publicly routable.
+            if ((bytes[0].toInt() and 0xfe) == 0xfc) return true
+            return false
+        }
+        if (bytes.size == 4) return isRestrictedIpv4(bytes.map { it.toInt() and 0xff })
+        return true
+    }
+
+    private fun isRestrictedIpv4(octets: List<Int>): Boolean {
+        if (octets.size != 4) return true
+        val a = octets[0]
+        val b = octets[1]
+        return a == 0 || a == 10 || a == 127 || a >= 224 ||
+            (a == 100 && b in 64..127) ||
+            (a == 169 && b == 254) ||
+            (a == 172 && b in 16..31) ||
+            (a == 192 && b == 168) ||
+            (a == 198 && b in 18..19)
     }
 }
