@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -245,21 +246,60 @@ internal class BrowserWorkspaceDialog(
         }
         iconButton(R.drawable.ic_action_tabs, "التبويبات", toolbar) {
             val tabs = registry.snapshot()
-            val labels = tabs.mapIndexed { index, tab ->
-                (if (tab.id == registry.activeTabId()) "● " else "") +
-                    (tab.title.ifBlank { translate("تبويب") + " " + (index + 1) }) +
-                    "\n" + tab.url
-            }.toMutableList()
-            labels.add(translate("+ تبويب جديد"))
-            AlertDialog.Builder(activity)
-                .setTitle(translate("التبويبات المفتوحة") + " (" + tabs.size + "/12)")
-                .setItems(labels.toTypedArray()) { _, which ->
-                    if (which == tabs.size) {
-                        createTab("about:blank")
-                    } else {
-                        tabs.getOrNull(which)?.let { registry.select(it.id); renderActiveTab() }
+            val rows = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(4), dp(12), dp(4))
+            }
+            tabs.forEachIndexed { index, tab ->
+                val row = LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(8), dp(4), dp(4), dp(4))
+                    background = MaterialGlassSurface.drawable(::dp, dark, accent, 12, 0.42f)
+                }
+                val label = TextView(activity).apply {
+                    val name = tab.title.ifBlank { translate("تبويب") + " " + (index + 1) }
+                    text = (if (tab.id == registry.activeTabId()) "● " else "") + name + "\\n" + tab.url
+                    textSize = 12f
+                    maxLines = 2
+                    setTextColor(foreground)
+                    setPadding(dp(8), dp(4), dp(8), dp(4))
+                    setOnClickListener {
+                        registry.select(tab.id)
+                        renderActiveTab()
+                        (it.parent as? android.view.ViewGroup)?.let { parent ->
+                            var current: android.view.View? = parent
+                            while (current != null && current !is android.app.Dialog) current = current.parent as? android.view.View
+                        }
                     }
                 }
+                row.addView(label, LinearLayout.LayoutParams(0, dp(54), 1f))
+                val closeTab = ImageButton(activity).apply {
+                    setImageResource(R.drawable.ic_action_close)
+                    imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                    contentDescription = translate("إغلاق")
+                    background = MaterialGlassSurface.drawable(::dp, dark, accent, 10, 0.72f)
+                    setPadding(dp(9), dp(9), dp(9), dp(9))
+                    setOnClickListener {
+                        val view = views.remove(tab.id)
+                        registry.close(tab.id)
+                        view?.let(engine::destroy)
+                        rows.removeView(row)
+                    }
+                }
+                row.addView(closeTab, LinearLayout.LayoutParams(dp(40), dp(40)))
+                rows.addView(row, LinearLayout.LayoutParams(-1, dp(62)).apply {
+                    bottomMargin = dp(5)
+                })
+            }
+            val scroll = ScrollView(activity).apply {
+                isFillViewport = true
+                addView(rows)
+            }
+            AlertDialog.Builder(activity)
+                .setTitle(translate("التبويبات المفتوحة") + " (" + tabs.size + "/12)")
+                .setView(scroll)
+                .setPositiveButton(translate("تبويب جديد")) { _, _ -> createTab("about:blank") }
                 .setNegativeButton(translate("إغلاق"), null)
                 .show()
         }
