@@ -121,16 +121,29 @@ internal object DownloadSourceResolver {
      */
     fun isDirectDownloadEndpointUrl(rawUrl: String): Boolean {
         val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.userInfo != null) {
+            return false
+        }
         val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
         val path = uri.path.orEmpty()
         // Signed object-storage URLs often use opaque paths and carry the real
-        // filename only in response-content-disposition. Recognize that evidence
-        // without altering or rebuilding the signed query string.
+        // filename only in response-content-disposition. Support filename and
+        // RFC 5987 filename* values for every extension recognized above.
+        // Preserve the original URL: its query may contain a provider signature.
         val disposition = queryParameter(uri.rawQuery.orEmpty(), "response-content-disposition").orEmpty()
+        val signedFileName = Regex(
+            """filename\*?\s*=\s*(?:UTF-8''|["'])([^"';]+)|filename\*?\s*=\s*([^;\s]+)""",
+            RegexOption.IGNORE_CASE
+        ).find(disposition)?.let { match ->
+            match.groupValues.getOrNull(1).orEmpty().ifBlank {
+                match.groupValues.getOrNull(2).orEmpty()
+            }.trim().trim('"', '\'')
+        }.orEmpty()
         val signedAttachment = disposition.contains("attachment", true) &&
-            Regex("""filename\*?\s*=\s*["']?[^"';]+\.(apk|zip|7z|rar|iso|pkg|pdf|mp4|mp3)(?:["';]|$)""", RegexOption.IGNORE_CASE)
-                .containsMatchIn(disposition)
+            fileExtension.containsMatchIn(signedFileName)
         if (signedAttachment) return true
+
         // MediaFire's main/www hosts serve share pages, not file bytes.
         // CDN hosts such as download123.mediafire.com remain eligible below.
         if (host == "mediafire.com" || host == "www.mediafire.com") return false
