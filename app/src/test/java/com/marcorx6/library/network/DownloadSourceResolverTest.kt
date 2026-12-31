@@ -84,6 +84,11 @@ class DownloadSourceResolverTest {
         val signed = "https://quick-thales.s3.ca-east-tor.io.cloud.ovh.net/ZgoIAsL7WZ?response-content-disposition=attachment%3B%20filename%3D%22game.pkg%22&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc"
         assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(signed))
         assertEquals(false, DownloadSourceResolver.shouldOpenInBrowserBeforeProbe(signed))
+        listOf("update.xapk", "archive.docx", "bundle.apks", "movie.mkv").forEach { fileName ->
+            val encodedName = java.net.URLEncoder.encode(fileName, "UTF-8")
+            val signedOther = "https://storage.example.net/object?response-content-disposition=attachment%3B%20filename%3D%22$encodedName%22&signature=abc"
+            assertEquals(true, DownloadSourceResolver.isDirectDownloadEndpointUrl(signedOther))
+        }
     }
 
     @Test
