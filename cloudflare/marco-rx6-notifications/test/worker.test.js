@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease } from "../worker.js";
 
-test("detects Firestore quota responses", () => {
+test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
   assert.equal(isFirestoreQuotaError("HTTP 429 Too Many Requests"), true);
+  assert.equal(isFirestoreQuotaError("Unable to claim notification: 429"), true);
   assert.equal(isFirestoreQuotaError("FCM rejected a message: 401"), false);
+  assert.equal(isFirestoreQuotaError("FCM rejected a message: 429 RESOURCE_EXHAUSTED"), false);
 });
 
 test("duplicate notification documents defer recovery to the bounded pending scan", () => {
