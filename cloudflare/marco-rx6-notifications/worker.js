@@ -9,8 +9,8 @@ const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 20;
 const MAX_LINK_UPDATES_PER_RUN = 5;
-// Link notifications are delivered immediately after creation. Starting in
-// sending prevents the periodic pending scan from racing that direct send.
+// All new notifications start pending in Firestore and are copied into the
+// Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
 const WORKER_BUILD_ID = "v8-91-local-fcm-queue-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
@@ -184,23 +184,6 @@ async function google(env, path, options = {}) {
     throw new Error("Firestore " + response.status + ": " + JSON.stringify(body).slice(0, 500));
   }
   return { status: response.status, body };
-}
-export function buildPushStatusQuery(limit = MAX_PENDING_PER_RUN * 3) {
-  return {
-    structuredQuery: {
-      from: [{ collectionId: "notifications", allDescendants: true }],
-      where: { fieldFilter: {
-        field: { fieldPath: "pushStatus" },
-        op: "IN",
-        value: { arrayValue: { values: [
-          { stringValue: "pending" },
-          { stringValue: "retry_wait" },
-          { stringValue: "sending" }
-        ] } }
-      } },
-      limit
-    }
-  };
 }
 async function queryGroup(env, collectionId, fieldPath, op, value, limit = 100) {
   const token = await accessToken(env);
@@ -450,8 +433,8 @@ async function queueBlogPostsBatch(env, users, post, storage) {
   }));
 
   // One Firestore batch request replaces one HTTP request per recipient.
-  // Existing deterministic IDs return ALREADY_EXISTS (6) and are safely ignored;
-  // pending documents are picked up by deliverPending on its normal cadence.
+  // Newly created documents are handed to the Durable Object retry queue;
+  // deterministic duplicates are not sent a second time.
   for (let offset = 0; offset < writes.length; offset += BLOG_NOTIFICATION_BATCH_SIZE) {
     const batch = writes.slice(offset, offset + BLOG_NOTIFICATION_BATCH_SIZE);
     const statuses = await firestoreBatchWrite(env, batch, "blog notification");
@@ -1261,14 +1244,6 @@ async function persistPendingPush(storage, notification, attempts = 1, delayMs =
     nextAttemptAt
   });
 }
-async function deliverCreatedNotifications(env, notifications, storage) {
-  for (let offset = 0; offset < notifications.length; offset += 10) {
-    await Promise.all(notifications.slice(offset, offset + 10).map(notification =>
-      deliverCreatedNotification(env, notification, storage)
-    ));
-  }
-}
-
 export async function getLatestRelease() {
   // The releases repository is the single source of truth. GitHub's REST API
   // exposes tag_name directly and avoids brittle parsing of Atom link markup.
@@ -1407,37 +1382,6 @@ async function pollAppUpdate(env, storage) {
   await saveAppUpdateCursor(env, storage, release.tag);
   return { queued: users.length, baseline: false, version: release.tag };
 }
-async function claimPending(env, notification) {
-  // Firestore updateTime is a compare-and-set guard: overlapping cron executions
-  // cannot both claim and send the same pending notification.
-  if (!notification.updateTime) {
-    console.warn("Cannot claim notification without Firestore updateTime", notification.name);
-    return false;
-  }
-  const documentPath = notification.name.split("/documents/")[1];
-  const params = new URLSearchParams();
-  params.append("updateMask.fieldPaths", "pushStatus");
-  params.append("updateMask.fieldPaths", "pushAttemptAt");
-  params.set("currentDocument.updateTime", notification.updateTime);
-  const response = await fetch(
-    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" +
-      documentPath + "?" + params.toString(),
-    {
-      method: "PATCH",
-      headers: {
-        authorization: "Bearer " + await accessToken(env),
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({ fields: {
-        pushStatus: { stringValue: "sending" },
-        pushAttemptAt: { timestampValue: new Date().toISOString() }
-      } })
-    }
-  );
-  if (response.ok) return true;
-  if (response.status === 409 || response.status === 412) return false;
-  throw new Error("Unable to claim notification: " + response.status + " " + (await response.text()).slice(0, 300));
-}
 async function deliverPending(env, storage) {
   // Delivery retries are drained from Durable Object storage. No collection-group
   // scan is performed: the previous global Firestore query exhausted read quota
@@ -1526,7 +1470,7 @@ async function runPushCycle(env, storage) {
       const previousFailures = await storage.get("lastStageFailures") || {};
       delete previousFailures.fcm_delivery;
       await storage.put("lastStageFailures", previousFailures);
-      console.info("MARCO notification worker build changed; reset only the FCM pending-scan cooldown for the reduced query workload");
+      console.info("MARCO notification worker build changed; reset legacy FCM scan backoff for the Durable Object queue");
     }
   }
 
