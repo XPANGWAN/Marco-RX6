@@ -181,6 +181,23 @@ async function google(env, path, options = {}) {
   }
   return { status: response.status, body };
 }
+export function buildPushStatusQuery(limit = MAX_PENDING_PER_RUN * 3) {
+  return {
+    structuredQuery: {
+      from: [{ collectionId: "notifications", allDescendants: true }],
+      where: { fieldFilter: {
+        field: { fieldPath: "pushStatus" },
+        op: "IN",
+        value: { arrayValue: { values: [
+          { stringValue: "pending" },
+          { stringValue: "retry_wait" },
+          { stringValue: "sending" }
+        ] } }
+      } },
+      limit
+    }
+  };
+}
 async function queryGroup(env, collectionId, fieldPath, op, value, limit = 100) {
   const token = await accessToken(env);
   const response = await fetch(
@@ -1365,19 +1382,29 @@ async function claimPending(env, notification) {
   throw new Error("Unable to claim notification: " + response.status + " " + (await response.text()).slice(0, 300));
 }
 async function deliverPending(env, storage) {
-  const pending = await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "pending" }, MAX_PENDING_PER_RUN);
-  const retryWaiting = pending.length >= MAX_PENDING_PER_RUN
-    ? []
-    : await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "retry_wait" }, MAX_PENDING_PER_RUN);
+  // One indexed IN query replaces three independent collection-group queries.
+  // The page is bounded to one maximum batch per delivery state.
+  const statusQuery = buildPushStatusQuery(MAX_PENDING_PER_RUN * 3);
+  const token = await accessToken(env);
+  const response = await fetch(
+    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents:runQuery",
+    {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify(statusQuery)
+    }
+  );
+  const body = await response.json();
+  if (!response.ok) throw new Error("Firestore query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
+  const matching = body.map(item => item.document).filter(Boolean);
+  const pending = matching.filter(item => item.fields?.pushStatus?.stringValue === "pending");
+  const retryWaiting = matching.filter(item => item.fields?.pushStatus?.stringValue === "retry_wait");
+  const sending = matching.filter(item => item.fields?.pushStatus?.stringValue === "sending");
   const now = Date.now();
   const dueRetries = retryWaiting.filter(item => {
     const retryAt = item.fields?.pushNextAttemptAt?.timestampValue;
     return !retryAt || Date.parse(retryAt) <= now;
   });
-  const remaining = Math.max(0, MAX_PENDING_PER_RUN - pending.length - dueRetries.length);
-  const sending = remaining > 0
-    ? await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "sending" }, MAX_PENDING_PER_RUN)
-    : [];
   const staleBefore = now - 10 * 60 * 1000;
   const staleSending = sending.filter(item => {
     const attemptedAt = item.fields?.pushAttemptAt?.timestampValue;
