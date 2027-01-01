@@ -1653,15 +1653,27 @@ export class NotificationPoller {
         newestRegisteredDevice: lastFcmDelivery.newestRegisteredDevice || "unknown",
         newestDeviceUpdatedAt: lastFcmDelivery.newestDeviceUpdatedAt || ""
       } : null;
-      const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => [
-        stage,
-        {
-          at: value?.at || "",
-          error: /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(value?.error || "")
-            ? firestoreQuotaFailureKind(value?.error)
-            : "stage_failure"
+      const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => {
+        const rawError = String(value?.error || "");
+        const quota = /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(rawError);
+        const match = rawError.match(/Firestore (?:pending notifications|devices|link-watch batch|[a-z-]+) query (\\d+):\\s*([\\s\\S]*)$/i);
+        let firestoreStatus = "";
+        let firestoreMessage = "";
+        if (match) {
+          try {
+            const details = JSON.parse(match[2]);
+            firestoreStatus = String(details?.error?.status || "");
+            firestoreMessage = String(details?.error?.message || "").slice(0, 240);
+          } catch {
+            firestoreMessage = match[2].slice(0, 240);
+          }
         }
-      ]));
+        return [stage, {
+          at: value?.at || "",
+          error: quota ? firestoreQuotaFailureKind(rawError) : "stage_failure",
+          ...(match ? { httpStatus: Number(match[1]), firestoreStatus, firestoreMessage } : {})
+        }];
+      }));
       const safeStages = cycle?.stages ? Object.fromEntries(Object.entries(cycle.stages).map(([stage, value]) => [
         stage,
         { ok: Boolean(value?.ok), skipped: Boolean(value?.skipped), error: value?.error ? "stage_failure" : "" }
