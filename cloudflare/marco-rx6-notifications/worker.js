@@ -1048,14 +1048,12 @@ export async function invalidateUnregisteredDeviceCache(storage, deviceName) {
   const audienceKey = "deviceAudience:v1";
   const audience = await storage.get(audienceKey);
   if (audience && audience.devicesByUser && typeof audience.devicesByUser === "object") {
-    const removedUserIds = [];
     for (const [userId, devices] of Object.entries(audience.devicesByUser)) {
       const filtered = Array.isArray(devices)
         ? devices.filter(device => device?.name !== deviceName)
         : [];
       if (Array.isArray(devices) && filtered.length !== devices.length) {
         audience.devicesByUser[userId] = filtered;
-        removedUserIds.push(userId);
         if (filtered.length === 0) delete audience.devicesByUser[userId];
       }
     }
