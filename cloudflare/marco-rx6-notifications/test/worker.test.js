@@ -97,11 +97,13 @@ test("FCM sends a hybrid notification and data payload for Android background an
   assert.equal(payload.token, "token-123");
   assert.deepEqual(payload.notification, { title: "لعبة جديدة", body: "Game A" });
   assert.deepEqual(payload.data, data);
+  assert.ok(Object.values(payload.data).every(value => typeof value === "string"));
   assert.equal(payload.android.priority, "HIGH");
   assert.equal(payload.android.ttl, "86400s");
   assert.equal(payload.android.notification.channel_id, "marco_push_alerts_v2");
   assert.equal(payload.android.notification.click_action, "com.marcorx6.library.OPEN_PUSH_NOTIFICATION");
   assert.equal(payload.android.notification.sound, "default");
+  assert.equal(payload.android.notification.visibility, "PUBLIC");
 });
 
 test("notification stages are isolated and FCM uses a bounded queue batch", () => {
@@ -228,4 +230,21 @@ test("FCM receives three isolated slots in every six alarm stages", () => {
     assert.equal(stages.filter(stage => stage === discovery).length, 1);
   }
   assert.equal(stages.every((stage, index) => stage === stages[index]), true);
+});
+
+test("FCM data payload drops non-string and reserved fields while preserving valid strings", () => {
+  const payload = buildFcmMessage("token-123", {
+    title: "Title",
+    body: "Body",
+    valid_key: "value",
+    numeric: 123,
+    invalid_key: null,
+    google_reserved: "blocked",
+    "bad-key": "blocked"
+  }).message;
+  assert.deepEqual(payload.data, {
+    title: "Title",
+    body: "Body",
+    valid_key: "value"
+  });
 });
