@@ -7,7 +7,7 @@
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
-const MAX_PENDING_PER_RUN = 20;
+const MAX_PENDING_PER_RUN = 5;
 const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
@@ -19,7 +19,7 @@ export const PUSH_TIMING = Object.freeze({
   bloggerDiscoveryMs: 10_000,
   linkUpdateDiscoveryMs: 10_000,
   appUpdateDiscoveryMs: 10_000,
-  fcmDeliveryMs: 120_000,
+  fcmDeliveryMs: 40_000,
   fcmRequestTimeoutMs: 12_000,
   maxPendingPerRun: 20
 });
@@ -618,9 +618,12 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
   }));
   // Existing deterministic notification IDs are expected duplicates, not errors.
   const statuses = await firestoreBatchWrite(env, entries.map(entry => entry.write), "link notification");
-  const created = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0)
-    .map(entry => entry.notification);
-  await deliverCreatedNotifications(env, created, storage);
+  const createdCount = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0).length;
+  // Queue only here. The isolated FCM delivery stage drains the queue on its
+  // own alarm, avoiding one discovery invocation fanning out many FCM requests.
+  console.info("MARCO link notifications queued for isolated FCM delivery", JSON.stringify({
+    created: createdCount, duplicates: entries.length - createdCount
+  }));
 }
 
 async function pollLinkUpdates(env, storage) {
@@ -1140,8 +1143,33 @@ async function deliverCreatedNotifications(env, notifications, storage) {
 }
 
 export async function getLatestRelease() {
-  // Prefer the dedicated public APK repository. Keep the original source-repo
-  // release feed as a migration fallback until the first stable release exists.
+  // The releases repository is the single source of truth. GitHub's REST API
+  // exposes tag_name directly and avoids brittle parsing of Atom link markup.
+  const repositories = ["XPANGWAN/MARCO-RX6-RELEASES", "XPANGWAN/Marco-RX6"];
+  for (const repository of repositories) {
+    try {
+      const response = await fetch("https://api.github.com/repos/" + repository + "/releases/latest", {
+        headers: {
+          accept: "application/vnd.github+json",
+          "user-agent": "MARCO-RX6-Notifications",
+          "x-github-api-version": "2022-11-28"
+        }
+      });
+      if (!response.ok) continue;
+      const release = await response.json();
+      const tag = String(release.tag_name || "").trim();
+      if (!tag || release.draft === true || release.prerelease === true) continue;
+      return {
+        tag,
+        name: String(release.name || tag).slice(0, 100),
+        url: "https://marcorx6app.dpdns.org/#download"
+      };
+    } catch (error) {
+      console.warn("MARCO GitHub release API lookup failed; trying next source", error?.message || String(error));
+    }
+  }
+  // Atom remains a compatibility fallback for repositories with a release feed
+  // but no REST latest-release result.
   const feeds = [
     "https://github.com/XPANGWAN/MARCO-RX6-RELEASES/releases.atom",
     "https://github.com/XPANGWAN/Marco-RX6/releases.atom"
@@ -1153,11 +1181,11 @@ export async function getLatestRelease() {
       });
       if (!response.ok) continue;
       const xml = await response.text();
-      const entry = xml.match(/<entry\b[^>]*>([\s\S]*?)<\/entry>/i)?.[1] || "";
-      const url = entry.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
-      const title = decodeHtml(entry.match(/<title(?:\s+type=["'][^"']+["'])?>([\s\S]*?)<\/title>/i)?.[1] || "").trim();
-      const tag = url.match(/\/releases\/tag\/([^/?#]+)/i)?.[1] || "";
-      const expectedPrefix = feed.replace(/\.atom$/, "/tag/");
+      const entry = xml.match(/<entry\\b[^>]*>([\\s\\S]*?)<\\/entry>/i)?.[1] || "";
+      const url = entry.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*>/i)?.[1] || "";
+      const title = decodeHtml(entry.match(/<title(?:\\s+type=["'][^"']+["'])?>([\\s\\S]*?)<\\/title>/i)?.[1] || "").trim();
+      const tag = url.match(/\\/releases\\/tag\\/([^/?#]+)/i)?.[1] || "";
+      const expectedPrefix = feed.replace(/\\.atom$/, "/tag/");
       if (!tag || !url.startsWith(expectedPrefix)) continue;
       return {
         tag: decodeURIComponent(tag),
@@ -1229,8 +1257,8 @@ async function queueAppUpdate(env, userId, release, storage) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
   if (response.ok) {
-    const created = await response.json().catch(() => null);
-    if (created?.name) await deliverCreatedNotification(env, created, storage);
+    // Keep release notifications queued for the isolated FCM delivery stage.
+    console.info("MARCO app-update notification queued for FCM delivery", JSON.stringify({ version: release.tag }));
   } else if (duplicateNotificationDisposition(response.status) === "defer_to_pending_scan") {
     // Existing app-update documents are recovered by the same bounded queue scan.
     console.log("MARCO duplicate app-update notification deferred to pending scan", JSON.stringify({ notificationId: id }));
@@ -1375,22 +1403,14 @@ async function handleRequest(request, env) {
 }
 
 async function runPushCycle(env, storage) {
-  const now = Date.now();
-  const intervals = {
-    blogger_discovery: PUSH_TIMING.bloggerDiscoveryMs,
-    link_update_discovery: PUSH_TIMING.linkUpdateDiscoveryMs,
-    app_update_discovery: PUSH_TIMING.appUpdateDiscoveryMs,
-    fcm_delivery: PUSH_TIMING.fcmDeliveryMs
-  };
   const operations = {
     blogger_discovery: () => pollBlogger(env, storage),
     link_update_discovery: () => pollLinkUpdates(env, storage),
     app_update_discovery: () => pollAppUpdate(env, storage),
     fcm_delivery: () => deliverPending(env, storage)
   };
-  // Remove only the retired global breaker. Keep per-stage quota cooldowns
-  // across deployments: a code release cannot replenish Firestore quota, and
-  // clearing these timers would immediately repeat the same failing queries.
+  const names = Object.keys(operations);
+  const now = Date.now();
   if (storage) {
     await storage.delete("firestoreBackoffUntil");
     await storage.delete("firestoreBackoffNoticeAt");
@@ -1400,80 +1420,79 @@ async function runPushCycle(env, storage) {
       console.info("MARCO notification worker build changed; preserved active Firestore stage quota cooldowns");
     }
   }
-  const results = {};
-  for (const [name, operation] of Object.entries(operations)) {
-    const interval = intervals[name];
-    const stageBackoffUntil = storage
-      ? Number(await storage.get("firestoreStageBackoffUntil:" + name) || 0)
-      : 0;
-    if (stageBackoffUntil > now) {
-      results[name] = { ok: false, skipped: "stage_quota_backoff", retryAt: new Date(stageBackoffUntil).toISOString() };
-      continue;
-    }
-    const lastSuccess = storage ? Number(await storage.get("stageSuccess:" + name) || 0) : 0;
-    if (lastSuccess && now - lastSuccess < interval) {
-      results[name] = { ok: true, skipped: true, nextInMs: interval - (now - lastSuccess) };
-      continue;
-    }
+
+  // Exactly one stage per Durable Object alarm. This prevents Blogger/link
+  // discovery and FCM fan-out from sharing the same Cloudflare subrequest
+  // budget. Round-robin keeps delivery independent from discovery failures.
+  const cursor = storage ? Number(await storage.get("pushStageCursor") || 0) : 0;
+  const stageName = names[((cursor % names.length) + names.length) % names.length];
+  if (storage) await storage.put("pushStageCursor", (cursor + 1) % names.length);
+  const interval = stageName === "fcm_delivery" ? PUSH_TIMING.fcmDeliveryMs : 40_000;
+  const backoffUntil = storage
+    ? Number(await storage.get("firestoreStageBackoffUntil:" + stageName) || 0)
+    : 0;
+  const lastSuccess = storage ? Number(await storage.get("stageSuccess:" + stageName) || 0) : 0;
+  let stageResult;
+  if (backoffUntil > now) {
+    stageResult = { ok: false, skipped: "stage_quota_backoff", retryAt: new Date(backoffUntil).toISOString() };
+  } else if (lastSuccess && now - lastSuccess < interval) {
+    stageResult = { ok: true, skipped: true, nextInMs: interval - (now - lastSuccess) };
+  } else {
     const startedAt = Date.now();
     try {
-      const result = await operation();
-      results[name] = { ok: true, durationMs: Date.now() - startedAt, result };
-      console.log("MARCO push stage complete", JSON.stringify({ stage: name, durationMs: Date.now() - startedAt, result }));
+      const result = await operations[stageName]();
+      stageResult = { ok: true, durationMs: Date.now() - startedAt, result };
+      console.log("MARCO push stage complete", JSON.stringify({ stage: stageName, durationMs: Date.now() - startedAt, result }));
       if (storage) {
-        await storage.put("stageSuccess:" + name, Date.now());
-        await storage.put("firestoreStageQuotaFailures:" + name, 0);
-        await storage.delete("firestoreStageBackoffUntil:" + name);
+        await storage.put("stageSuccess:" + stageName, Date.now());
+        await storage.put("firestoreStageQuotaFailures:" + stageName, 0);
+        await storage.delete("firestoreStageBackoffUntil:" + stageName);
       }
     } catch (error) {
       const message = error?.message || String(error);
-      results[name] = { ok: false, durationMs: Date.now() - startedAt, error: message };
-      console.error("MARCO push stage failed", JSON.stringify({
-        stage: name, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || ""
-      }));
+      stageResult = { ok: false, durationMs: Date.now() - startedAt, error: message };
+      console.error("MARCO push stage failed", JSON.stringify({ stage: stageName, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || "" }));
       if (isFirestoreQuotaError(message) && storage) {
-        const key = "firestoreStageQuotaFailures:" + name;
+        const key = "firestoreStageQuotaFailures:" + stageName;
         const failures = Math.min(8, Number(await storage.get(key) || 0) + 1);
-        const delayMs = firestoreQuotaBackoffMs(failures);
-        const retryAt = Date.now() + delayMs;
+        const retryAt = Date.now() + firestoreQuotaBackoffMs(failures);
         await storage.put(key, failures);
-        await storage.put("firestoreStageBackoffUntil:" + name, retryAt);
+        await storage.put("firestoreStageBackoffUntil:" + stageName, retryAt);
         console.warn("MARCO Firestore stage quota backoff opened", JSON.stringify({
-          stage: name, failures, delayMs, retryAt: new Date(retryAt).toISOString()
+          stage: stageName, failures, retryAt: new Date(retryAt).toISOString()
         }));
       }
-      // Continue with other stages. In particular, discovery quota errors
-      // must not block fcm_delivery in the same alarm cycle.
     }
   }
-  const cycleSummary = { at: new Date().toISOString(), stages: {} };
+
+  const at = new Date().toISOString();
   const lastStageFailures = storage ? (await storage.get("lastStageFailures") || {}) : {};
-  for (const [name, value] of Object.entries(results)) {
-    if (!value.ok && !value.skipped) {
-      lastStageFailures[name] = {
-        at: cycleSummary.at,
-        error: String(value.error || "unknown").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 300)
-      };
-    } else if (value.ok && !value.skipped) {
-      delete lastStageFailures[name];
-    }
-    const errorText = value.error || "";
-    const statusMatch = errorText.match(/(?:HTTP|Firestore|FCM rejected a message:)\s*(\d{3})/i);
-    cycleSummary.stages[name] = {
-      ok: value.ok,
-      skipped: value.skipped || "",
-      retryAt: value.retryAt || "",
-      error: errorText ? (statusMatch ? "HTTP_" + statusMatch[1] : errorText.split(":")[0].slice(0, 80)) : "",
-      detail: errorText ? errorText.replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 240) : "",
-      result: value.result || null
+  if (!stageResult.ok && !stageResult.skipped) {
+    lastStageFailures[stageName] = {
+      at,
+      error: String(stageResult.error || "unknown").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 300)
     };
+  } else if (stageResult.ok && !stageResult.skipped) {
+    delete lastStageFailures[stageName];
   }
+  const cycleSummary = {
+    at,
+    stages: {
+      [stageName]: {
+        ok: stageResult.ok,
+        skipped: stageResult.skipped || "",
+        retryAt: stageResult.retryAt || "",
+        error: stageResult.error ? String(stageResult.error).split(":")[0].slice(0, 80) : "",
+        result: stageResult.result || null
+      }
+    }
+  };
   if (storage) {
     await storage.put("lastCycleSummary", cycleSummary);
     await storage.put("lastStageFailures", lastStageFailures);
   }
-  console.log("MARCO push cycle complete", JSON.stringify(results));
-  return results;
+  console.log("MARCO push cycle complete", JSON.stringify({ [stageName]: stageResult }));
+  return { [stageName]: stageResult };
 }
 
 async function startNotificationPoller(env) {
