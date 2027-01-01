@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX } from "../worker.js";
+import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, invalidateUnregisteredDeviceCache } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -22,6 +22,46 @@ test("FCM retry queue uses stable per-notification Durable Object keys", () => {
   const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/user-1/notifications/abc" };
   assert.equal(pendingPushQueueKey(notification), PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(notification.name));
   assert.equal(pendingPushQueueKey(notification), pendingPushQueueKey(notification));
+});
+
+test("FCM UNREGISTERED removes the stale device from all Durable Object audience caches", async () => {
+  const staleName = "projects/marco-rx6-v2/databases/(default)/documents/users/user-1/devices/device-old";
+  const freshName = "projects/marco-rx6-v2/databases/(default)/documents/users/user-1/devices/device-new";
+  const values = new Map([
+    ["deviceAudience:v1", {
+      deviceDocs: 2,
+      devicesWithToken: 2,
+      appUpdateUsers: ["user-1"],
+      blogUsers: ["user-1"],
+      expiresAt: Date.now() + 60000,
+      stale: false,
+      devicesByUser: {
+        "user-1": [
+          { name: staleName, fields: { token: { stringValue: "expired" } } },
+          { name: freshName, fields: { token: { stringValue: "fresh" } } }
+        ]
+      }
+    }],
+    ["userDevices:v1:user-1:blog_game", { devices: [{ name: staleName }], expiresAt: Date.now() + 60000 }]
+  ]);
+  const storage = {
+    async get(key) { return values.get(key); },
+    async put(key, value) { values.set(key, value); },
+    async delete(key) { values.delete(key); },
+    async list({ prefix }) {
+      return new Map([...values.entries()].filter(([key]) => key.startsWith(prefix)));
+    }
+  };
+  await invalidateUnregisteredDeviceCache(storage, staleName);
+  const audience = values.get("deviceAudience:v1");
+  assert.equal(audience.deviceDocs, 1);
+  assert.equal(audience.devicesWithToken, 1);
+  assert.equal(audience.stale, true);
+  assert.equal(audience.expiresAt, 0);
+  assert.deepEqual(audience.appUpdateUsers, ["user-1"]);
+  assert.deepEqual(audience.blogUsers, ["user-1"]);
+  assert.deepEqual(audience.devicesByUser["user-1"].map(device => device.name), [freshName]);
+  assert.equal(values.has("userDevices:v1:user-1:blog_game"), false);
 });
 
 test("Blogger notification batches stay below Firestore's 500-write request ceiling", () => {
