@@ -32,25 +32,17 @@ export const PUSH_TIMING = Object.freeze({
  * and delay or bypass the app's immediate-post path when the app is backgrounded.
  */
 export function buildFcmMessage(token, data) {
-  const title = String(data?.title || "MARCO").slice(0, 80);
-  const body = String(data?.body || data?.gameName || data?.version || title).slice(0, 180);
   return {
     message: {
       token,
-      // Keep the full data payload for foreground handling and deep-link extras.
+      // Data-only is required here: FirebaseMessagingService owns notification
+      // creation, deduplication, localization, cover decoration and tap routing.
+      // A notification payload is displayed by Play services in the background
+      // and bypasses onMessageReceived, splitting those behaviors into two paths.
       data,
-      // FCM/Google Play services displays this notification automatically when
-      // the app is backgrounded or its process is absent. Foreground delivery
-      // continues through the app's FirebaseMessagingService.
-      notification: { title, body },
       android: {
         priority: "HIGH",
-        ttl: "86400s",
-        notification: {
-          channel_id: "marco_push_alerts_v2",
-          click_action: "com.marcorx6.library.OPEN_PUSH_NOTIFICATION",
-          sound: "default"
-        }
+        ttl: "86400s"
       }
     }
   };
