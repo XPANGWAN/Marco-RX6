@@ -477,7 +477,7 @@ internal class AppUpdateChecker(
         private const val REQUIRED_UPDATE_NOTES = "mandatory_update_notes"
         private const val PENDING_DOWNLOAD_ID = "pending_app_update_download_id"
         private const val DOWNLOAD_URL_PREFIX = "app_update_download_url_"
-        private const val GITHUB_RELEASE_ASSET_PREFIX = "https://github.com/XPANGWAN/Marco-RX6/releases/download/"
+        private const val GITHUB_RELEASE_ASSET_PREFIX = "https://github.com/XPANGWAN/MARCO-RX6-RELEASES/releases/download/"
         private const val PENDING_INSTALL_URI = "pending_app_update_install_uri"
         private const val INSTALL_PERMISSION_PROMPTED = "app_update_install_permission_prompted"
         private const val CHECK_INTERVAL_MS = 30L * 1000L
