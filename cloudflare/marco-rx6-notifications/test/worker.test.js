@@ -99,7 +99,7 @@ test("FCM sends native Android notification plus app data for background and for
   assert.deepEqual(payload.data, data);
   assert.equal(payload.android.priority, "HIGH");
   assert.equal(payload.android.ttl, "86400s");
-  assert.equal(payload.android.notification.channel_id, "marco_social_updates");
+  assert.equal(payload.android.notification.channel_id, "marco_push_alerts_v2");
   assert.equal(payload.android.notification.click_action, "com.marcorx6.library.OPEN_PUSH_NOTIFICATION");
   assert.equal(payload.android.notification.sound, "default");
 });
