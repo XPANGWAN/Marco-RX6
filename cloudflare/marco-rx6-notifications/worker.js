@@ -37,11 +37,11 @@ export function buildFcmMessage(token, data) {
   return {
     message: {
       token,
-      // Keep the full data payload for the in-app handler and deep-link extras.
+      // Keep the full data payload for foreground handling and deep-link extras.
       data,
-      // Also provide a native notification payload. Android displays this
-      // directly while the app is backgrounded or its process is absent,
-      // instead of relying exclusively on FirebaseMessagingService startup.
+      // FCM/Google Play services displays this notification automatically when
+      // the app is backgrounded or its process is absent. Foreground delivery
+      // continues through the app's FirebaseMessagingService.
       notification: { title, body },
       android: {
         priority: "HIGH",
