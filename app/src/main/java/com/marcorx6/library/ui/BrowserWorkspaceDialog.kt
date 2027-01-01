@@ -164,6 +164,27 @@ internal class BrowserWorkspaceDialog(
             address.setText(active.url.orEmpty())
         }
 
+        // Android Back should first traverse the active page's history. If an ad
+        // opened a popup tab, leaving that popup returns to its opener instead of
+        // dismissing the whole browser dialog.
+        fun navigateBack(): Boolean {
+            val currentId = registry.activeTabId() ?: return false
+            val currentView = views[currentId] ?: return false
+            if (currentView.canGoBack()) {
+                currentView.goBack()
+                return true
+            }
+            val openerId = registry.snapshot().firstOrNull { it.id == currentId }?.openerId
+            if (openerId != null && views.containsKey(openerId)) {
+                views.remove(currentId)?.let(::detachAndDestroy)
+                registry.close(currentId)
+                registry.select(openerId)
+                renderActiveTab()
+                return true
+            }
+            return false
+        }
+
         fun createTab(url: String, openerId: String? = null, alreadyAttached: WebView? = null): Boolean {
             val result = registry.add(openerId = openerId)
             val tab = (result as? BrowserTabRegistry.Result.Added)?.tab
@@ -319,7 +340,7 @@ internal class BrowserWorkspaceDialog(
         }
 
         iconButton(R.drawable.ic_action_back, "رجوع", toolbar) {
-            activeView()?.let { if (it.canGoBack()) it.goBack() }
+            navigateBack()
         }
         iconButton(R.drawable.ic_action_forward, "تقدم", toolbar) {
             activeView()?.let { if (it.canGoForward()) it.goForward() }
@@ -434,8 +455,7 @@ internal class BrowserWorkspaceDialog(
         }
         dialog.setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                val current = activeView()
-                if (current?.canGoBack() == true) current.goBack() else dialog.dismiss()
+                if (!navigateBack()) dialog.dismiss()
                 true
             } else false
         }
