@@ -146,6 +146,8 @@ internal class BrowserWorkspaceDialog(
         lateinit var session: BrowserSessionController
         val lifecycleOwner = activity as? LifecycleOwner
         var lifecycleObserver: DefaultLifecycleObserver? = null
+        var platformBackDispatcher: android.window.OnBackInvokedDispatcher? = null
+        var platformBackCallback: android.window.OnBackInvokedCallback? = null
 
         fun activeView(): WebView? = registry.activeTabId()?.let(views::get)
 
@@ -459,7 +461,20 @@ internal class BrowserWorkspaceDialog(
                 true
             } else false
         }
+        // On Android 13+, predictive/system Back can bypass Dialog key events.
+        // Disable automatic cancellation and route the platform callback through
+        // the same history/popup-aware handler used by the browser controls.
+        dialog.setCancelable(false)
         dialog.setOnDismissListener {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                val dispatcher = platformBackDispatcher
+                val callback = platformBackCallback
+                if (dispatcher != null && callback != null) {
+                    runCatching { dispatcher.unregisterOnBackInvokedCallback(callback) }
+                }
+                platformBackDispatcher = null
+                platformBackCallback = null
+            }
             // Detach every WebView before destroy(); Android WebView must not be
             // destroyed while it is still attached to a parent view hierarchy.
             lifecycleObserver?.let { lifecycleOwner?.lifecycle?.removeObserver(it) }
@@ -473,6 +488,20 @@ internal class BrowserWorkspaceDialog(
         createTab(startUrl)
         dialog.show()
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val dispatcher = dialog.window?.onBackInvokedDispatcher
+            val callback = android.window.OnBackInvokedCallback {
+                if (!navigateBack()) dialog.dismiss()
+            }
+            if (dispatcher != null) {
+                platformBackDispatcher = dispatcher
+                platformBackCallback = callback
+                dispatcher.registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                    callback
+                )
+            }
+        }
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 if (dialog.isShowing) views.values.forEach { runCatching { it.onResume() } }
