@@ -121,7 +121,7 @@ test("FCM pending scan uses one bounded Firestore IN query for all delivery stat
     { stringValue: "retry_wait" },
     { stringValue: "sending" }
   ]);
-  assert.equal(query.structuredQuery.limit, 60);
+  assert.equal(query.structuredQuery.limit, 20);
 });
 
 test("notification stages are isolated and FCM uses a bounded queue batch", () => {
@@ -130,6 +130,7 @@ test("notification stages are isolated and FCM uses a bounded queue batch", () =
   assert.equal(PUSH_TIMING.linkUpdateDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.appUpdateDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.fcmDeliveryMs, 20_000);
+  assert.equal(PUSH_TIMING.pendingScanIntervalMs, 60_000);
   assert.equal(PUSH_TIMING.maxPendingPerRun, 20);
 });
 
