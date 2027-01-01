@@ -10,7 +10,8 @@ internal class BrowserTabRegistry(private val maxTabs: Int = 12) {
         val url: String = "about:blank",
         val title: String = "",
         val isLoading: Boolean = false,
-        val isPrivate: Boolean = false
+        val isPrivate: Boolean = false,
+        val openerId: String? = null
     )
 
     sealed interface Result {
@@ -31,7 +32,8 @@ internal class BrowserTabRegistry(private val maxTabs: Int = 12) {
     fun add(isPrivate: Boolean = false, openerId: String? = null): Result {
         val result = synchronized(lock) {
             if (tabs.size >= maxTabs) return@synchronized Result.LimitReached
-            val tab = Tab(isPrivate = isPrivate)
+            val validOpenerId = openerId?.takeIf { it in tabs }
+            val tab = Tab(isPrivate = isPrivate, openerId = validOpenerId)
             val rebuilt = LinkedHashMap<String, Tab>()
             tabs.forEach { (id, value) ->
                 rebuilt[id] = value
