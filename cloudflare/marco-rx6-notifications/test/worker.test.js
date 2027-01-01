@@ -109,8 +109,8 @@ test("notification stages are isolated and FCM uses a bounded queue batch", () =
   assert.equal(PUSH_TIMING.bloggerDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.linkUpdateDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.appUpdateDiscoveryMs, 10_000);
-  assert.equal(PUSH_TIMING.fcmDeliveryMs, 40_000);
-  assert.equal(PUSH_TIMING.maxPendingPerRun, 5);
+  assert.equal(PUSH_TIMING.fcmDeliveryMs, 20_000);
+  assert.equal(PUSH_TIMING.maxPendingPerRun, 20);
 });
 
 test("successful push telemetry reports non-negative delivery latency and attempt count", () => {
