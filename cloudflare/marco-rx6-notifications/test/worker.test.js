@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, buildPushStatusQuery } from "../worker.js";
+import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, buildPushStatusQuery, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -12,9 +12,16 @@ test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError("FCM rejected a message: 429 RESOURCE_EXHAUSTED"), false);
 });
 
-test("duplicate notification documents defer recovery to the bounded pending scan", () => {
-  assert.equal(duplicateNotificationDisposition(409), "defer_to_pending_scan");
+test("duplicate notification documents are not enqueued or sent twice", () => {
+  assert.equal(duplicateNotificationDisposition(409), "already_exists");
   assert.equal(duplicateNotificationDisposition(429), "unexpected_status");
+});
+
+test("FCM retry queue uses stable per-notification Durable Object keys", () => {
+  assert.equal(PENDING_PUSH_QUEUE_PREFIX, "fcmPending:");
+  const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/user-1/notifications/abc" };
+  assert.equal(pendingPushQueueKey(notification), PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(notification.name));
+  assert.equal(pendingPushQueueKey(notification), pendingPushQueueKey(notification));
 });
 
 test("Blogger notification batches stay below Firestore's 500-write request ceiling", () => {
@@ -109,7 +116,7 @@ test("FCM sends a hybrid notification and data payload for Android background an
   assert.equal(payload.android.notification.visibility, "PUBLIC");
 });
 
-test("FCM pending scan uses one bounded Firestore IN query for all delivery states", () => {
+test("legacy Firestore query builder remains deterministic but is not used for delivery retries", () => {
   const query = buildPushStatusQuery(20);
   const filter = query.structuredQuery.where.fieldFilter;
   assert.equal(query.structuredQuery.from[0].collectionId, "notifications");
