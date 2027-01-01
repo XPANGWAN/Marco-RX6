@@ -1449,7 +1449,8 @@ async function deliverPending(env, storage) {
   return summary;
 }
 
-// Experimental direct path: authenticate the app user, read only that user's devices, and send a one-off FCM ping.\nlet firebaseJwksCache = { expiresAt: 0, keys: [] };
+// Experimental direct path: authenticate the app user, read only that user's devices, and send a one-off FCM ping.
+let firebaseJwksCache = { expiresAt: 0, keys: [] };
 const pushTestRateLimit = new Map();
 
 function decodeBase64UrlJson(value) {
