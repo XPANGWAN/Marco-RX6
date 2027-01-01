@@ -182,7 +182,7 @@ test("app update discovery prefers the dedicated release repository", async (t) 
   assert.equal(release.tag, "V8.88");
   assert.equal(release.name, "MARCO RX6 V8.88");
   assert.equal(calls.length, 1);
-  assert.match(calls[0], /api\.github\\.com\\/repos\\/XPANGWAN\\/MARCO-RX6-RELEASES\\/releases\\/latest/);
+  assert.ok(calls[0].includes("api.github.com/repos/XPANGWAN/MARCO-RX6-RELEASES/releases/latest"));
 });
 
 test("app update discovery falls back to the legacy release repository during migration", async (t) => {
@@ -208,5 +208,5 @@ test("app update discovery falls back to the legacy release repository during mi
   const release = await getLatestRelease();
   assert.equal(release.tag, "V8.87");
   assert.equal(calls.length, 2);
-  assert.match(calls[1], /api\\.github\\.com\\/repos\\/XPANGWAN\\/Marco-RX6\\/releases\\/latest/);
+  assert.ok(calls[1].includes("api.github.com/repos/XPANGWAN/Marco-RX6/releases/latest"));
 });
