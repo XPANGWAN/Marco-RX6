@@ -1498,7 +1498,9 @@ export class NotificationPoller {
           stageBackoff[stage] = {
             failures,
             retryAt: until > 0 ? new Date(until).toISOString() : "",
-            reason: failures[stage]?.error || ""
+            reason: /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(failures[stage]?.error || "")
+              ? firestoreQuotaFailureKind(failures[stage]?.error)
+              : failures[stage] ? "stage_failure" : ""
           };
         }
       }
