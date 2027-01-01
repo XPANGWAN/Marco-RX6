@@ -8,6 +8,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
 import com.marcorx6.library.notification.BlogNotificationScheduler
+import com.marcorx6.library.data.auth.FirebasePushTestClient
 
 /**
  * Keeps app-update and new-game push preferences independent.
@@ -48,8 +49,19 @@ internal class NotificationSettingsController(
                 }
             }
             .setNegativeButton(translate("إلغاء"), null)
+            .setNeutralButton(translate("اختبار الإشعارات"), null)
             .show()
         styleDialog(dialog)
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
+            minHeight = (48 * activity.resources.displayMetrics.density).toInt()
+            contentDescription = text
+            setOnClickListener {
+                Toast.makeText(activity, translate("سيتم إرسال اختبار بعد 8 ثوانٍ؛ اخرج من التطبيق الآن لاختبار إشعارات الخلفية."), Toast.LENGTH_LONG).show()
+                FirebasePushTestClient(activity).send { _, message ->
+                    Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
             minHeight = (48 * activity.resources.displayMetrics.density).toInt()
             contentDescription = text
