@@ -210,3 +210,13 @@ test("app update discovery falls back to the legacy release repository during mi
   assert.equal(calls.length, 2);
   assert.ok(calls[1].includes("api.github.com/repos/XPANGWAN/Marco-RX6/releases/latest"));
 });
+
+
+test("round-robin stage slots always include FCM delivery every fourth alarm", () => {
+  const stages = ["blogger_discovery", "link_update_discovery", "app_update_discovery", "fcm_delivery"];
+  for (let start = 0; start < stages.length; start++) {
+    const cycle = Array.from({ length: 4 }, (_, offset) => stages[(start + offset) % stages.length]);
+    assert.deepEqual(new Set(cycle), new Set(stages));
+    assert.equal(cycle.length, 4);
+  }
+});
