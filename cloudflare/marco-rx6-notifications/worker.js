@@ -1233,10 +1233,21 @@ function pendingPushQueueKey(notification) {
 }
 async function persistPendingPush(storage, notification, attempts = 1, delayMs = 60_000) {
   if (!storage || !notification?.name) return;
+  const safeAttempts = Math.max(1, Number(attempts) || 1);
+  const nextAttemptAt = Date.now() + Math.max(5_000, Number(delayMs) || 60_000);
+  const queuedNotification = {
+    ...notification,
+    fields: {
+      ...(notification.fields || {}),
+      pushStatus: { stringValue: "retry_wait" },
+      pushAttemptCount: { integerValue: String(safeAttempts) },
+      pushNextAttemptAt: { timestampValue: new Date(nextAttemptAt).toISOString() }
+    }
+  };
   await storage.put(pendingPushQueueKey(notification), {
-    notification,
-    attempts: Math.max(1, Number(attempts) || 1),
-    nextAttemptAt: Date.now() + Math.max(5_000, Number(delayMs) || 60_000)
+    notification: queuedNotification,
+    attempts: safeAttempts,
+    nextAttemptAt
   });
 }
 async function deliverCreatedNotifications(env, notifications, storage) {
@@ -1340,7 +1351,8 @@ async function saveAppUpdateCursor(env, storage, tag) {
 async function queueAppUpdate(env, userId, release, storage) {
   const id = (await sha256("app-update:" + userId + ":" + release.tag)).slice(0, 40);
   const token = await accessToken(env);
-  const documentPath = "users/" + encodeURIComponent(userId) + "/notifications/" + id;
+  const collectionPath = "users/" + encodeURIComponent(userId) + "/notifications";
+  const documentName = "projects/marco-rx6-v2/databases/(default)/documents/" + collectionPath + "/" + id;
   const notificationFields = {
     ...fields({
       type: "app_update",
@@ -1354,7 +1366,7 @@ async function queueAppUpdate(env, userId, release, storage) {
     }),
     createdAt: { timestampValue: new Date().toISOString() }
   };
-  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + documentPath + "?documentId=" + id, {
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + collectionPath + "?documentId=" + id, {
     method: "POST",
     headers: { authorization: "Bearer " + token, "content-type": "application/json" },
     body: JSON.stringify({ fields: notificationFields })
@@ -1363,7 +1375,7 @@ async function queueAppUpdate(env, userId, release, storage) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
   if (response.ok) {
-    await deliverCreatedNotification(env, { name: "projects/marco-rx6-v2/databases/(default)/documents/" + documentPath, fields: notificationFields }, storage);
+    await deliverCreatedNotification(env, { name: documentName, fields: notificationFields }, storage);
     console.info("MARCO app-update notification handed to local FCM queue", JSON.stringify({ version: release.tag }));
   } else if (duplicateNotificationDisposition(response.status) === "defer_to_pending_scan") {
     // Existing app-update documents are recovered by the same bounded queue scan.
@@ -1458,6 +1470,7 @@ async function handleRequest(request, env) {
           lastTick: Number(status.lastTick || 0),
           nextAlarm: Number(status.nextAlarm || 0),
           stageBackoff: status.stageBackoff || {},
+          pendingPushQueueCount: Number(status.pendingPushQueueCount || 0),
           deviceAudience: status.deviceAudience || null,
           lastStageFailures: status.lastStageFailures || {},
           lastCycle: status.lastCycle || null,
@@ -1623,6 +1636,7 @@ export class NotificationPoller {
           };
         }
       }
+      const pendingPushQueue = await this.ctx.storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
       const audience = await this.ctx.storage.get("deviceAudience:v1") || null;
       const failures = await this.ctx.storage.get("lastStageFailures") || {};
       const cycle = await this.ctx.storage.get("lastCycleSummary") || null;
@@ -1659,6 +1673,7 @@ export class NotificationPoller {
         lastTick: await this.ctx.storage.get("lastTick") || 0,
         nextAlarm: alarm || 0,
         stageBackoff,
+        pendingPushQueueCount: pendingPushQueue.size,
         // Never expose FCM tokens, Firebase user IDs, or raw backend errors through public health.
         deviceAudience: audience ? {
           deviceDocs: audience.deviceDocs || 0,
