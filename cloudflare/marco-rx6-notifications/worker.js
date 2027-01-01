@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "sending";
-const WORKER_BUILD_ID = "v8-87-release-repository-migration-2026-12-31";
+const WORKER_BUILD_ID = "v8-88-existing-notification-delivery-recovery-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
