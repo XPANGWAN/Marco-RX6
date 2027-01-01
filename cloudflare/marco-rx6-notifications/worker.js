@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "sending";
-const WORKER_BUILD_ID = "v8-88-duplicate-notification-queue-recovery-2027-01-01";
+const WORKER_BUILD_ID = "v8-88-batched-blogger-notification-queue-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -365,40 +365,49 @@ export function duplicateNotificationDisposition(status) {
   return status === 409 ? "defer_to_pending_scan" : "unexpected_status";
 }
 
-async function queueBlogPost(env, userId, post, storage) {
-  const id = (await sha256(userId + ":" + post.id)).slice(0, 40);
-  const token = await accessToken(env);
-  const path = "users/" + encodeURIComponent(userId) + "/notifications?documentId=" + id;
-  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path, {
-    method: "POST",
-    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-    body: JSON.stringify({ fields: {
-      ...fields({
-        type: "blog_game",
-        actorUid: "system",
-        title: "لعبة جديدة في MARCO RX6",
-        body: post.title,
-        postUrl: post.link,
-        gameName: post.title,
-        platform: post.platform || "",
-        imageUrl: post.imageUrl || "",
-        read: false,
-        pushStatus: "pending"
-      }),
-      createdAt: { timestampValue: new Date().toISOString() }
-    } })
-  });
-  if (!response.ok && response.status !== 409) {
-    throw new Error("Unable to queue Blogger post (" + response.status + "): " + (await response.text()).slice(0, 300));
-  }
-  if (response.ok) {
-    const created = await response.json().catch(() => null);
-    if (created?.name) await deliverCreatedNotification(env, created, storage);
-  } else if (duplicateNotificationDisposition(response.status) === "defer_to_pending_scan") {
-    // The document already exists. Avoid one extra document GET per recipient:
-    // the bounded collection-group pending scan recovers pending/retry_wait items.
-    // This prevents duplicate recovery reads from exhausting Firestore quota.
-    console.log("MARCO duplicate Blogger notification deferred to pending scan", JSON.stringify({ notificationId: id }));
+export const BLOG_NOTIFICATION_BATCH_SIZE = 400;
+
+async function queueBlogPostsBatch(env, users, post) {
+  const createdAt = new Date().toISOString();
+  const writes = await Promise.all(users.map(async userId => {
+    const id = (await sha256(userId + ":" + post.id)).slice(0, 40);
+    const name = "projects/marco-rx6-v2/databases/(default)/documents/users/" +
+      encodeURIComponent(userId) + "/notifications/" + id;
+    return {
+      update: {
+        name,
+        fields: {
+          ...fields({
+            type: "blog_game",
+            actorUid: "system",
+            title: "لعبة جديدة في MARCO RX6",
+            body: post.title,
+            postUrl: post.link,
+            gameName: post.title,
+            platform: post.platform || "",
+            imageUrl: post.imageUrl || "",
+            read: false,
+            pushStatus: "pending"
+          }),
+          createdAt: { timestampValue: createdAt }
+        }
+      },
+      currentDocument: { exists: false }
+    };
+  }));
+
+  // One Firestore batch request replaces one HTTP request per recipient.
+  // Existing deterministic IDs return ALREADY_EXISTS (6) and are safely ignored;
+  // pending documents are picked up by deliverPending on its normal cadence.
+  for (let offset = 0; offset < writes.length; offset += BLOG_NOTIFICATION_BATCH_SIZE) {
+    const batch = writes.slice(offset, offset + BLOG_NOTIFICATION_BATCH_SIZE);
+    const statuses = await firestoreBatchWrite(env, batch, "blog notification");
+    const duplicates = statuses.filter(status => status?.code === 6).length;
+    if (duplicates) {
+      console.log("MARCO duplicate Blogger notifications deferred to pending scan", JSON.stringify({
+        postId: post.id, duplicates, batchSize: batch.length
+      }));
+    }
   }
 }
 async function fetchBloggerPage(startIndex) {
@@ -819,9 +828,7 @@ async function pollBlogger(env, storage) {
       queued: 0, baseline: false, cursorGap: true, awaitingOptedInUsers: true,
       recoverablePosts: recoverable.length, pagesFetched
     };
-    for (const post of recoverable.reverse()) {
-      for (const userId of users) await queueBlogPost(env, userId, post, storage);
-    }
+    for (const post of recoverable.reverse()) await queueBlogPostsBatch(env, users, post);
     await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
     return {
       queued: recoverable.length * users.length,
@@ -845,9 +852,7 @@ async function pollBlogger(env, storage) {
     queued: 0, baseline: false, awaitingOptedInUsers: true,
     freshPosts: fresh.length, pagesFetched
   };
-  for (const post of fresh.reverse()) {
-    for (const userId of users) await queueBlogPost(env, userId, post, storage);
-  }
+  for (const post of fresh.reverse()) await queueBlogPostsBatch(env, users, post);
   await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
   return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
 }
