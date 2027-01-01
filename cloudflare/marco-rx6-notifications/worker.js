@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-88-isolated-fcm-delivery-2027-01-01";
+const WORKER_BUILD_ID = "v8-88-fcm-stage-slot-fix-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1426,18 +1426,20 @@ async function runPushCycle(env, storage) {
   // budget. Round-robin keeps delivery independent from discovery failures.
   const cursor = storage ? Number(await storage.get("pushStageCursor") || 0) : 0;
   const stageName = names[((cursor % names.length) + names.length) % names.length];
+  // Advance the round-robin pointer for the next alarm. Each stage therefore
+  // receives one execution slot every four alarms (~40 seconds).
   if (storage) await storage.put("pushStageCursor", (cursor + 1) % names.length);
-  const interval = stageName === "fcm_delivery" ? PUSH_TIMING.fcmDeliveryMs : 40_000;
   const backoffUntil = storage
     ? Number(await storage.get("firestoreStageBackoffUntil:" + stageName) || 0)
     : 0;
-  const lastSuccess = storage ? Number(await storage.get("stageSuccess:" + stageName) || 0) : 0;
   let stageResult;
+  console.info("MARCO push stage selected", JSON.stringify({ stage: stageName, cursor, nextStage: names[(cursor + 1) % names.length] }));
   if (backoffUntil > now) {
     stageResult = { ok: false, skipped: "stage_quota_backoff", retryAt: new Date(backoffUntil).toISOString() };
-  } else if (lastSuccess && now - lastSuccess < interval) {
-    stageResult = { ok: true, skipped: true, nextInMs: interval - (now - lastSuccess) };
   } else {
+    // Do not gate a selected stage on its previous success timestamp. The
+    // round-robin cursor already enforces the cadence; a stale stageSuccess
+    // value must never suppress the FCM delivery slot.
     const startedAt = Date.now();
     try {
       const result = await operations[stageName]();
