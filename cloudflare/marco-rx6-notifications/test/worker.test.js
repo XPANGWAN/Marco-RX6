@@ -1,19 +1,5 @@
 import test from "node:test";
-test("FCM sends both native Android notification and app data payload", () => {
-  const payload = buildFcmMessage("test-token", {
-    type: "blog_game",
-    title: "لعبة جديدة في MARCO RX6",
-    body: "Super Mario Odyssey",
-    notificationId: "test-notification"
-  }).message;
-  assert.equal(payload.token, "test-token");
-  assert.equal(payload.data.type, "blog_game");
-  assert.equal(payload.notification.title, "لعبة جديدة في MARCO RX6");
-  assert.equal(payload.notification.body, "Super Mario Odyssey");
-  assert.equal(payload.android.priority, "HIGH");
-  assert.equal(payload.android.notification.channel_id, "marco_social_updates");
-  assert.equal(payload.android.notification.click_action, "com.marcorx6.library.OPEN_PUSH_NOTIFICATION");
-});
+
 
 import assert from "node:assert/strict";
 import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease } from "../worker.js";
@@ -98,7 +84,7 @@ test("Firestore quota cooldown grows conservatively and caps at one hour", () =>
   assert.equal(firestoreQuotaBackoffMs(8), 60 * 60_000);
 });
 
-test("FCM uses high-priority data-only delivery so Android handles background display immediately", () => {
+test("FCM sends native Android notification plus app data for background and foreground delivery", () => {
   const data = {
     type: "blog_game",
     title: "لعبة جديدة",
@@ -109,10 +95,13 @@ test("FCM uses high-priority data-only delivery so Android handles background di
   };
   const payload = buildFcmMessage("token-123", data).message;
   assert.equal(payload.token, "token-123");
-  assert.equal(payload.notification, undefined);
+  assert.deepEqual(payload.notification, { title: "لعبة جديدة", body: "Game A" });
   assert.deepEqual(payload.data, data);
   assert.equal(payload.android.priority, "HIGH");
   assert.equal(payload.android.ttl, "86400s");
+  assert.equal(payload.android.notification.channel_id, "marco_social_updates");
+  assert.equal(payload.android.notification.click_action, "com.marcorx6.library.OPEN_PUSH_NOTIFICATION");
+  assert.equal(payload.android.notification.sound, "default");
 });
 
 test("notification stages are isolated and FCM uses a bounded queue batch", () => {
