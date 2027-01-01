@@ -361,6 +361,37 @@ async function optedInUsers(env, notificationType, storage) {
   }));
   return users;
 }
+async function recoverExistingQueuedNotification(env, documentPath, storage, label) {
+  const token = await accessToken(env);
+  const response = await fetch(
+    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + documentPath,
+    { headers: { authorization: "Bearer " + token } }
+  );
+  if (!response.ok) {
+    throw new Error("Unable to recover existing " + label + " notification (" + response.status + ")");
+  }
+  const notification = await response.json();
+  const status = readString(notification, "pushStatus");
+  if (status === "sent" || status === "failed") return "already_" + status;
+  if (status === "retry_wait") {
+    const retryAt = notification.fields?.pushNextAttemptAt?.timestampValue || "";
+    if (retryAt && Date.parse(retryAt) > Date.now()) return "retry_not_due";
+  } else if (status !== "pending") {
+    return "existing_" + (status || "without_push_status");
+  }
+  if (!(await claimPending(env, notification))) return "already_claimed";
+  try {
+    const result = await sendOne(env, notification, storage);
+    if (result === "no_devices") {
+      await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
+    }
+    return result;
+  } catch (error) {
+    await schedulePushRetry(env, notification, error, "existing_notification_recovery_failed");
+    return "retry_scheduled";
+  }
+}
+
 async function queueBlogPost(env, userId, post, storage) {
   const id = (await sha256(userId + ":" + post.id)).slice(0, 40);
   const token = await accessToken(env);
@@ -387,11 +418,12 @@ async function queueBlogPost(env, userId, post, storage) {
   if (!response.ok && response.status !== 409) {
     throw new Error("Unable to queue Blogger post (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
-  // A newly created notification is pushed immediately; the collection-group
-  // scan is only a recovery path for older/social notifications.
   if (response.ok) {
     const created = await response.json().catch(() => null);
     if (created?.name) await deliverCreatedNotification(env, created, storage);
+  } else if (response.status === 409) {
+    const recovered = await recoverExistingQueuedNotification(env, path.split("?")[0], storage, "Blogger");
+    console.log("MARCO existing Blogger notification recovery", JSON.stringify({ notificationId: id, result: recovered }));
   }
 }
 async function fetchBloggerPage(startIndex) {
@@ -1205,6 +1237,9 @@ async function queueAppUpdate(env, userId, release, storage) {
   if (response.ok) {
     const created = await response.json().catch(() => null);
     if (created?.name) await deliverCreatedNotification(env, created, storage);
+  } else if (response.status === 409) {
+    const recovered = await recoverExistingQueuedNotification(env, path.split("?")[0], storage, "app-update");
+    console.log("MARCO existing app-update notification recovery", JSON.stringify({ notificationId: id, result: recovered }));
   }
 }
 async function pollAppUpdate(env, storage) {
