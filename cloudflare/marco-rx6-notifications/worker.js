@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-firestore-source-diagnostics-2027-01-01";
+const WORKER_BUILD_ID = "v8-91-pending-query-quota-throttle-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -20,6 +20,7 @@ export const PUSH_TIMING = Object.freeze({
   linkUpdateDiscoveryMs: 10_000,
   appUpdateDiscoveryMs: 10_000,
   fcmDeliveryMs: 20_000,
+  pendingScanIntervalMs: 60_000,
   fcmRequestTimeoutMs: 12_000,
   maxPendingPerRun: 20
 });
@@ -1385,9 +1386,15 @@ async function claimPending(env, notification) {
   throw new Error("Unable to claim notification: " + response.status + " " + (await response.text()).slice(0, 300));
 }
 async function deliverPending(env, storage) {
-  // One indexed IN query replaces three independent collection-group queries.
-  // The page is bounded to one maximum batch per delivery state.
-  const statusQuery = buildPushStatusQuery(MAX_PENDING_PER_RUN * 3);
+  // FCM gets a stage slot every 20 seconds, but Firestore pending scans are
+  // throttled to once per minute and capped at 20 documents. This prevents a
+  // collection-group scan from consuming the daily document-read quota.
+  const now = Date.now();
+  const lastScanAt = Number(storage ? await storage.get("pendingScanLastAt") : 0) || 0;
+  if (lastScanAt && now - lastScanAt < PUSH_TIMING.pendingScanIntervalMs) {
+    return { skipped: "pending_scan_cooldown", retryInMs: PUSH_TIMING.pendingScanIntervalMs - (now - lastScanAt) };
+  }
+  const statusQuery = buildPushStatusQuery(MAX_PENDING_PER_RUN);
   const token = await accessToken(env);
   const response = await fetch(
     "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents:runQuery",
@@ -1399,6 +1406,7 @@ async function deliverPending(env, storage) {
   );
   const body = await response.json();
   if (!response.ok) throw new Error("Firestore pending notifications query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
+  if (storage) await storage.put("pendingScanLastAt", Date.now());
   const matching = body.map(item => item.document).filter(Boolean);
   const pending = matching.filter(item => item.fields?.pushStatus?.stringValue === "pending");
   const retryWaiting = matching.filter(item => item.fields?.pushStatus?.stringValue === "retry_wait");
@@ -1507,7 +1515,15 @@ async function runPushCycle(env, storage) {
     const previousBuild = await storage.get("notificationWorkerBuild");
     if (previousBuild !== WORKER_BUILD_ID) {
       await storage.put("notificationWorkerBuild", WORKER_BUILD_ID);
-      console.info("MARCO notification worker build changed; preserved active Firestore stage quota cooldowns");
+      // The pending-query workload has been reduced and throttled. Clear only
+      // its old circuit breaker so the new bounded strategy can be tested now;
+      // retain cooldowns for every unrelated Firestore stage.
+      await storage.delete("firestoreStageBackoffUntil:fcm_delivery");
+      await storage.put("firestoreStageQuotaFailures:fcm_delivery", 0);
+      const previousFailures = await storage.get("lastStageFailures") || {};
+      delete previousFailures.fcm_delivery;
+      await storage.put("lastStageFailures", previousFailures);
+      console.info("MARCO notification worker build changed; reset only the FCM pending-scan cooldown for the reduced query workload");
     }
   }
 
