@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-fcm-device-diagnostics-2027-01-01";
+const WORKER_BUILD_ID = "v8-91-fcm-backoff-reason-diagnostic-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1573,16 +1573,18 @@ export class NotificationPoller {
     if (request.method === "GET" && url.pathname === "/status") {
       const alarm = await this.ctx.storage.getAlarm();
       const stageBackoff = {};
+      const stageFailures = await this.ctx.storage.get("lastStageFailures") || {};
       for (const stage of ["blogger_discovery", "link_update_discovery", "app_update_discovery", "fcm_delivery"]) {
         const until = Number(await this.ctx.storage.get("firestoreStageBackoffUntil:" + stage) || 0);
-        const failures = Number(await this.ctx.storage.get("firestoreStageQuotaFailures:" + stage) || 0);
-        if (until > Date.now() || failures > 0) {
+        const failureCount = Number(await this.ctx.storage.get("firestoreStageQuotaFailures:" + stage) || 0);
+        const failureMessage = String(stageFailures[stage]?.error || "");
+        if (until > Date.now() || failureCount > 0) {
           stageBackoff[stage] = {
-            failures,
+            failures: failureCount,
             retryAt: until > 0 ? new Date(until).toISOString() : "",
-            reason: /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(failures[stage]?.error || "")
-              ? firestoreQuotaFailureKind(failures[stage]?.error)
-              : failures[stage] ? "stage_failure" : ""
+            reason: /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(failureMessage)
+              ? firestoreQuotaFailureKind(failureMessage)
+              : stageFailures[stage] ? "stage_failure" : ""
           };
         }
       }
