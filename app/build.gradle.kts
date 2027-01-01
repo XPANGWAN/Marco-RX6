@@ -28,8 +28,8 @@ android {
         applicationId = "com.marcorx6.library"
         minSdk = 26
         targetSdk = 36
-        versionCode = 108
-        versionName = "8.91"
+        versionCode = 109
+        versionName = "8.92"
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++17", "-fstack-protector-strong") }
