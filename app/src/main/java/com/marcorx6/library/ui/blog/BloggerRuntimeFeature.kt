@@ -65,13 +65,13 @@ internal class BloggerRuntimeFeature(
 ) {
     private var syncing = false
 
-    // Keep background catalog checks infrequent while preserving the explicit
-    // manual refresh path and the one-time startup sync.
+    // Refresh the catalog once per minute only while the app is foregrounded.
+    // BlogSyncController merges changes and re-renders only when data actually changes.
     private val autoSyncPreferences = activity.getSharedPreferences(
         "blogger_sync_state",
         android.content.Context.MODE_PRIVATE
     )
-    private val autoSyncIntervalMillis = 15L * 60L * 1000L
+    private val autoSyncIntervalMillis = 60L * 1000L
 
     val isSyncing: Boolean get() = syncing
 
@@ -179,7 +179,7 @@ internal class BloggerRuntimeFeature(
         blogSyncFeature.sync(showResult)
     }
 
-    /** Runs a quiet feed refresh only when the previous attempt is at least 15 minutes old. */
+    /** Runs a quiet feed refresh only when the previous attempt is at least one minute old. */
     fun syncIfStale() {
         if (syncing) return
         val lastAttempt = autoSyncPreferences.getLong("last_sync_attempt", 0L)
