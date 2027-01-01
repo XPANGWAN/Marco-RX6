@@ -82,7 +82,12 @@ function fields(data) {
   return result;
 }
 export function isFirestoreQuotaError(error) {
-  return /\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(error?.message || String(error));
+  const message = error?.message || String(error);
+  // FCM throttling (HTTP 429) is a message-delivery failure, not a Firestore
+  // quota failure. It must use the notification retry schedule instead of
+  // opening the long Firestore stage circuit breaker.
+  if (/FCM rejected a message:/i.test(message)) return false;
+  return /\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(message);
 }
 export function firestoreQuotaBackoffMs(failures) {
   const count = Math.max(1, Math.min(8, Number(failures) || 1));
