@@ -45,6 +45,7 @@ class BrowserTabRegistryTest {
 
         assertEquals(listOf(first.id, popup.id, second.id), registry.snapshot().map { it.id })
         assertEquals(popup.id, registry.activeTabId())
+        assertEquals(first.id, popup.openerId)
     }
 
     @Test fun rejectedTabAtCapacityDoesNotChangeActiveTabOrSnapshot() {
