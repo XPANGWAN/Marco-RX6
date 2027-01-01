@@ -1580,7 +1580,8 @@ async function sendDirectPushTest(request, env) {
 
 async function handleRequest(request, env) {
   const url = new URL(request.url);
-  if (url.pathname === "/v1/push/test") return sendDirectPushTest(request, env);\n  if (url.pathname === "/health") {
+  if (url.pathname === "/v1/push/test") return sendDirectPushTest(request, env);
+  if (url.pathname === "/health") {
     let runtime = { poller: "unavailable" };
     try {
       const id = env.POLLERS.idFromName("marco-rx6-global");
