@@ -110,7 +110,7 @@ test("FCM sends a hybrid notification and data payload for Android background an
 });
 
 test("FCM pending scan uses one bounded Firestore IN query for all delivery states", () => {
-  const query = buildPushStatusQuery(60);
+  const query = buildPushStatusQuery(20);
   const filter = query.structuredQuery.where.fieldFilter;
   assert.equal(query.structuredQuery.from[0].collectionId, "notifications");
   assert.equal(query.structuredQuery.from[0].allDescendants, true);
