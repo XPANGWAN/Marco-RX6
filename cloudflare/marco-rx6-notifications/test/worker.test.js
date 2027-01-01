@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, getLatestRelease } from "../worker.js";
+import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -11,6 +11,11 @@ test("detects Firestore quota responses", () => {
 test("duplicate notification documents defer recovery to the bounded pending scan", () => {
   assert.equal(duplicateNotificationDisposition(409), "defer_to_pending_scan");
   assert.equal(duplicateNotificationDisposition(429), "unexpected_status");
+});
+
+test("Blogger notification batches stay below Firestore's 500-write request ceiling", () => {
+  assert.equal(BLOG_NOTIFICATION_BATCH_SIZE, 400);
+  assert.ok(BLOG_NOTIFICATION_BATCH_SIZE <= 500);
 });
 
 test("link update notification carries the Blogger game cover image", () => {
