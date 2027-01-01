@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-firestore-structured-quota-diagnostics-2027-01-01";
+const WORKER_BUILD_ID = "v8-91-local-fcm-queue-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -420,7 +420,7 @@ export function duplicateNotificationDisposition(status) {
 
 export const BLOG_NOTIFICATION_BATCH_SIZE = 400;
 
-async function queueBlogPostsBatch(env, users, post) {
+async function queueBlogPostsBatch(env, users, post, storage) {
   const createdAt = new Date().toISOString();
   const writes = await Promise.all(users.map(async userId => {
     const id = (await sha256(userId + ":" + post.id)).slice(0, 40);
@@ -455,9 +455,12 @@ async function queueBlogPostsBatch(env, users, post) {
   for (let offset = 0; offset < writes.length; offset += BLOG_NOTIFICATION_BATCH_SIZE) {
     const batch = writes.slice(offset, offset + BLOG_NOTIFICATION_BATCH_SIZE);
     const statuses = await firestoreBatchWrite(env, batch, "blog notification");
-    const duplicates = statuses.filter(status => status?.code === 6).length;
+    const created = batch.filter((write, index) => !statuses[index]?.code || statuses[index].code === 0)
+      .map(write => ({ name: write.update.name, fields: write.update.fields }));
+    const duplicates = batch.length - created.length;
+    if (created.length) await deliverCreatedNotifications(env, created, storage);
     if (duplicates) {
-      console.log("MARCO duplicate Blogger notifications deferred to pending scan", JSON.stringify({
+      console.log("MARCO duplicate Blogger notifications skipped (already created)", JSON.stringify({
         postId: post.id, duplicates, batchSize: batch.length
       }));
     }
@@ -657,11 +660,11 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
   }));
   // Existing deterministic notification IDs are expected duplicates, not errors.
   const statuses = await firestoreBatchWrite(env, entries.map(entry => entry.write), "link notification");
-  const createdCount = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0).length;
-  // Queue only here. The isolated FCM delivery stage drains the queue on its
-  // own alarm, avoiding one discovery invocation fanning out many FCM requests.
-  console.info("MARCO link notifications queued for isolated FCM delivery", JSON.stringify({
-    created: createdCount, duplicates: entries.length - createdCount
+  const created = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0)
+    .map(entry => entry.notification);
+  if (created.length) await deliverCreatedNotifications(env, created, storage);
+  console.info("MARCO link notifications created and handed to local FCM queue", JSON.stringify({
+    created: created.length, duplicates: entries.length - created.length
   }));
 }
 
@@ -884,7 +887,7 @@ async function pollBlogger(env, storage) {
       queued: 0, baseline: false, cursorGap: true, awaitingOptedInUsers: true,
       recoverablePosts: recoverable.length, pagesFetched
     };
-    for (const post of recoverable.reverse()) await queueBlogPostsBatch(env, users, post);
+    for (const post of recoverable.reverse()) await queueBlogPostsBatch(env, users, post, storage);
     await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
     return {
       queued: recoverable.length * users.length,
@@ -908,7 +911,7 @@ async function pollBlogger(env, storage) {
     queued: 0, baseline: false, awaitingOptedInUsers: true,
     freshPosts: fresh.length, pagesFetched
   };
-  for (const post of fresh.reverse()) await queueBlogPostsBatch(env, users, post);
+  for (const post of fresh.reverse()) await queueBlogPostsBatch(env, users, post, storage);
   await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
   return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
 }
@@ -1183,10 +1186,18 @@ async function sendOne(env, notification, storage) {
   return "no_devices";
 }
 async function deliverCreatedNotification(env, notification, storage) {
+  const queueKey = pendingPushQueueKey(notification);
   try {
     const result = await sendOne(env, notification, storage);
     if (result === "no_devices") {
-      await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
+      const retry = await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
+      if (retry.terminal) {
+        if (storage) await storage.delete(queueKey);
+      } else {
+        await persistPendingPush(storage, notification, retry.attempts, retry.retryInMs);
+      }
+    } else if (storage) {
+      await storage.delete(queueKey);
     }
     console.log("MARCO immediate event push complete", JSON.stringify({
       notificationId: notification.name.split("/").pop(),
@@ -1201,15 +1212,33 @@ async function deliverCreatedNotification(env, notification, storage) {
       type: readString(notification, "type"),
       error: message
     }));
+    let retry = null;
     try {
-      await schedulePushRetry(env, notification, error, "immediate_delivery_failed");
+      retry = await schedulePushRetry(env, notification, error, "immediate_delivery_failed");
     } catch (retryError) {
       console.error("MARCO immediate push retry state could not be saved", retryError?.message || String(retryError));
+    }
+    if (retry?.terminal) {
+      if (storage) await storage.delete(queueKey);
+    } else {
+      await persistPendingPush(storage, notification, retry?.attempts || 1, retry?.retryInMs || 60_000);
     }
     return "retry_scheduled";
   }
 }
 
+const PENDING_PUSH_QUEUE_PREFIX = "fcmPending:";
+function pendingPushQueueKey(notification) {
+  return PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(String(notification?.name || ""));
+}
+async function persistPendingPush(storage, notification, attempts = 1, delayMs = 60_000) {
+  if (!storage || !notification?.name) return;
+  await storage.put(pendingPushQueueKey(notification), {
+    notification,
+    attempts: Math.max(1, Number(attempts) || 1),
+    nextAttemptAt: Date.now() + Math.max(5_000, Number(delayMs) || 60_000)
+  });
+}
 async function deliverCreatedNotifications(env, notifications, storage) {
   for (let offset = 0; offset < notifications.length; offset += 10) {
     await Promise.all(notifications.slice(offset, offset + 10).map(notification =>
@@ -1311,30 +1340,31 @@ async function saveAppUpdateCursor(env, storage, tag) {
 async function queueAppUpdate(env, userId, release, storage) {
   const id = (await sha256("app-update:" + userId + ":" + release.tag)).slice(0, 40);
   const token = await accessToken(env);
-  const path = "users/" + encodeURIComponent(userId) + "/notifications?documentId=" + id;
-  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path, {
+  const documentPath = "users/" + encodeURIComponent(userId) + "/notifications/" + id;
+  const notificationFields = {
+    ...fields({
+      type: "app_update",
+      actorUid: "system",
+      title: "تحديث جديد متاح لـ MARCO",
+      body: release.name,
+      version: release.tag,
+      releaseUrl: release.url,
+      read: false,
+      pushStatus: "pending"
+    }),
+    createdAt: { timestampValue: new Date().toISOString() }
+  };
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + documentPath + "?documentId=" + id, {
     method: "POST",
     headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-    body: JSON.stringify({ fields: {
-      ...fields({
-        type: "app_update",
-        actorUid: "system",
-        title: "تحديث جديد متاح لـ MARCO",
-        body: release.name,
-        version: release.tag,
-        releaseUrl: release.url,
-        read: false,
-        pushStatus: "pending"
-      }),
-      createdAt: { timestampValue: new Date().toISOString() }
-    } })
+    body: JSON.stringify({ fields: notificationFields })
   });
   if (!response.ok && response.status !== 409) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
   if (response.ok) {
-    // Keep release notifications queued for the isolated FCM delivery stage.
-    console.info("MARCO app-update notification queued for FCM delivery", JSON.stringify({ version: release.tag }));
+    await deliverCreatedNotification(env, { name: "projects/marco-rx6-v2/databases/(default)/documents/" + documentPath, fields: notificationFields }, storage);
+    console.info("MARCO app-update notification handed to local FCM queue", JSON.stringify({ version: release.tag }));
   } else if (duplicateNotificationDisposition(response.status) === "defer_to_pending_scan") {
     // Existing app-update documents are recovered by the same bounded queue scan.
     console.log("MARCO duplicate app-update notification deferred to pending scan", JSON.stringify({ notificationId: id }));
@@ -1386,86 +1416,28 @@ async function claimPending(env, notification) {
   throw new Error("Unable to claim notification: " + response.status + " " + (await response.text()).slice(0, 300));
 }
 async function deliverPending(env, storage) {
-  // FCM gets a stage slot every 20 seconds, but Firestore pending scans are
-  // throttled to once per minute and capped at 20 documents. This prevents a
-  // collection-group scan from consuming the daily document-read quota.
-  const scanNow = Date.now();
-  const lastScanAt = Number(storage ? await storage.get("pendingScanLastAt") : 0) || 0;
-  if (lastScanAt && scanNow - lastScanAt < PUSH_TIMING.pendingScanIntervalMs) {
-    return { skipped: "pending_scan_cooldown", retryInMs: PUSH_TIMING.pendingScanIntervalMs - (scanNow - lastScanAt) };
-  }
-  const statusQuery = buildPushStatusQuery(MAX_PENDING_PER_RUN);
-  const token = await accessToken(env);
-  const response = await fetch(
-    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents:runQuery",
-    {
-      method: "POST",
-      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-      body: JSON.stringify(statusQuery)
-    }
-  );
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error("Firestore pending notifications query " + response.status);
-    error.httpStatus = response.status;
-    error.firestoreStatus = String(body?.error?.status || body?.status || "").slice(0, 80);
-    error.firestoreMessage = String(body?.error?.message || body?.message || "").slice(0, 240);
-    error.firestoreReason = String(body?.error?.details?.[0]?.reason || body?.error?.reason || "").slice(0, 100);
-    throw error;
-  }
-  if (storage) await storage.put("pendingScanLastAt", Date.now());
-  const matching = body.map(item => item.document).filter(Boolean);
-  const pending = matching.filter(item => item.fields?.pushStatus?.stringValue === "pending");
-  const retryWaiting = matching.filter(item => item.fields?.pushStatus?.stringValue === "retry_wait");
-  const sending = matching.filter(item => item.fields?.pushStatus?.stringValue === "sending");
+  // Delivery retries are drained from Durable Object storage. No collection-group
+  // scan is performed: the previous global Firestore query exhausted read quota
+  // before FCM could receive a single message.
+  if (!storage) return { sent: 0, checked: 0, retried: 0, queueUnavailable: true };
+  const queued = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: MAX_PENDING_PER_RUN });
   const now = Date.now();
-  const dueRetries = retryWaiting.filter(item => {
-    const retryAt = item.fields?.pushNextAttemptAt?.timestampValue;
-    return !retryAt || Date.parse(retryAt) <= now;
-  });
-  const staleBefore = now - 10 * 60 * 1000;
-  const staleSending = sending.filter(item => {
-    const attemptedAt = item.fields?.pushAttemptAt?.timestampValue;
-    return attemptedAt && Date.parse(attemptedAt) < staleBefore;
-  });
-  const unique = new Map();
-  for (const item of [...pending, ...dueRetries, ...staleSending]) unique.set(item.name, item);
-  const candidates = [...unique.values()].slice(0, MAX_PENDING_PER_RUN);
+  const candidates = [...queued.entries()]
+    .filter(([, item]) => item && item.notification && Number(item.nextAttemptAt || 0) <= now)
+    .slice(0, MAX_PENDING_PER_RUN);
+  const dueRetries = candidates.length;
   let sent = 0, skipped = 0, claimed = 0, duplicatesPrevented = 0, retried = 0;
-  for (const notification of candidates) {
-    try {
-      if (!(await claimPending(env, notification))) {
-        duplicatesPrevented++;
-        continue;
-      }
-      claimed++;
-      const result = await sendOne(env, notification, storage);
-      if (result === "sent") {
-        sent++;
-      } else if (result === "no_devices") {
-        await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
-        retried++;
-      } else {
-        skipped++;
-      }
-    } catch (error) {
-      const message = error?.message || String(error);
-      console.error("Notification delivery failed:", message);
-      if (isFirestoreQuotaError(message)) throw error;
-      try {
-        await schedulePushRetry(env, notification, error, "fcm_or_delivery_error");
-        retried++;
-      } catch (retryError) {
-        const retryMessage = retryError?.message || String(retryError);
-        console.error("Unable to persist FCM retry state:", retryMessage);
-        if (isFirestoreQuotaError(retryMessage)) throw retryError;
-      }
-    }
+  for (const [, item] of candidates) {
+    const result = await deliverCreatedNotification(env, item.notification, storage);
+    if (result === "sent") sent++;
+    else if (result === "retry_scheduled" || result === "no_devices") retried++;
+    else skipped++;
   }
+  const remaining = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
   const summary = {
-    sent, skipped, retried, checked: candidates.length, claimed,
-    duplicatesPrevented, staleRecovered: staleSending.length,
-    pending: pending.length, retryWaiting: retryWaiting.length, dueRetries: dueRetries.length
+    sent, skipped, retried, checked: candidates.length,
+    queued: remaining.size, dueRetries,
+    legacyFirestoreScan: false
   };
   console.log("MARCO FCM delivery summary", JSON.stringify(summary));
   return summary;
