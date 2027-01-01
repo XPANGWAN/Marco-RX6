@@ -34,8 +34,8 @@ test("link update notification carries the Blogger game cover image", () => {
   assert.equal(notification.newDownloadUrl, "https://mediafire.com/game.pkg");
 });
 
-test("link update notifications start in sending state to avoid immediate/queue delivery races", () => {
-  assert.equal(LINK_UPDATE_INITIAL_PUSH_STATUS, "sending");
+test("link update notifications enter the isolated FCM pending queue", () => {
+  assert.equal(LINK_UPDATE_INITIAL_PUSH_STATUS, "pending");
 });
 
 test("link update identity is stable for retries but unique when a post returns to an older link set", async () => {
