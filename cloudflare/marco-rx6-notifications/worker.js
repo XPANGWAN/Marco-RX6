@@ -1389,10 +1389,10 @@ async function deliverPending(env, storage) {
   // FCM gets a stage slot every 20 seconds, but Firestore pending scans are
   // throttled to once per minute and capped at 20 documents. This prevents a
   // collection-group scan from consuming the daily document-read quota.
-  const now = Date.now();
+  const scanNow = Date.now();
   const lastScanAt = Number(storage ? await storage.get("pendingScanLastAt") : 0) || 0;
-  if (lastScanAt && now - lastScanAt < PUSH_TIMING.pendingScanIntervalMs) {
-    return { skipped: "pending_scan_cooldown", retryInMs: PUSH_TIMING.pendingScanIntervalMs - (now - lastScanAt) };
+  if (lastScanAt && scanNow - lastScanAt < PUSH_TIMING.pendingScanIntervalMs) {
+    return { skipped: "pending_scan_cooldown", retryInMs: PUSH_TIMING.pendingScanIntervalMs - (scanNow - lastScanAt) };
   }
   const statusQuery = buildPushStatusQuery(MAX_PENDING_PER_RUN);
   const token = await accessToken(env);
