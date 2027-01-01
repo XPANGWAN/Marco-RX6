@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-data-only-fcm-2027-01-01";
+const WORKER_BUILD_ID = "v8-91-hybrid-fcm-background-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -25,24 +25,28 @@ export const PUSH_TIMING = Object.freeze({
 });
 
 /**
- * High-priority data-only messages force Android to invoke
- * FirebaseMessagingService even while the app is backgrounded. The app posts
- * the text notification immediately, then decorates it with the cover image.
- * Avoid a top-level notification/image payload: Play services may own display
- * and delay or bypass the app's immediate-post path when the app is backgrounded.
+ * Hybrid FCM delivery:
+ * - In background/killed state, Google Play services displays the notification
+ *   payload directly, without relying on the app process being started.
+ * - In foreground, FirebaseMessagingService receives the data payload and the
+ *   app keeps its localized/custom notification behavior.
  */
 export function buildFcmMessage(token, data) {
+  const title = String(data?.title || "MARCO").slice(0, 80);
+  const body = String(data?.body || data?.gameName || data?.version || title).slice(0, 180);
   return {
     message: {
       token,
-      // Data-only is required here: FirebaseMessagingService owns notification
-      // creation, deduplication, localization, cover decoration and tap routing.
-      // A notification payload is displayed by Play services in the background
-      // and bypasses onMessageReceived, splitting those behaviors into two paths.
+      notification: { title, body },
       data,
       android: {
         priority: "HIGH",
-        ttl: "86400s"
+        ttl: "86400s",
+        notification: {
+          channel_id: "marco_push_alerts_v2",
+          click_action: "com.marcorx6.library.OPEN_PUSH_NOTIFICATION",
+          sound: "default"
+        }
       }
     }
   };
