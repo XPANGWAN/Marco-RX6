@@ -88,7 +88,7 @@ class MarcoFirebaseMessagingService : FirebaseMessagingService() {
             data["platform"]?.take(40)?.takeIf { it.isNotBlank() } ?: localizedTitle
         } else localizedTitle
 
-        val channelId = "marco_social_updates"
+        val channelId = "marco_push_alerts_v2"
         ensureChannel(channelId)
         // App-update notifications open the official download page directly.
         // Other notification types continue to open MARCO as before.
