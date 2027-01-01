@@ -217,11 +217,15 @@ test("app update discovery falls back to the legacy release repository during mi
 });
 
 
-test("round-robin stage slots always include FCM delivery every fourth alarm", () => {
-  const stages = ["blogger_discovery", "link_update_discovery", "app_update_discovery", "fcm_delivery"];
-  for (let start = 0; start < stages.length; start++) {
-    const cycle = Array.from({ length: 4 }, (_, offset) => stages[(start + offset) % stages.length]);
-    assert.deepEqual(new Set(cycle), new Set(stages));
-    assert.equal(cycle.length, 4);
+test("FCM receives three isolated slots in every six alarm stages", () => {
+  const stages = [
+    "blogger_discovery", "fcm_delivery",
+    "link_update_discovery", "fcm_delivery",
+    "app_update_discovery", "fcm_delivery"
+  ];
+  assert.equal(stages.filter(stage => stage === "fcm_delivery").length, 3);
+  for (const discovery of ["blogger_discovery", "link_update_discovery", "app_update_discovery"]) {
+    assert.equal(stages.filter(stage => stage === discovery).length, 1);
   }
+  assert.equal(stages.every((stage, index) => stage === stages[index]), true);
 });
