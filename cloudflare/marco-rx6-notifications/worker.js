@@ -1656,7 +1656,7 @@ export class NotificationPoller {
       const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => {
         const rawError = String(value?.error || "");
         const quota = /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(rawError);
-        const match = rawError.match(/Firestore (?:pending notifications|devices|link-watch batch|[a-z-]+) query (\\d+):\\s*([\\s\\S]*)$/i);
+        const match = rawError.match(/Firestore (?:pending notifications|devices|link-watch batch|[a-z-]+) query (\d+):\s*([\s\S]*)$/i);
         let firestoreStatus = "";
         let firestoreMessage = "";
         if (match) {
