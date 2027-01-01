@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-unregistered-token-cache-fix-2027-01-01";
+const WORKER_BUILD_ID = "v8-92-fcm-direct-test-lab-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1448,9 +1448,137 @@ async function deliverPending(env, storage) {
   console.log("MARCO FCM delivery summary", JSON.stringify(summary));
   return summary;
 }
+
+let firebaseJwksCache = { expiresAt: 0, keys: [] };
+const pushTestRateLimit = new Map();
+
+function decodeBase64UrlJson(value) {
+  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  return JSON.parse(atob(padded));
+}
+
+export function firebaseIdTokenClaimsAreValid(claims, nowSeconds = Math.floor(Date.now() / 1000)) {
+  return Boolean(
+    claims && claims.aud === "marco-rx6-v2" &&
+    claims.iss === "https://securetoken.google.com/marco-rx6-v2" &&
+    typeof claims.sub === "string" && claims.sub.length > 0 && claims.sub.length <= 128 &&
+    Number(claims.exp) > nowSeconds &&
+    Number(claims.iat) <= nowSeconds + 60
+  );
+}
+
+async function verifyFirebaseIdToken(request) {
+  const authorization = request.headers.get("authorization") || "";
+  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1] || "";
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("missing_or_malformed_firebase_id_token");
+  const header = decodeBase64UrlJson(parts[0]);
+  const claims = decodeBase64UrlJson(parts[1]);
+  if (header.alg !== "RS256" || !header.kid || !firebaseIdTokenClaimsAreValid(claims)) {
+    throw new Error("invalid_firebase_id_token_claims");
+  }
+  if (firebaseJwksCache.expiresAt <= Date.now()) {
+    const response = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+    if (!response.ok) throw new Error("firebase_signing_keys_unavailable");
+    const body = await response.json();
+    firebaseJwksCache = { keys: body.keys || [], expiresAt: Date.now() + 60 * 60_000 };
+  }
+  const jwk = firebaseJwksCache.keys.find(key => key.kid === header.kid && key.alg === "RS256");
+  if (!jwk) throw new Error("unknown_firebase_signing_key");
+  const publicKey = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+  );
+  const signature = Uint8Array.from(atob(parts[2].replace(/-/g, "+").replace(/_/g, "/") +
+    "=".repeat((4 - parts[2].length % 4) % 4)), char => char.charCodeAt(0));
+  const valid = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5", publicKey, signature, new TextEncoder().encode(parts[0] + "." + parts[1])
+  );
+  if (!valid) throw new Error("invalid_firebase_id_token_signature");
+  return claims;
+}
+
+async function sendDirectPushTest(request, env) {
+  if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+  let claims;
+  try {
+    claims = await verifyFirebaseIdToken(request);
+  } catch (error) {
+    return Response.json({ ok: false, error: error?.message || "unauthorized" }, { status: 401 });
+  }
+  const uid = claims.sub;
+  const now = Date.now();
+  const previous = pushTestRateLimit.get(uid) || 0;
+  if (now - previous < 30_000) {
+    return Response.json({ ok: false, error: "rate_limited", retryAfterSeconds: Math.ceil((30_000 - (now - previous)) / 1000) }, { status: 429 });
+  }
+  pushTestRateLimit.set(uid, now);
+  try {
+    // Deliberately bypass all audience caches, Blogger discovery and retry queues.
+    // This isolates the current signed-in installation's Firestore token -> FCM path.
+    const result = await google(env, "users/" + encodeURIComponent(uid) + "/devices");
+    const documents = result.body?.documents || [];
+    const eligible = documents.filter(device =>
+      readString(device, "token") &&
+      (device.fields?.blogNotificationsEnabled?.booleanValue !== false ||
+        device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false)
+    );
+    const unique = new Map(eligible.map(device => [readString(device, "token"), device]));
+    const devices = [...unique.values()];
+    if (!devices.length) {
+      return Response.json({ ok: false, error: "no_registered_device_tokens", deviceDocuments: documents.length }, { status: 404 });
+    }
+    const access = await accessToken(env);
+    let acceptedCount = 0, rejectedCount = 0, unregisteredCount = 0;
+    const results = [];
+    for (const device of devices) {
+      const token = readString(device, "token");
+      const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
+        method: "POST",
+        headers: { authorization: "Bearer " + access, "content-type": "application/json" },
+        body: JSON.stringify(buildFcmMessage(token, {
+          type: "push_test",
+          title: "MARCO RX6",
+          body: "اختبار الإشعارات: اتصال FCM يعمل.",
+          notificationId: "push-test-" + now
+        })),
+        signal: AbortSignal.timeout(PUSH_TIMING.fcmRequestTimeoutMs)
+      });
+      const responseText = await response.text();
+      if (response.ok) {
+        acceptedCount++;
+        results.push({ status: "accepted" });
+      } else {
+        const unregistered = /UNREGISTERED|registration-token-not-registered/i.test(responseText);
+        if (unregistered) {
+          const devicePath = device.name.split("/documents/")[1];
+          await google(env, devicePath, { method: "DELETE" });
+          unregisteredCount++;
+          results.push({ status: "unregistered", httpStatus: response.status });
+        } else {
+          rejectedCount++;
+          results.push({ status: "rejected", httpStatus: response.status });
+        }
+      }
+    }
+    return Response.json({
+      ok: acceptedCount > 0,
+      type: "direct_fcm_test",
+      deviceCount: devices.length,
+      acceptedCount,
+      rejectedCount,
+      unregisteredCount,
+      results
+    }, { status: acceptedCount > 0 ? 200 : 502 });
+  } catch (error) {
+    console.error("MARCO direct FCM test failed", error?.message || String(error));
+    return Response.json({ ok: false, error: "direct_fcm_test_failed" }, { status: 502 });
+  }
+}
+
 async function handleRequest(request, env) {
   const url = new URL(request.url);
-  if (url.pathname === "/health") {
+  if (url.pathname === "/v1/push/test") return sendDirectPushTest(request, env);\n  if (url.pathname === "/health") {
     let runtime = { poller: "unavailable" };
     try {
       const id = env.POLLERS.idFromName("marco-rx6-global");
