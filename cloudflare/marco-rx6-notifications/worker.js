@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-local-fcm-queue-2027-01-01";
+const WORKER_BUILD_ID = "v8-91-unregistered-token-cache-fix-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1043,6 +1043,45 @@ async function schedulePushRetry(env, notification, error, reason = "send_failed
   return { attempts, terminal, retryInMs: terminal ? 0 : delayMs };
 }
 
+export async function invalidateUnregisteredDeviceCache(storage, deviceName) {
+  if (!storage || !deviceName) return;
+  const audienceKey = "deviceAudience:v1";
+  const audience = await storage.get(audienceKey);
+  if (audience && audience.devicesByUser && typeof audience.devicesByUser === "object") {
+    const removedUserIds = [];
+    for (const [userId, devices] of Object.entries(audience.devicesByUser)) {
+      const filtered = Array.isArray(devices)
+        ? devices.filter(device => device?.name !== deviceName)
+        : [];
+      if (Array.isArray(devices) && filtered.length !== devices.length) {
+        audience.devicesByUser[userId] = filtered;
+        removedUserIds.push(userId);
+        if (filtered.length === 0) delete audience.devicesByUser[userId];
+      }
+    }
+    const remainingDevices = Object.values(audience.devicesByUser).flat();
+    audience.deviceDocs = Math.max(0, Number(audience.deviceDocs || 0) - 1);
+    audience.devicesWithToken = remainingDevices.reduce(
+      (count, device) => count + (readString(device, "token") ? 1 : 0), 0
+    );
+    audience.appUpdateUsers = [...new Set(remainingDevices
+      .filter(device => readString(device, "token") &&
+        device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false)
+      .map(device => device.name?.match(/documents\\/users\\/([^/]+)\\/devices\\//)?.[1])
+      .filter(Boolean))];
+    audience.blogUsers = [...new Set(remainingDevices
+      .filter(device => readString(device, "token") &&
+        device.fields?.blogNotificationsEnabled?.booleanValue !== false)
+      .map(device => device.name?.match(/documents\\/users\\/([^/]+)\\/devices\\//)?.[1])
+      .filter(Boolean))];
+    audience.stale = true;
+    audience.expiresAt = 0;
+    await storage.put(audienceKey, audience);
+  }
+  // Per-user caches must not retain the token Firestore has just rejected.
+  const userCaches = await storage.list({ prefix: "userDevices:v1:", limit: 1000 });
+  await Promise.all([...userCaches.keys()].map(key => storage.delete(key)));
+}
 async function sendOne(env, notification, storage) {
   const parts = notification.name.split("/documents/")[1].split("/");
   const userIndex = parts.indexOf("users");
@@ -1122,6 +1161,7 @@ async function sendOne(env, notification, storage) {
           responseText.includes("registration-token-not-registered")) {
         const deviceName = device.name.split("/documents/")[1];
         await google(env, deviceName, { method: "DELETE" });
+        await invalidateUnregisteredDeviceCache(storage, device.name);
         unregistered++;
         result = { status: "unregistered", httpStatus: response.status, updatedAt };
         console.warn("MARCO removed expired FCM registration", JSON.stringify({
