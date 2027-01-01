@@ -15,6 +15,7 @@ on:
       - feature/download-engine-v2
       - feature/marco-rx6-updates
       - feature/notifications-rebuild
+      - feature/fcm-rebuild-v8-92-lab
       - binloader-on-port-9090
       - rebuild/browser-download-engine
     paths:
