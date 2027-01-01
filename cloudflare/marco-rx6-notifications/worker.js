@@ -458,7 +458,7 @@ async function queueBlogPostsBatch(env, users, post, storage) {
     const created = batch.filter((write, index) => !statuses[index]?.code || statuses[index].code === 0)
       .map(write => ({ name: write.update.name, fields: write.update.fields }));
     const duplicates = batch.length - created.length;
-    if (created.length) await deliverCreatedNotifications(env, created, storage);
+    if (created.length) await enqueueCreatedNotifications(storage, created);
     if (duplicates) {
       console.log("MARCO duplicate Blogger notifications skipped (already created)", JSON.stringify({
         postId: post.id, duplicates, batchSize: batch.length
@@ -662,7 +662,7 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
   const statuses = await firestoreBatchWrite(env, entries.map(entry => entry.write), "link notification");
   const created = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0)
     .map(entry => entry.notification);
-  if (created.length) await deliverCreatedNotifications(env, created, storage);
+  if (created.length) await enqueueCreatedNotifications(storage, created);
   console.info("MARCO link notifications created and handed to local FCM queue", JSON.stringify({
     created: created.length, duplicates: entries.length - created.length
   }));
@@ -1231,6 +1231,17 @@ export const PENDING_PUSH_QUEUE_PREFIX = "fcmPending:";
 export function pendingPushQueueKey(notification) {
   return PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(String(notification?.name || ""));
 }
+async function enqueueCreatedNotifications(storage, notifications) {
+  if (!storage || !notifications.length) return;
+  for (let offset = 0; offset < notifications.length; offset += 100) {
+    const batch = notifications.slice(offset, offset + 100);
+    await Promise.all(batch.map(notification => storage.put(pendingPushQueueKey(notification), {
+      notification,
+      attempts: 0,
+      nextAttemptAt: 0
+    })));
+  }
+}
 async function persistPendingPush(storage, notification, attempts = 1, delayMs = 60_000) {
   if (!storage || !notification?.name) return;
   const safeAttempts = Math.max(1, Number(attempts) || 1);
@@ -1375,7 +1386,7 @@ async function queueAppUpdate(env, userId, release, storage) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
   if (response.ok) {
-    await deliverCreatedNotification(env, { name: documentName, fields: notificationFields }, storage);
+    await enqueueCreatedNotifications(storage, [{ name: documentName, fields: notificationFields }]);
     console.info("MARCO app-update notification handed to local FCM queue", JSON.stringify({ version: release.tag }));
   } else if (duplicateNotificationDisposition(response.status) === "already_exists") {
     // Deterministic IDs prevent duplicate pushes for a release already queued.
