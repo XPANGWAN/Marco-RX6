@@ -84,7 +84,7 @@ test("Firestore quota cooldown grows conservatively and caps at one hour", () =>
   assert.equal(firestoreQuotaBackoffMs(8), 60 * 60_000);
 });
 
-test("FCM uses one high-priority data-only path handled by MarcoFirebaseMessagingService", () => {
+test("FCM sends a hybrid notification and data payload for Android background and foreground delivery", () => {
   const data = {
     type: "blog_game",
     title: "لعبة جديدة",
@@ -95,11 +95,13 @@ test("FCM uses one high-priority data-only path handled by MarcoFirebaseMessagin
   };
   const payload = buildFcmMessage("token-123", data).message;
   assert.equal(payload.token, "token-123");
+  assert.deepEqual(payload.notification, { title: "لعبة جديدة", body: "Game A" });
   assert.deepEqual(payload.data, data);
-  assert.equal(payload.notification, undefined);
-  assert.equal(payload.android.notification, undefined);
   assert.equal(payload.android.priority, "HIGH");
   assert.equal(payload.android.ttl, "86400s");
+  assert.equal(payload.android.notification.channel_id, "marco_push_alerts_v2");
+  assert.equal(payload.android.notification.click_action, "com.marcorx6.library.OPEN_PUSH_NOTIFICATION");
+  assert.equal(payload.android.notification.sound, "default");
 });
 
 test("notification stages are isolated and FCM uses a bounded queue batch", () => {
