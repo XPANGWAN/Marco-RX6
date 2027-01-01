@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, invalidateUnregisteredDeviceCache } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -297,4 +297,30 @@ test("FCM data payload drops non-string and reserved fields while preserving val
     body: "Body",
     valid_key: "value"
   });
+});
+
+
+test("accepts only Firebase ID token claims for the MARCO Firebase project", () => {
+  const now = 1_800_000_000;
+  assert.equal(firebaseIdTokenClaimsAreValid({
+    aud: "marco-rx6-v2",
+    iss: "https://securetoken.google.com/marco-rx6-v2",
+    sub: "firebase-user",
+    exp: now + 3600,
+    iat: now
+  }, now), true);
+  assert.equal(firebaseIdTokenClaimsAreValid({
+    aud: "another-project",
+    iss: "https://securetoken.google.com/marco-rx6-v2",
+    sub: "firebase-user",
+    exp: now + 3600,
+    iat: now
+  }, now), false);
+  assert.equal(firebaseIdTokenClaimsAreValid({
+    aud: "marco-rx6-v2",
+    iss: "https://securetoken.google.com/marco-rx6-v2",
+    sub: "firebase-user",
+    exp: now - 1,
+    iat: now - 3600
+  }, now), false);
 });
