@@ -6,6 +6,6 @@ This is an experimental APK build for isolating Android push delivery.
 - The test uses the signed-in Firebase ID token and targets only devices registered to that account.
 - The test endpoint waits eight seconds before sending so the user can put MARCO in the background.
 - The existing production notification pipeline is not replaced by this experiment.
-- No production release is published from this feature branch.
+- Integrated into main for the connected Cloudflare and Firebase test path. This remains an experimental APK, not a stable release.
 
 Version code: 109
