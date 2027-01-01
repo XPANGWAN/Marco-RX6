@@ -21,7 +21,7 @@ export const PUSH_TIMING = Object.freeze({
   appUpdateDiscoveryMs: 10_000,
   fcmDeliveryMs: 40_000,
   fcmRequestTimeoutMs: 12_000,
-  maxPendingPerRun: 20
+  maxPendingPerRun: 5
 });
 
 /**
