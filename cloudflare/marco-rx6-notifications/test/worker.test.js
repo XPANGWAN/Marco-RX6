@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, getLatestRelease } from "../worker.js";
+import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, getLatestRelease } from "../worker.js";
 
 test("detects Firestore quota responses", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
   assert.equal(isFirestoreQuotaError("HTTP 429 Too Many Requests"), true);
   assert.equal(isFirestoreQuotaError("FCM rejected a message: 401"), false);
+});
+
+test("duplicate notification documents defer recovery to the bounded pending scan", () => {
+  assert.equal(duplicateNotificationDisposition(409), "defer_to_pending_scan");
+  assert.equal(duplicateNotificationDisposition(429), "unexpected_status");
 });
 
 test("link update notification carries the Blogger game cover image", () => {
