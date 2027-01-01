@@ -415,7 +415,7 @@ async function optedInUsers(env, notificationType, storage) {
   return users;
 }
 export function duplicateNotificationDisposition(status) {
-  return status === 409 ? "defer_to_pending_scan" : "unexpected_status";
+  return status === 409 ? "already_exists" : "unexpected_status";
 }
 
 export const BLOG_NOTIFICATION_BATCH_SIZE = 400;
@@ -1227,8 +1227,8 @@ async function deliverCreatedNotification(env, notification, storage) {
   }
 }
 
-const PENDING_PUSH_QUEUE_PREFIX = "fcmPending:";
-function pendingPushQueueKey(notification) {
+export const PENDING_PUSH_QUEUE_PREFIX = "fcmPending:";
+export function pendingPushQueueKey(notification) {
   return PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(String(notification?.name || ""));
 }
 async function persistPendingPush(storage, notification, attempts = 1, delayMs = 60_000) {
@@ -1377,9 +1377,9 @@ async function queueAppUpdate(env, userId, release, storage) {
   if (response.ok) {
     await deliverCreatedNotification(env, { name: documentName, fields: notificationFields }, storage);
     console.info("MARCO app-update notification handed to local FCM queue", JSON.stringify({ version: release.tag }));
-  } else if (duplicateNotificationDisposition(response.status) === "defer_to_pending_scan") {
-    // Existing app-update documents are recovered by the same bounded queue scan.
-    console.log("MARCO duplicate app-update notification deferred to pending scan", JSON.stringify({ notificationId: id }));
+  } else if (duplicateNotificationDisposition(response.status) === "already_exists") {
+    // Deterministic IDs prevent duplicate pushes for a release already queued.
+    console.log("MARCO duplicate app-update notification skipped", JSON.stringify({ notificationId: id }));
   }
 }
 async function pollAppUpdate(env, storage) {
