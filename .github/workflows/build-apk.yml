@@ -210,7 +210,7 @@ jobs:
           retention-days: 3
 
       - name: Read release version
-        if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message || '', '[skip-release]')
+        if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message || '', '[publish-release]')
         id: release_version
         shell: bash
         run: |
