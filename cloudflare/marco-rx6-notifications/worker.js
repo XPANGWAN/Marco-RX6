@@ -20,7 +20,6 @@ export const PUSH_TIMING = Object.freeze({
   linkUpdateDiscoveryMs: 10_000,
   appUpdateDiscoveryMs: 10_000,
   fcmDeliveryMs: 20_000,
-  pendingScanIntervalMs: 60_000,
   fcmRequestTimeoutMs: 12_000,
   maxPendingPerRun: 20
 });
