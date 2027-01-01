@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-88-fcm-stage-slot-fix-2027-01-01";
+const WORKER_BUILD_ID = "v8-88-android-native-fcm-fallback-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -32,13 +32,25 @@ export const PUSH_TIMING = Object.freeze({
  * and delay or bypass the app's immediate-post path when the app is backgrounded.
  */
 export function buildFcmMessage(token, data) {
+  const title = String(data?.title || "MARCO").slice(0, 80);
+  const body = String(data?.body || data?.gameName || data?.version || title).slice(0, 180);
   return {
     message: {
       token,
+      // Keep the full data payload for the in-app handler and deep-link extras.
       data,
+      // Also provide a native notification payload. Android displays this
+      // directly while the app is backgrounded or its process is absent,
+      // instead of relying exclusively on FirebaseMessagingService startup.
+      notification: { title, body },
       android: {
         priority: "HIGH",
-        ttl: "86400s"
+        ttl: "86400s",
+        notification: {
+          channel_id: "marco_social_updates",
+          click_action: "com.marcorx6.library.OPEN_PUSH_NOTIFICATION",
+          sound: "default"
+        }
       }
     }
   };
