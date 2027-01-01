@@ -1,8 +1,8 @@
 /**
  * MARCO RX6 Push Service.
  * A 10-second Durable Object alarm discovers game, link and release events.
- * Newly created event notifications are sent directly through high-priority
- * data-only FCM; the slower Firestore queue scan is a recovery path.
+ * Hybrid FCM sends a notification payload for Android background display and
+ * data fields for the app's foreground/custom notification handling.
  */
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-hybrid-fcm-background-2027-01-01";
+const WORKER_BUILD_ID = "v8-91-fcm-device-diagnostics-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -32,20 +32,30 @@ export const PUSH_TIMING = Object.freeze({
  *   app keeps its localized/custom notification behavior.
  */
 export function buildFcmMessage(token, data) {
-  const title = String(data?.title || "MARCO").slice(0, 80);
-  const body = String(data?.body || data?.gameName || data?.version || title).slice(0, 180);
+  // FCM HTTP v1 requires every data value to be a string. Keep the payload
+  // bounded and omit malformed keys rather than rejecting the whole message.
+  const safeData = Object.fromEntries(Object.entries(data || {})
+    .filter(([key, value]) =>
+      /^[a-zA-Z0-9_]+$/.test(key) &&
+      !/^(google|gcm|from|message_type)(?:_|$)/i.test(key) &&
+      typeof value === "string"
+    )
+    .map(([key, value]) => [key, value.slice(0, 4096)]));
+  const title = String(safeData.title || "MARCO").slice(0, 80);
+  const body = String(safeData.body || safeData.gameName || safeData.version || title).slice(0, 180);
   return {
     message: {
       token,
       notification: { title, body },
-      data,
+      data: safeData,
       android: {
         priority: "HIGH",
         ttl: "86400s",
         notification: {
           channel_id: "marco_push_alerts_v2",
           click_action: "com.marcorx6.library.OPEN_PUSH_NOTIFICATION",
-          sound: "default"
+          sound: "default",
+          visibility: "PUBLIC"
         }
       }
     }
@@ -1070,8 +1080,13 @@ async function sendOne(env, notification, storage) {
   }
   const token = await accessToken(env);
   let delivered = 0;
+  let rejected = 0;
+  let unregistered = 0;
+  let latestDevice = null;
+  const deviceResults = [];
   for (const device of devices) {
     const fcmToken = readString(device, "token");
+    const updatedAt = device.fields?.updatedAt?.timestampValue || "";
     const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
       method: "POST",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
@@ -1079,10 +1094,12 @@ async function sendOne(env, notification, storage) {
       signal: AbortSignal.timeout(PUSH_TIMING.fcmRequestTimeoutMs)
     });
     const responseText = await response.text();
+    let result;
     if (response.ok) {
       delivered++;
       let messageName = "";
       try { messageName = JSON.parse(responseText).name || ""; } catch {}
+      result = { status: "accepted", updatedAt };
       console.log("MARCO FCM accepted", JSON.stringify({
         notificationId: data.notificationId,
         messageName,
@@ -1099,14 +1116,44 @@ async function sendOne(env, notification, storage) {
           responseText.includes("registration-token-not-registered")) {
         const deviceName = device.name.split("/documents/")[1];
         await google(env, deviceName, { method: "DELETE" });
+        unregistered++;
+        result = { status: "unregistered", httpStatus: response.status, updatedAt };
         console.warn("MARCO removed expired FCM registration", JSON.stringify({
           notificationId: data.notificationId,
           errorCode: errorCode || "UNREGISTERED"
         }));
       } else {
-        throw new Error("FCM rejected a message: " + response.status + " " + responseText.slice(0, 500));
+        rejected++;
+        result = { status: "rejected", httpStatus: response.status, errorCode: errorCode || "FCM_ERROR", updatedAt };
+        console.error("MARCO FCM rejected device message", JSON.stringify({
+          notificationId: data.notificationId,
+          type: data.type || "unknown",
+          httpStatus: response.status,
+          errorCode: errorCode || "FCM_ERROR"
+        }));
       }
     }
+    deviceResults.push(result);
+    if (!latestDevice || Date.parse(updatedAt || "") > Date.parse(latestDevice.updatedAt || "")) {
+      latestDevice = result;
+    }
+  }
+  const diagnostic = {
+    at: new Date().toISOString(),
+    notificationId: data.notificationId,
+    type: data.type || "unknown",
+    deviceCount: devices.length,
+    acceptedCount: delivered,
+    rejectedCount: rejected,
+    unregisteredCount: unregistered,
+    newestRegisteredDevice: latestDevice?.status || "unknown",
+    newestDeviceUpdatedAt: latestDevice?.updatedAt || ""
+  };
+  if (storage) await storage.put("lastFcmDeliveryDiagnostic", diagnostic);
+  console.info("MARCO FCM per-device delivery summary", JSON.stringify(diagnostic));
+  if (rejected > 0 && delivered === 0 && unregistered + rejected === devices.length) {
+    throw new Error("FCM rejected all registered devices; HTTP statuses: " +
+      deviceResults.filter(item => item.status === "rejected").map(item => item.httpStatus).join(","));
   }
   if (delivered) {
     await setPushStatus(env, notification, "sent");
@@ -1393,7 +1440,8 @@ async function handleRequest(request, env) {
           started: Boolean(status.started),
           lastTick: Number(status.lastTick || 0),
           nextAlarm: Number(status.nextAlarm || 0),
-          stageBackoff: status.stageBackoff || {}
+          stageBackoff: status.stageBackoff || {},
+          lastFcmDelivery: status.lastFcmDelivery || null
         };
       }
     } catch (error) {
@@ -1542,6 +1590,17 @@ export class NotificationPoller {
       const failures = await this.ctx.storage.get("lastStageFailures") || {};
       const cycle = await this.ctx.storage.get("lastCycleSummary") || null;
       const cycleError = await this.ctx.storage.get("lastCycleError") || null;
+      const lastFcmDelivery = await this.ctx.storage.get("lastFcmDeliveryDiagnostic") || null;
+      const safeLastFcmDelivery = lastFcmDelivery ? {
+        at: lastFcmDelivery.at || "",
+        type: lastFcmDelivery.type || "unknown",
+        deviceCount: Number(lastFcmDelivery.deviceCount || 0),
+        acceptedCount: Number(lastFcmDelivery.acceptedCount || 0),
+        rejectedCount: Number(lastFcmDelivery.rejectedCount || 0),
+        unregisteredCount: Number(lastFcmDelivery.unregisteredCount || 0),
+        newestRegisteredDevice: lastFcmDelivery.newestRegisteredDevice || "unknown",
+        newestDeviceUpdatedAt: lastFcmDelivery.newestDeviceUpdatedAt || ""
+      } : null;
       const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => [
         stage,
         {
@@ -1571,7 +1630,8 @@ export class NotificationPoller {
         } : null,
         lastStageFailures: safeFailures,
         lastCycle: cycle ? { at: cycle.at || "", stages: safeStages } : null,
-        lastCycleError: cycleError ? { at: cycleError.at || "", error: "cycle_failure" } : null
+        lastCycleError: cycleError ? { at: cycleError.at || "", error: "cycle_failure" } : null,
+        lastFcmDelivery: safeLastFcmDelivery
       });
     }
     if (request.method !== "POST" || url.pathname !== "/start") {
