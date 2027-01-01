@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-fcm-backoff-reason-diagnostic-2027-01-01";
+const WORKER_BUILD_ID = "v8-91-firestore-source-diagnostics-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -113,6 +113,9 @@ export function firestoreQuotaBackoffMs(failures) {
 }
 export function firestoreQuotaFailureKind(message) {
   const value = String(message || "");
+  if (/Firestore pending notifications query/i.test(value)) return "firestore_pending_notifications_query_quota";
+  if (/Firestore devices query/i.test(value)) return "firestore_devices_query_quota";
+  if (/Firestore link-watch batch query/i.test(value)) return "firestore_link_watch_query_quota";
   if (/Firestore query/i.test(value)) return "firestore_query_quota";
   if (/Unable to claim notification/i.test(value)) return "firestore_claim_quota";
   if (/Unable to update notification status/i.test(value)) return "firestore_status_write_quota";
@@ -213,7 +216,7 @@ async function queryGroup(env, collectionId, fieldPath, op, value, limit = 100) 
     }
   );
   const body = await response.json();
-  if (!response.ok) throw new Error("Firestore query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
+  if (!response.ok) throw new Error("Firestore " + collectionId + " query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
   return body.map(item => item.document).filter(Boolean);
 }
 async function sha256(value) {
@@ -1395,7 +1398,7 @@ async function deliverPending(env, storage) {
     }
   );
   const body = await response.json();
-  if (!response.ok) throw new Error("Firestore query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
+  if (!response.ok) throw new Error("Firestore pending notifications query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
   const matching = body.map(item => item.document).filter(Boolean);
   const pending = matching.filter(item => item.fields?.pushStatus?.stringValue === "pending");
   const retryWaiting = matching.filter(item => item.fields?.pushStatus?.stringValue === "retry_wait");
@@ -1468,6 +1471,10 @@ async function handleRequest(request, env) {
           lastTick: Number(status.lastTick || 0),
           nextAlarm: Number(status.nextAlarm || 0),
           stageBackoff: status.stageBackoff || {},
+          deviceAudience: status.deviceAudience || null,
+          lastStageFailures: status.lastStageFailures || {},
+          lastCycle: status.lastCycle || null,
+          lastCycleError: status.lastCycleError || null,
           lastFcmDelivery: status.lastFcmDelivery || null
         };
       }
@@ -1560,7 +1567,7 @@ async function runPushCycle(env, storage) {
   if (!stageResult.ok && !stageResult.skipped) {
     lastStageFailures[stageName] = {
       at,
-      error: String(stageResult.error || "unknown").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 300)
+      error: String(stageResult.error || "unknown").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 300)
     };
   } else if (stageResult.ok && !stageResult.skipped) {
     delete lastStageFailures[stageName];
