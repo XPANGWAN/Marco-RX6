@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-91-firestore-quota-detail-diagnostics-2027-01-01";
+const WORKER_BUILD_ID = "v8-91-firestore-structured-quota-diagnostics-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1404,8 +1404,15 @@ async function deliverPending(env, storage) {
       body: JSON.stringify(statusQuery)
     }
   );
-  const body = await response.json();
-  if (!response.ok) throw new Error("Firestore pending notifications query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error("Firestore pending notifications query " + response.status);
+    error.httpStatus = response.status;
+    error.firestoreStatus = String(body?.error?.status || body?.status || "").slice(0, 80);
+    error.firestoreMessage = String(body?.error?.message || body?.message || "").slice(0, 240);
+    error.firestoreReason = String(body?.error?.details?.[0]?.reason || body?.error?.reason || "").slice(0, 100);
+    throw error;
+  }
   if (storage) await storage.put("pendingScanLastAt", Date.now());
   const matching = body.map(item => item.document).filter(Boolean);
   const pending = matching.filter(item => item.fields?.pushStatus?.stringValue === "pending");
@@ -1563,7 +1570,12 @@ async function runPushCycle(env, storage) {
       }
     } catch (error) {
       const message = error?.message || String(error);
-      stageResult = { ok: false, durationMs: Date.now() - startedAt, error: message };
+      stageResult = { ok: false, durationMs: Date.now() - startedAt, error: message, diagnostic: {
+        httpStatus: Number(error?.httpStatus || 0),
+        firestoreStatus: String(error?.firestoreStatus || "").slice(0, 80),
+        firestoreMessage: String(error?.firestoreMessage || "").slice(0, 240),
+        firestoreReason: String(error?.firestoreReason || "").slice(0, 100)
+      } };
       console.error("MARCO push stage failed", JSON.stringify({ stage: stageName, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || "" }));
       if (isFirestoreQuotaError(message) && storage) {
         const key = "firestoreStageQuotaFailures:" + stageName;
@@ -1583,7 +1595,8 @@ async function runPushCycle(env, storage) {
   if (!stageResult.ok && !stageResult.skipped) {
     lastStageFailures[stageName] = {
       at,
-      error: String(stageResult.error || "unknown").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 300)
+      error: String(stageResult.error || "unknown").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 300),
+      ...(stageResult.diagnostic || {})
     };
   } else if (stageResult.ok && !stageResult.skipped) {
     delete lastStageFailures[stageName];
@@ -1655,23 +1668,14 @@ export class NotificationPoller {
       } : null;
       const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => {
         const rawError = String(value?.error || "");
-        const quota = /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(rawError);
-        const match = rawError.match(/Firestore (?:pending notifications|devices|link-watch batch|[a-z-]+) query (\d+):\s*([\s\S]*)$/i);
-        let firestoreStatus = "";
-        let firestoreMessage = "";
-        if (match) {
-          try {
-            const details = JSON.parse(match[2]);
-            firestoreStatus = String(details?.error?.status || "");
-            firestoreMessage = String(details?.error?.message || "").slice(0, 240);
-          } catch {
-            firestoreMessage = match[2].slice(0, 240);
-          }
-        }
+        const quota = /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(rawError) || Number(value?.httpStatus) === 429;
         return [stage, {
           at: value?.at || "",
           error: quota ? firestoreQuotaFailureKind(rawError) : "stage_failure",
-          ...(match ? { httpStatus: Number(match[1]), firestoreStatus, firestoreMessage } : {})
+          ...(value?.httpStatus ? { httpStatus: Number(value.httpStatus) } : {}),
+          ...(value?.firestoreStatus ? { firestoreStatus: String(value.firestoreStatus).slice(0, 80) } : {}),
+          ...(value?.firestoreMessage ? { firestoreMessage: String(value.firestoreMessage).slice(0, 240) } : {}),
+          ...(value?.firestoreReason ? { firestoreReason: String(value.firestoreReason).slice(0, 100) } : {})
         }];
       }));
       const safeStages = cycle?.stages ? Object.fromEntries(Object.entries(cycle.stages).map(([stage, value]) => [
