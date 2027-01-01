@@ -99,13 +99,13 @@ test("FCM uses high-priority data-only delivery so Android handles background di
   assert.equal(payload.android.ttl, "86400s");
 });
 
-test("notification discovery and delivery use a ten-second cadence with a larger queue batch", () => {
+test("notification stages are isolated and FCM uses a bounded queue batch", () => {
   assert.equal(PUSH_TIMING.alarmMs, 10_000);
   assert.equal(PUSH_TIMING.bloggerDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.linkUpdateDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.appUpdateDiscoveryMs, 10_000);
-  assert.equal(PUSH_TIMING.fcmDeliveryMs, 120_000);
-  assert.equal(PUSH_TIMING.maxPendingPerRun, 20);
+  assert.equal(PUSH_TIMING.fcmDeliveryMs, 40_000);
+  assert.equal(PUSH_TIMING.maxPendingPerRun, 5);
 });
 
 test("successful push telemetry reports non-negative delivery latency and attempt count", () => {
@@ -172,10 +172,9 @@ test("app update discovery prefers the dedicated release repository", async (t) 
   const calls = [];
   globalThis.fetch = async (url) => {
     calls.push(String(url));
-    return new Response(
-      '<feed><entry><title>MARCO RX6 V8.88</title><link href="https://github.com/XPANGWAN/MARCO-RX6-RELEASES/releases/tag/V8.88"/></entry></feed>',
-      { status: 200, headers: { "content-type": "application/atom+xml" } }
-    );
+    return new Response(JSON.stringify({
+      tag_name: "V8.88", name: "MARCO RX6 V8.88", draft: false, prerelease: false
+    }), { status: 200, headers: { "content-type": "application/json" } });
   };
   t.after(() => { globalThis.fetch = originalFetch; });
 
@@ -183,7 +182,7 @@ test("app update discovery prefers the dedicated release repository", async (t) 
   assert.equal(release.tag, "V8.88");
   assert.equal(release.name, "MARCO RX6 V8.88");
   assert.equal(calls.length, 1);
-  assert.match(calls[0], /MARCO-RX6-RELEASES/);
+  assert.match(calls[0], /api\\.github\\.com\\/repos\\/XPANGWAN\\/MARCO-RX6-RELEASES\\/releases\\/latest/);
 });
 
 test("app update discovery falls back to the legacy release repository during migration", async (t) => {
@@ -192,10 +191,15 @@ test("app update discovery falls back to the legacy release repository during mi
   globalThis.fetch = async (url) => {
     calls.push(String(url));
     if (String(url).includes("MARCO-RX6-RELEASES")) {
-      return new Response("<feed></feed>", { status: 200 });
+      return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+    }
+    if (String(url).includes("api.github.com")) {
+      return new Response(JSON.stringify({
+        tag_name: "V8.87", name: "MARCO RX6 V8.87", draft: false, prerelease: false
+      }), { status: 200 });
     }
     return new Response(
-      '<feed><entry><title>MARCO RX6 V8.87</title><link href="https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.87"/></entry></feed>',
+      '<feed><entry><title>MARCO RX6 V8.86</title><link href="https://github.com/XPANGWAN/Marco-RX6/releases/tag/V8.86"/></entry></feed>',
       { status: 200, headers: { "content-type": "application/atom+xml" } }
     );
   };
