@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "sending";
-const WORKER_BUILD_ID = "v8-88-existing-notification-delivery-recovery-2027-01-01";
+const WORKER_BUILD_ID = "v8-88-duplicate-notification-queue-recovery-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -361,35 +361,8 @@ async function optedInUsers(env, notificationType, storage) {
   }));
   return users;
 }
-async function recoverExistingQueuedNotification(env, documentPath, storage, label) {
-  const token = await accessToken(env);
-  const response = await fetch(
-    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + documentPath,
-    { headers: { authorization: "Bearer " + token } }
-  );
-  if (!response.ok) {
-    throw new Error("Unable to recover existing " + label + " notification (" + response.status + ")");
-  }
-  const notification = await response.json();
-  const status = readString(notification, "pushStatus");
-  if (status === "sent" || status === "failed") return "already_" + status;
-  if (status === "retry_wait") {
-    const retryAt = notification.fields?.pushNextAttemptAt?.timestampValue || "";
-    if (retryAt && Date.parse(retryAt) > Date.now()) return "retry_not_due";
-  } else if (status !== "pending") {
-    return "existing_" + (status || "without_push_status");
-  }
-  if (!(await claimPending(env, notification))) return "already_claimed";
-  try {
-    const result = await sendOne(env, notification, storage);
-    if (result === "no_devices") {
-      await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
-    }
-    return result;
-  } catch (error) {
-    await schedulePushRetry(env, notification, error, "existing_notification_recovery_failed");
-    return "retry_scheduled";
-  }
+export function duplicateNotificationDisposition(status) {
+  return status === 409 ? "defer_to_pending_scan" : "unexpected_status";
 }
 
 async function queueBlogPost(env, userId, post, storage) {
@@ -421,9 +394,11 @@ async function queueBlogPost(env, userId, post, storage) {
   if (response.ok) {
     const created = await response.json().catch(() => null);
     if (created?.name) await deliverCreatedNotification(env, created, storage);
-  } else if (response.status === 409) {
-    const recovered = await recoverExistingQueuedNotification(env, path.split("?")[0], storage, "Blogger");
-    console.log("MARCO existing Blogger notification recovery", JSON.stringify({ notificationId: id, result: recovered }));
+  } else if (duplicateNotificationDisposition(response.status) === "defer_to_pending_scan") {
+    // The document already exists. Avoid one extra document GET per recipient:
+    // the bounded collection-group pending scan recovers pending/retry_wait items.
+    // This prevents duplicate recovery reads from exhausting Firestore quota.
+    console.log("MARCO duplicate Blogger notification deferred to pending scan", JSON.stringify({ notificationId: id }));
   }
 }
 async function fetchBloggerPage(startIndex) {
@@ -1237,9 +1212,9 @@ async function queueAppUpdate(env, userId, release, storage) {
   if (response.ok) {
     const created = await response.json().catch(() => null);
     if (created?.name) await deliverCreatedNotification(env, created, storage);
-  } else if (response.status === 409) {
-    const recovered = await recoverExistingQueuedNotification(env, path.split("?")[0], storage, "app-update");
-    console.log("MARCO existing app-update notification recovery", JSON.stringify({ notificationId: id, result: recovered }));
+  } else if (duplicateNotificationDisposition(response.status) === "defer_to_pending_scan") {
+    // Existing app-update documents are recovered by the same bounded queue scan.
+    console.log("MARCO duplicate app-update notification deferred to pending scan", JSON.stringify({ notificationId: id }));
   }
 }
 async function pollAppUpdate(env, storage) {
