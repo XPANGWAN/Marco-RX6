@@ -7,7 +7,7 @@
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
-const MAX_PENDING_PER_RUN = 5;
+const MAX_PENDING_PER_RUN = 20;
 const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
@@ -19,9 +19,9 @@ export const PUSH_TIMING = Object.freeze({
   bloggerDiscoveryMs: 10_000,
   linkUpdateDiscoveryMs: 10_000,
   appUpdateDiscoveryMs: 10_000,
-  fcmDeliveryMs: 40_000,
+  fcmDeliveryMs: 20_000,
   fcmRequestTimeoutMs: 12_000,
-  maxPendingPerRun: 5
+  maxPendingPerRun: 20
 });
 
 /**
@@ -354,7 +354,7 @@ async function getDeviceAudience(env, storage) {
     const audience = {
       // Refresh the device audience frequently so a newly registered phone
       // is not invisible for an hour after an earlier empty/old audience read.
-      expiresAt: Date.now() + 30_000,
+      expiresAt: Date.now() + 15 * 60_000,
       deviceDocs: devices.length,
       devicesWithToken,
       appUpdateUsers: [...appUpdateUsers],
@@ -1433,19 +1433,24 @@ async function runPushCycle(env, storage) {
     }
   }
 
-  // Exactly one stage per Durable Object alarm. This prevents Blogger/link
-  // discovery and FCM fan-out from sharing the same Cloudflare subrequest
-  // budget. Round-robin keeps delivery independent from discovery failures.
+  // Keep discovery isolated, but give FCM three slots in every six alarms so
+  // newly queued notifications are delivered promptly without letting a
+  // large Blogger scan starve Android push delivery.
+  const stageSequence = [
+    "blogger_discovery", "fcm_delivery",
+    "link_update_discovery", "fcm_delivery",
+    "app_update_discovery", "fcm_delivery"
+  ];
   const cursor = storage ? Number(await storage.get("pushStageCursor") || 0) : 0;
-  const stageName = names[((cursor % names.length) + names.length) % names.length];
-  // Advance the round-robin pointer for the next alarm. Each stage therefore
-  // receives one execution slot every four alarms (~40 seconds).
-  if (storage) await storage.put("pushStageCursor", (cursor + 1) % names.length);
+  const stageName = stageSequence[((cursor % stageSequence.length) + stageSequence.length) % stageSequence.length];
+  // FCM now receives a slot every two alarms (~20 seconds); discovery stages
+  // retain their own isolated slots and quota backoffs.
+  if (storage) await storage.put("pushStageCursor", (cursor + 1) % stageSequence.length);
   const backoffUntil = storage
     ? Number(await storage.get("firestoreStageBackoffUntil:" + stageName) || 0)
     : 0;
   let stageResult;
-  console.info("MARCO push stage selected", JSON.stringify({ stage: stageName, cursor, nextStage: names[(cursor + 1) % names.length] }));
+  console.info("MARCO push stage selected", JSON.stringify({ stage: stageName, cursor, nextStage: stageSequence[(cursor + 1) % stageSequence.length] }));
   if (backoffUntil > now) {
     stageResult = { ok: false, skipped: "stage_quota_backoff", retryAt: new Date(backoffUntil).toISOString() };
   } else {
