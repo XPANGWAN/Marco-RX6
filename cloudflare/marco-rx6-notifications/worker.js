@@ -1067,12 +1067,12 @@ export async function invalidateUnregisteredDeviceCache(storage, deviceName) {
     audience.appUpdateUsers = [...new Set(remainingDevices
       .filter(device => readString(device, "token") &&
         device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false)
-      .map(device => device.name?.match(/documents\\/users\\/([^/]+)\\/devices\\//)?.[1])
+      .map(device => device.name?.match(/documents\/users\/([^/]+)\/devices\//)?.[1])
       .filter(Boolean))];
     audience.blogUsers = [...new Set(remainingDevices
       .filter(device => readString(device, "token") &&
         device.fields?.blogNotificationsEnabled?.booleanValue !== false)
-      .map(device => device.name?.match(/documents\\/users\\/([^/]+)\\/devices\\//)?.[1])
+      .map(device => device.name?.match(/documents\/users\/([^/]+)\/devices\//)?.[1])
       .filter(Boolean))];
     audience.stale = true;
     audience.expiresAt = 0;
