@@ -69,6 +69,9 @@ test("FCM retry schedule backs off and is capped at 30 minutes", () => {
 
 test("Firestore quota diagnostics expose only a safe operation category", () => {
   assert.equal(firestoreQuotaFailureKind("Firestore query 429: RESOURCE_EXHAUSTED"), "firestore_query_quota");
+  assert.equal(firestoreQuotaFailureKind("Firestore devices query 429: RESOURCE_EXHAUSTED"), "firestore_devices_query_quota");
+  assert.equal(firestoreQuotaFailureKind("Firestore pending notifications query 429: RESOURCE_EXHAUSTED"), "firestore_pending_notifications_query_quota");
+  assert.equal(firestoreQuotaFailureKind("Firestore link-watch batch query 429: RESOURCE_EXHAUSTED"), "firestore_link_watch_query_quota");
   assert.equal(firestoreQuotaFailureKind("Unable to claim notification: 429"), "firestore_claim_quota");
   assert.equal(firestoreQuotaFailureKind("Unable to update notification status: 429"), "firestore_status_write_quota");
   assert.equal(firestoreQuotaFailureKind("Unable to schedule FCM retry: 429"), "firestore_retry_write_quota");
