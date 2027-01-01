@@ -1529,6 +1529,8 @@ async function sendDirectPushTest(request, env) {
       return Response.json({ ok: false, error: "no_registered_device_tokens", deviceDocuments: documents.length }, { status: 404 });
     }
     const access = await accessToken(env);
+    // Give the user time to leave MARCO so this test exercises background delivery.
+    await new Promise(resolve => setTimeout(resolve, 8_000));
     let acceptedCount = 0, rejectedCount = 0, unregisteredCount = 0;
     const results = [];
     for (const device of devices) {
