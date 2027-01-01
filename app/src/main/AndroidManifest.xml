@@ -29,7 +29,10 @@
 
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="marco_social_updates" />
+            android:value="marco_push_alerts_v2" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification_marco" />
 
         <receiver
             android:name=".data.DownloadNotificationActionReceiver"
