@@ -12,14 +12,14 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // Link notifications are delivered immediately after creation. Starting in
 // sending prevents the periodic pending scan from racing that direct send.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "sending";
-const WORKER_BUILD_ID = "v8-88-batched-blogger-notification-queue-2027-01-01";
+const WORKER_BUILD_ID = "v8-88-fcm-quota-diagnostics-2027-01-01";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
   bloggerDiscoveryMs: 10_000,
   linkUpdateDiscoveryMs: 10_000,
   appUpdateDiscoveryMs: 10_000,
-  fcmDeliveryMs: 60_000,
+  fcmDeliveryMs: 120_000,
   fcmRequestTimeoutMs: 12_000,
   maxPendingPerRun: 20
 });
@@ -92,6 +92,15 @@ export function isFirestoreQuotaError(error) {
 export function firestoreQuotaBackoffMs(failures) {
   const count = Math.max(1, Math.min(8, Number(failures) || 1));
   return Math.min(60 * 60_000, 5 * 60_000 * (2 ** (count - 1)));
+}
+export function firestoreQuotaFailureKind(message) {
+  const value = String(message || "");
+  if (/Firestore query/i.test(value)) return "firestore_query_quota";
+  if (/Unable to claim notification/i.test(value)) return "firestore_claim_quota";
+  if (/Unable to update notification status/i.test(value)) return "firestore_status_write_quota";
+  if (/Unable to schedule FCM retry/i.test(value)) return "firestore_retry_write_quota";
+  if (/Firestore/i.test(value)) return "firestore_operation_quota";
+  return "firestore_quota";
 }
 
 function readString(document, key, fallback = "") {
@@ -1486,7 +1495,11 @@ export class NotificationPoller {
         const until = Number(await this.ctx.storage.get("firestoreStageBackoffUntil:" + stage) || 0);
         const failures = Number(await this.ctx.storage.get("firestoreStageQuotaFailures:" + stage) || 0);
         if (until > Date.now() || failures > 0) {
-          stageBackoff[stage] = { failures, retryAt: until > 0 ? new Date(until).toISOString() : "" };
+          stageBackoff[stage] = {
+            failures,
+            retryAt: until > 0 ? new Date(until).toISOString() : "",
+            reason: failures[stage]?.error || ""
+          };
         }
       }
       const audience = await this.ctx.storage.get("deviceAudience:v1") || null;
@@ -1495,7 +1508,12 @@ export class NotificationPoller {
       const cycleError = await this.ctx.storage.get("lastCycleError") || null;
       const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => [
         stage,
-        { at: value?.at || "", error: /429|RESOURCE_EXHAUSTED/i.test(value?.error || "") ? "firestore_quota" : "stage_failure" }
+        {
+          at: value?.at || "",
+          error: /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(value?.error || "")
+            ? firestoreQuotaFailureKind(value?.error)
+            : "stage_failure"
+        }
       ]));
       const safeStages = cycle?.stages ? Object.fromEntries(Object.entries(cycle.stages).map(([stage, value]) => [
         stage,
