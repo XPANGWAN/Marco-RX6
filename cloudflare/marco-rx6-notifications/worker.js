@@ -1221,7 +1221,7 @@ async function deliverCreatedNotification(env, notification, storage) {
     if (retry?.terminal) {
       if (storage) await storage.delete(queueKey);
     } else {
-      await persistPendingPush(storage, notification, retry?.attempts || 1, retry?.retryInMs || 60_000);
+      await persistPendingPush(storage, notification, retry?.attempts || (Number(notification.fields?.pushAttemptCount?.integerValue || 0) + 1), retry?.retryInMs || pushRetryDelayMs(Number(notification.fields?.pushAttemptCount?.integerValue || 0) + 1));
     }
     return "retry_scheduled";
   }
@@ -1432,7 +1432,7 @@ async function deliverPending(env, storage) {
   // scan is performed: the previous global Firestore query exhausted read quota
   // before FCM could receive a single message.
   if (!storage) return { sent: 0, checked: 0, retried: 0, queueUnavailable: true };
-  const queued = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: MAX_PENDING_PER_RUN });
+  const queued = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
   const now = Date.now();
   const candidates = [...queued.entries()]
     .filter(([, item]) => item && item.notification && Number(item.nextAttemptAt || 0) <= now)
