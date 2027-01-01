@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease } from "../worker.js";
+import { buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -65,6 +65,14 @@ test("FCM retry schedule backs off and is capped at 30 minutes", () => {
   assert.equal(pushRetryDelayMs(20), 30 * 60_000);
 });
 
+test("Firestore quota diagnostics expose only a safe operation category", () => {
+  assert.equal(firestoreQuotaFailureKind("Firestore query 429: RESOURCE_EXHAUSTED"), "firestore_query_quota");
+  assert.equal(firestoreQuotaFailureKind("Unable to claim notification: 429"), "firestore_claim_quota");
+  assert.equal(firestoreQuotaFailureKind("Unable to update notification status: 429"), "firestore_status_write_quota");
+  assert.equal(firestoreQuotaFailureKind("Unable to schedule FCM retry: 429"), "firestore_retry_write_quota");
+  assert.equal(firestoreQuotaFailureKind("Quota exceeded"), "firestore_quota");
+});
+
 test("Firestore quota cooldown grows conservatively and caps at one hour", () => {
   assert.equal(firestoreQuotaBackoffMs(1), 5 * 60_000);
   assert.equal(firestoreQuotaBackoffMs(2), 10 * 60_000);
@@ -96,7 +104,7 @@ test("notification discovery and delivery use a ten-second cadence with a larger
   assert.equal(PUSH_TIMING.bloggerDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.linkUpdateDiscoveryMs, 10_000);
   assert.equal(PUSH_TIMING.appUpdateDiscoveryMs, 10_000);
-  assert.equal(PUSH_TIMING.fcmDeliveryMs, 60_000);
+  assert.equal(PUSH_TIMING.fcmDeliveryMs, 120_000);
   assert.equal(PUSH_TIMING.maxPendingPerRun, 20);
 });
 
