@@ -9,3 +9,5 @@ This is an experimental APK build for isolating Android push delivery.
 - Integrated into main for the connected Cloudflare and Firebase test path. This remains an experimental APK, not a stable release.
 
 Version code: 109
+
+Stable release publishing is intentionally disabled for this experimental test build.
