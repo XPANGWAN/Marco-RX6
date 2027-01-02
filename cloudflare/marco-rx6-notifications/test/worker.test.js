@@ -556,12 +556,12 @@ test("public health diagnostics expose bounded stage metrics without user identi
 });
 
 
-test("Blogger feed pagination is stable and supports a fixed publication window", () => {
+test("Blogger feed pagination uses immutable publication order and omits rejected date filters", () => {
   const url = new URL(buildBloggerFeedUrl(151, {
     publishedMin: "2026-12-01T00:00:00.000Z",
     publishedMax: "2027-01-02T00:00:00.000Z"
   }));
-  assert.equal(url.searchParams.get("orderby"), "updated");
+  assert.equal(url.searchParams.get("orderby"), "published");
   assert.equal(url.searchParams.get("max-results"), "50");
   assert.equal(url.searchParams.get("start-index"), "151");
   assert.equal(url.searchParams.has("published-min"), false);
