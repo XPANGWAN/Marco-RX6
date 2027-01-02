@@ -1071,6 +1071,7 @@ async function pollBlogger(env, storage) {
   };
 }
 async function listDevices(env, userId, notificationType, storage) {
+  if (userId !== NOTIFICATION_TEST_ONLY_UID) return [];
   const cacheKey = "userDevices:v1:" + encodeURIComponent(userId) + ":" + String(notificationType || "default");
   const cached = storage ? await storage.get(cacheKey) : null;
   if (cached && cached.expiresAt > Date.now() && Array.isArray(cached.devices)) return cached.devices;
