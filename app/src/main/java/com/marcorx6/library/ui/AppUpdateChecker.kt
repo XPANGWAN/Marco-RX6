@@ -41,7 +41,12 @@ internal class AppUpdateChecker(
     fun hasCachedRequiredUpdate(): Boolean {
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
         val version = preferences.getString(REQUIRED_UPDATE_VERSION, null)?.trim().orEmpty()
-        return version.isNotBlank() && compareVersions(version, BuildConfig.VERSION_NAME) > 0
+        val minimumVersionCode = preferences.getInt(REQUIRED_UPDATE_VERSION_CODE, 0)
+        return if (minimumVersionCode > 0) {
+            BuildConfig.VERSION_CODE < minimumVersionCode
+        } else {
+            version.isNotBlank() && compareVersions(version, BuildConfig.VERSION_NAME) > 0
+        }
     }
 
     /** Reopen a previously confirmed mandatory update before the library UI is created. */
@@ -133,15 +138,30 @@ internal class AppUpdateChecker(
                 }
 
                 preferences.edit().putLong(LAST_CHECK_KEY, System.currentTimeMillis()).apply()
-                if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) <= 0) {
+                // Optional releases are announced by the notification service;
+                // only an explicit server policy may block the installed app.
+                // Missing "mandatory" keeps compatibility with older update APIs.
+                val mandatory = if (update.has("mandatory")) update.optBoolean("mandatory", false) else true
+                val minimumVersionCode = update.optInt(
+                    "minimumVersionCode",
+                    if (mandatory) update.optInt("versionCode", 0) else 0
+                )
+                val required = mandatory && if (minimumVersionCode > 0) {
+                    BuildConfig.VERSION_CODE < minimumVersionCode
+                } else {
+                    compareVersions(latestVersion, BuildConfig.VERSION_NAME) > 0
+                }
+                if (!required) {
                     preferences.edit()
                         .remove(REQUIRED_UPDATE_VERSION)
+                        .remove(REQUIRED_UPDATE_VERSION_CODE)
                         .remove(REQUIRED_UPDATE_NOTES)
                         .apply()
                 } else {
                     val notes = update.optString("releaseNotes").trim().take(MAX_NOTES_LENGTH)
                     preferences.edit()
                         .putString(REQUIRED_UPDATE_VERSION, latestVersion)
+                        .putInt(REQUIRED_UPDATE_VERSION_CODE, minimumVersionCode)
                         .putString(REQUIRED_UPDATE_NOTES, notes)
                         .apply()
                 }
@@ -474,6 +494,7 @@ internal class AppUpdateChecker(
         private const val PREFERENCES = "app_settings"
         private const val LAST_CHECK_KEY = "last_automatic_update_check"
         private const val REQUIRED_UPDATE_VERSION = "mandatory_update_version"
+        private const val REQUIRED_UPDATE_VERSION_CODE = "mandatory_update_version_code"
         private const val REQUIRED_UPDATE_NOTES = "mandatory_update_notes"
         private const val PENDING_DOWNLOAD_ID = "pending_app_update_download_id"
         private const val DOWNLOAD_URL_PREFIX = "app_update_download_url_"
