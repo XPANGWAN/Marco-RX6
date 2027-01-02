@@ -561,7 +561,7 @@ test("Blogger feed pagination is stable and supports a fixed publication window"
     publishedMin: "2026-12-01T00:00:00.000Z",
     publishedMax: "2027-01-02T00:00:00.000Z"
   }));
-  assert.equal(url.searchParams.get("orderby"), "published");
+  assert.equal(url.searchParams.get("orderby"), "starttime");
   assert.equal(url.searchParams.get("max-results"), "50");
   assert.equal(url.searchParams.get("start-index"), "151");
   assert.equal(url.searchParams.get("published-min"), "2026-12-01T00:00:00.000Z");
