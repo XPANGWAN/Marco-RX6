@@ -36,10 +36,10 @@ export function buildNotificationTag(data) {
   const type = String(data?.type || "notification");
   let identity = "";
   if (type === "blog_game" || type === "game") {
-    identity = String(data?.postUrl || "").trim().replace(/\\/$/, "").toLowerCase();
+    identity = String(data?.postUrl || "").trim().replace(/\/$/, "").toLowerCase();
     if (!identity) identity = [
       String(data?.platform || "").trim().toLowerCase(),
-      String(data?.gameName || "").trim().replace(/\\s+/g, " ").toLowerCase()
+      String(data?.gameName || "").trim().replace(/\s+/g, " ").toLowerCase()
     ].join(":");
   } else if (type === "link_update") {
     identity = String(data?.linkUpdateId || "").trim();
