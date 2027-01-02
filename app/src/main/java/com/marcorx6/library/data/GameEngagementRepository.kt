@@ -66,7 +66,7 @@ internal class GameEngagementRepository(
             if (aggregate.isSuccessful) {
                 Tasks.forResult(aggregate.result.count)
             } else {
-                query.get().continue { fallback ->
+                query.get().continueWith { fallback ->
                     if (fallback.isSuccessful) {
                         fallback.result.size().toLong()
                     } else {
