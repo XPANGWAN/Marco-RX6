@@ -1171,11 +1171,18 @@ async function sendOne(env, notification, storage) {
   }
   const token = await accessToken(env);
   let delivered = 0;
+  let acceptedPreviously = 0;
   let rejected = 0;
   let unregistered = 0;
   let latestDevice = null;
   const deviceResults = [];
   for (const device of devices) {
+    const receiptKey = deviceDeliveryReceiptKey(notification, device);
+    if (storage && await storage.get(receiptKey)) {
+      acceptedPreviously++;
+      deviceResults.push({ status: "accepted_previously", updatedAt: device.fields?.updatedAt?.timestampValue || "" });
+      continue;
+    }
     const fcmToken = readString(device, "token");
     const updatedAt = device.fields?.updatedAt?.timestampValue || "";
     const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
@@ -1188,6 +1195,12 @@ async function sendOne(env, notification, storage) {
     let result;
     if (response.ok) {
       delivered++;
+      // A receipt is scoped to one notification and one device. If another
+      // device rejects the same event, retry only the unfinished devices.
+      if (storage) await storage.put(receiptKey, {
+        acceptedAt: new Date().toISOString(),
+        deviceUpdatedAt: updatedAt
+      });
       let messageName = "";
       try { messageName = JSON.parse(responseText).name || ""; } catch {}
       result = { status: "accepted", updatedAt };
@@ -1235,7 +1248,9 @@ async function sendOne(env, notification, storage) {
     notificationId: data.notificationId,
     type: data.type || "unknown",
     deviceCount: devices.length,
-    acceptedCount: delivered,
+    acceptedCount: delivered + acceptedPreviously,
+    acceptedThisAttemptCount: delivered,
+    acceptedPreviouslyCount: acceptedPreviously,
     rejectedCount: rejected,
     unregisteredCount: unregistered,
     newestRegisteredDevice: latestDevice?.status || "unknown",
@@ -1243,11 +1258,10 @@ async function sendOne(env, notification, storage) {
   };
   if (storage) await storage.put("lastFcmDeliveryDiagnostic", diagnostic);
   console.info("MARCO FCM per-device delivery summary", JSON.stringify(diagnostic));
-  if (rejected > 0 && delivered === 0 && unregistered + rejected === devices.length) {
-    throw new Error("FCM rejected all registered devices; HTTP statuses: " +
-      deviceResults.filter(item => item.status === "rejected").map(item => item.httpStatus).join(","));
+  if (rejected > 0) {
+    throw new Error("FCM rejected " + rejected + " device(s); accepted receipts are retained for retry");
   }
-  if (delivered) {
+  if (delivered + acceptedPreviously > 0) {
     await setPushStatus(env, notification, "sent");
     return "sent";
   }
@@ -1298,6 +1312,10 @@ async function deliverCreatedNotification(env, notification, storage) {
 export const PENDING_PUSH_QUEUE_PREFIX = "fcmPending:";
 export function pendingPushQueueKey(notification) {
   return PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(String(notification?.name || ""));
+}
+export function deviceDeliveryReceiptKey(notification, device) {
+  return "fcmDelivered:" + encodeURIComponent(String(notification?.name || "")) +
+    ":" + encodeURIComponent(String(device?.name || ""));
 }
 export async function clearPendingPushQueue(storage) {
   if (!storage) return 0;
