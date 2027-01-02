@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { buildBloggerFeedUrl, selectBloggerPostsAfterCursor, recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
+import { buildBloggerFeedUrl, advanceFeedStartIndex, mergeBloggerSeenIds, recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
 
 test("authenticated client dispatch accepts only matching social and self-game events", () => {
   const make = (recipient, type, actor) => ({
@@ -568,25 +568,19 @@ test("Blogger feed pagination uses immutable publication order and omits rejecte
   assert.equal(url.searchParams.has("published-max"), false);
 });
 
-test("Blogger cursor recovery selects posts before a found cursor and includes timestamp ties on a gap", () => {
-  const posts = [
-    { id: "newer", publishedAt: "2027-01-02T00:00:02.000Z" },
-    { id: "tie", publishedAt: "2027-01-02T00:00:01.000Z" },
-    { id: "cursor", publishedAt: "2027-01-02T00:00:01.000Z" },
-    { id: "older", publishedAt: "2027-01-01T23:59:59.000Z" }
-  ];
-  const found = selectBloggerPostsAfterCursor(posts, {
-    id: "cursor", publishedAt: "2027-01-02T00:00:01.000Z"
-  });
-  assert.equal(found.cursorFound, true);
-  assert.deepEqual(found.posts.map(post => post.id), ["newer", "tie"]);
+test("Blogger seen-ID list is unique, newest-first, and capped at 1000", () => {
+  assert.deepEqual(mergeBloggerSeenIds(["a", "b", "c"], "b"), ["b", "a", "c"]);
+  assert.deepEqual(mergeBloggerSeenIds(["a", "b"], "d"), ["d", "a", "b"]);
+  assert.deepEqual(mergeBloggerSeenIds(["a", "b"], ""), ["a", "b"]);
+  const capped = mergeBloggerSeenIds(Array.from({ length: 1000 }, (_, index) => "id-" + index), "new");
+  assert.equal(capped.length, 1000);
+  assert.equal(capped[0], "new");
+  assert.equal(capped.includes("id-999"), false);
+});
 
-  const gap = selectBloggerPostsAfterCursor(posts, {
-    id: "missing", publishedAt: "2027-01-02T00:00:01.000Z"
-  });
-  assert.equal(gap.cursorFound, false);
-  assert.deepEqual(gap.posts.map(post => post.id), ["newer", "tie", "cursor"]);
-
-  const invalid = selectBloggerPostsAfterCursor(posts, { id: "missing" });
-  assert.deepEqual(invalid, { posts: [], cursorFound: false });
+test("Blogger pagination advances by the actual page size and stops only on an empty page", () => {
+  assert.equal(advanceFeedStartIndex(1, 50), 51);
+  assert.equal(advanceFeedStartIndex(51, 17), 68);
+  assert.equal(advanceFeedStartIndex(68, 1), 69);
+  assert.equal(advanceFeedStartIndex(69, 0), null);
 });
