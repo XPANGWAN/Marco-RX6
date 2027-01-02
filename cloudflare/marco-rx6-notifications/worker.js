@@ -170,19 +170,41 @@ async function accessToken(env) {
 }
 async function google(env, path, options = {}) {
   const token = await accessToken(env);
-  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path, {
-    ...options,
-    headers: {
-      authorization: "Bearer " + token,
-      "content-type": "application/json",
-      ...(options.headers || {})
+  const url = "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path;
+  const retryableRead = !options.method || options.method.toUpperCase() === "GET";
+  let lastError;
+  for (let attempt = 0; attempt < (retryableRead ? 3 : 1); attempt++) {
+    try {
+      const response = await fetch(url, {
+        ...options,
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json",
+          ...(options.headers || {})
+        },
+        signal: options.signal || AbortSignal.timeout(12_000)
+      });
+      const raw = response.status === 204 ? "" : await response.text();
+      let body = {};
+      try { body = raw ? JSON.parse(raw) : {}; } catch {
+        body = { error: { message: raw.replace(/https?:\\/\\/\\S+/g, "[url]").slice(0, 240) } };
+      }
+      if (!response.ok && response.status !== 404 && response.status !== 409) {
+        const code = String(body?.error?.status || "UPSTREAM_HTTP_" + response.status).slice(0, 80);
+        const message = String(body?.error?.message || "").replace(/https?:\\/\\/\\S+/g, "[url]").slice(0, 240);
+        lastError = new Error("Firestore " + response.status + " " + code + ": " + message);
+        if (!(retryableRead && [502, 503, 504].includes(response.status) && attempt < 2)) throw lastError;
+      } else {
+        return { status: response.status, body };
+      }
+    } catch (error) {
+      lastError = error;
+      const transient = /Firestore (502|503|504)\\b|fetch failed|timeout|aborted/i.test(String(error?.message || error));
+      if (!(retryableRead && transient && attempt < 2)) throw error;
     }
-  });
-  const body = response.status === 204 ? null : await response.json().catch(() => ({}));
-  if (!response.ok && response.status !== 404 && response.status !== 409) {
-    throw new Error("Firestore " + response.status + ": " + JSON.stringify(body).slice(0, 500));
+    await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
   }
-  return { status: response.status, body };
+  throw lastError || new Error("Firestore request failed");
 }
 async function queryGroup(env, collectionId, fieldPath, op, value, limit = 100) {
   const token = await accessToken(env);
@@ -1588,11 +1610,12 @@ async function sendDirectPushTest(request, env) {
     const reason = /Google OAuth failed/i.test(message) ? "google_oauth_rejected"
       : /Firestore 401|Firestore 403/i.test(message) ? "firestore_permission_denied"
       : /Firestore 404/i.test(message) ? "firestore_path_not_found"
+      : /Firestore 502|Firestore 503|Firestore 504/i.test(message) ? "firestore_upstream_5xx_" + (message.match(/Firestore (\\d+)/)?.[1] || "unknown")
       : /Firestore/i.test(message) ? "firestore_request_failed"
       : /timeout|abort/i.test(message) ? "request_timeout"
       : "upstream_request_failed";
     console.error("MARCO direct FCM test failed", JSON.stringify({ stage: failureStage, reason, message: message.slice(0, 240) }));
-    return Response.json({ ok: false, error: "direct_fcm_test_failed", stage: failureStage, reason }, { status: 502 });
+    return Response.json({ ok: false, error: "direct_fcm_test_failed", stage: failureStage, reason, upstreamStatus: Number(message.match(/Firestore (\\d+)/)?.[1] || 0), upstreamCode: (message.match(/Firestore \\d+ ([A-Z_]+)/)?.[1] || "").slice(0, 80), upstreamMessage: message.replace(/https?:\\/\\/\\S+/g, "[url]").slice(0, 240) }, { status: 502 });
   }
 }
 
