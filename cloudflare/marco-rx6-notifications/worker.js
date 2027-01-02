@@ -12,7 +12,8 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-92-fcm-test-cache-miss-refresh-2027-01-02";
+const WORKER_BUILD_ID = "v8-93-clear-pending-fcm-queue-2027-01-02";
+const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-93-clear-pending-fcm-queue-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1275,6 +1276,15 @@ export const PENDING_PUSH_QUEUE_PREFIX = "fcmPending:";
 export function pendingPushQueueKey(notification) {
   return PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(String(notification?.name || ""));
 }
+export async function clearPendingPushQueue(storage) {
+  if (!storage) return 0;
+  const queued = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
+  const keys = [...queued.keys()];
+  for (let offset = 0; offset < keys.length; offset += 100) {
+    await Promise.all(keys.slice(offset, offset + 100).map(key => storage.delete(key)));
+  }
+  return keys.length;
+}
 async function enqueueCreatedNotifications(storage, notifications) {
   if (!storage || !notifications.length) return;
   for (let offset = 0; offset < notifications.length; offset += 100) {
@@ -1669,9 +1679,17 @@ async function runPushCycle(env, storage) {
     const previousBuild = await storage.get("notificationWorkerBuild");
     if (previousBuild !== WORKER_BUILD_ID) {
       await storage.put("notificationWorkerBuild", WORKER_BUILD_ID);
-      // The pending-query workload has been reduced and throttled. Clear only
-      // its old circuit breaker so the new bounded strategy can be tested now;
-      // retain cooldowns for every unrelated Firestore stage.
+      // One-time maintenance for this exact build: discard only queued FCM
+      // delivery work so the next live-post test starts with an empty queue.
+      // A durable marker prevents this cleanup from running again on restarts.
+      const clearedForBuild = await storage.get("pendingPushQueueClearedBuild");
+      if (clearedForBuild !== CLEAR_PENDING_QUEUE_BUILD_ID) {
+        const clearedCount = await clearPendingPushQueue(storage);
+        await storage.put("pendingPushQueueClearedBuild", CLEAR_PENDING_QUEUE_BUILD_ID);
+        console.warn("MARCO one-time pending FCM queue cleanup complete", JSON.stringify({ build: CLEAR_PENDING_QUEUE_BUILD_ID, clearedCount }));
+      }
+      // Reset only the FCM stage circuit breaker; retain cooldowns for every
+      // unrelated Firestore stage.
       await storage.delete("firestoreStageBackoffUntil:fcm_delivery");
       await storage.put("firestoreStageQuotaFailures:fcm_delivery", 0);
       const previousFailures = await storage.get("lastStageFailures") || {};
