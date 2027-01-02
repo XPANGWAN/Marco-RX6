@@ -2,7 +2,26 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { recipientNotificationId, buildNotificationEventFields, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+
+test("authenticated client dispatch accepts only matching social and self-game events", () => {
+  const make = (recipient, type, actor) => ({
+    name: "projects/marco-rx6-v2/databases/(default)/documents/users/" + recipient + "/notifications/n1",
+    fields: {
+      type: { stringValue: type },
+      actorUid: { stringValue: actor },
+      title: { stringValue: "Title" },
+      body: { stringValue: "Body" }
+    }
+  });
+  assert.equal(validateClientNotificationDispatch(make("recipient", "follow", "sender"), "sender", "recipient"), "");
+  assert.equal(validateClientNotificationDispatch(make("recipient", "message", "sender"), "sender", "recipient"), "");
+  assert.equal(validateClientNotificationDispatch(make("sender", "game", "sender"), "sender", "sender"), "");
+  assert.equal(validateClientNotificationDispatch(make("recipient", "follow", "attacker"), "sender", "recipient"), "actor_mismatch");
+  assert.equal(validateClientNotificationDispatch(make("other", "message", "sender"), "sender", "recipient"), "recipient_path_mismatch");
+  assert.equal(validateClientNotificationDispatch(make("recipient", "app_update", "sender"), "sender", "recipient"), "unsupported_notification_type");
+  assert.equal(validateClientNotificationDispatch(make("sender", "game", "someone-else"), "sender", "sender"), "actor_mismatch");
+});
 
 test("staged notification reconciliation recovers Firestore commit after worker restart", async () => {
   const values = new Map();
