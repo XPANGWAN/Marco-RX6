@@ -6,6 +6,7 @@ import com.marcorx6.library.AppDiagnostics
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.AggregateField
 import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -58,25 +59,15 @@ internal class GameEngagementRepository(
     private fun gameDocument(game: Game) =
         firestore.collection("gameMetrics").document(gameId(game))
 
-    /** Uses the cheaper server aggregate first, with a document-read fallback only
-     * when the aggregate endpoint is unavailable for this query/project. */
-    private fun countDocuments(query: com.google.firebase.firestore.Query): Task<Long> {
-        val aggregateTask = query.count().get(AggregateSource.SERVER)
-        return aggregateTask.continueWithTask { aggregate ->
+    /** Use server-side aggregation only; never fall back to reading every metric document. */
+    private fun countDocuments(query: com.google.firebase.firestore.Query): Task<Long> =
+        query.count().get(AggregateSource.SERVER).continueWith { aggregate ->
             if (aggregate.isSuccessful) {
-                Tasks.forResult(aggregate.result.count)
+                aggregate.result.count
             } else {
-                query.get().continueWith { fallback ->
-                    if (fallback.isSuccessful) {
-                        fallback.result.size().toLong()
-                    } else {
-                        throw (fallback.exception ?: aggregate.exception
-                            ?: IllegalStateException("Firestore count query failed"))
-                    }
-                }
+                throw (aggregate.exception ?: IllegalStateException("Firestore count query failed"))
             }
         }
-    }
 
     private fun invalidateSummary(game: Game) {
         synchronized(summaryLock) {
@@ -179,7 +170,11 @@ internal class GameEngagementRepository(
         // endpoint is rejected or unavailable, count the documents as a fallback.
         // Ratings are read separately because their values are needed for the average.
         val viewsTask = countDocuments(root.collection("views"))
-        val ratingsTask = root.collection("ratings").get()
+        val ratingCountField = AggregateField.count()
+        val ratingAverageField = AggregateField.average("rating")
+        val ratingsTask = root.collection("ratings")
+            .aggregate(ratingCountField, ratingAverageField)
+            .get(AggregateSource.SERVER)
         val downloadsTask = countDocuments(root.collection("downloads"))
 
         // Complete all reads independently so one failed metric cannot hide the others.
@@ -200,12 +195,10 @@ internal class GameEngagementRepository(
                 }
 
                 if (ratingsTask.isSuccessful) {
-                    val values = ratingsTask.result.documents.mapNotNull { document ->
-                        document.getLong("rating")?.takeIf { it in 1L..5L }
-                    }
+                    val ratings = ratingsTask.result
                     summary = summary.copy(
-                        ratingAverage = if (values.isEmpty()) 0.0 else values.average(),
-                        ratingCount = values.size.toLong()
+                        ratingAverage = ratings.get(ratingAverageField)?.toDouble() ?: 0.0,
+                        ratingCount = ratings.get(ratingCountField)?.toLong() ?: 0L
                     )
                 } else {
                     val error = ratingsTask.exception ?: IllegalStateException("Ratings query failed")
