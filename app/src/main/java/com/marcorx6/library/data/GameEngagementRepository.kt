@@ -6,9 +6,9 @@ import com.marcorx6.library.AppDiagnostics
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.QuerySnapshot
 import java.security.MessageDigest
 
 /**
@@ -158,9 +158,12 @@ internal class GameEngagementRepository(
         // Read the actual public documents instead of Firestore aggregation queries.
         // This keeps the counters compatible with normal collection reads and exposes
         // the same permission/network errors as the ratings query.
-        val viewsTask = root.collection("views").get()
+        // Count aggregations return the exact totals without downloading every
+        // view/download document to the phone. Ratings still need their values
+        // to calculate the public average score.
+        val viewsTask = root.collection("views").count().get(AggregateSource.SERVER)
         val ratingsTask = root.collection("ratings").get()
-        val downloadsTask = root.collection("downloads").get()
+        val downloadsTask = root.collection("downloads").count().get(AggregateSource.SERVER)
 
         // Keep server-side aggregate counts for views/downloads.
         // Complete all reads independently so one failed metric cannot hide the others.
@@ -174,7 +177,7 @@ internal class GameEngagementRepository(
                     ratingsTask.isSuccessful && downloadsTask.isSuccessful
 
                 if (viewsTask.isSuccessful) {
-                    summary = summary.copy(views = viewsTask.result.size().toLong())
+                    summary = summary.copy(views = viewsTask.result.count)
                 } else {
                     val error = viewsTask.exception ?: IllegalStateException("Views query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Views query failed for gameId=$id", error)
@@ -194,7 +197,7 @@ internal class GameEngagementRepository(
                 }
 
                 if (downloadsTask.isSuccessful) {
-                    summary = summary.copy(downloads = downloadsTask.result.size().toLong())
+                    summary = summary.copy(downloads = downloadsTask.result.count)
                 } else {
                     val error = downloadsTask.exception ?: IllegalStateException("Downloads query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Downloads query failed for gameId=$id", error)
