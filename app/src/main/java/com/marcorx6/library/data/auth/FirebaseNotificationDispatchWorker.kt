@@ -3,6 +3,7 @@ package com.marcorx6.library.data.auth
 import android.content.Context
 import android.util.Log
 import androidx.work.BackoffPolicy
+import androidx.work.Configuration
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -137,6 +138,22 @@ class FirebaseNotificationDispatchWorker(
         private const val MAX_RESPONSE_CHARS = 8_000
         private const val TOKEN_TIMEOUT_SECONDS = 25L
 
+        private val initializationLock = Any()
+
+        private fun workManager(context: Context): WorkManager {
+            val appContext = context.applicationContext
+            synchronized(initializationLock) {
+                try {
+                    return WorkManager.getInstance(appContext)
+                } catch (_: IllegalStateException) {
+                    val configuration = (appContext as? Configuration.Provider)?.workManagerConfiguration
+                        ?: throw IllegalStateException("Application does not provide WorkManager configuration")
+                    runCatching { WorkManager.initialize(appContext, configuration) }
+                    return WorkManager.getInstance(appContext)
+                }
+            }
+        }
+
         fun enqueue(context: Context, actorUid: String, recipientUid: String, notificationIds: List<String>) {
             if (actorUid.isBlank() || recipientUid.isBlank() || notificationIds.isEmpty()) return
             val ids = notificationIds.filter { it.isNotBlank() }.distinct()
@@ -163,7 +180,7 @@ class FirebaseNotificationDispatchWorker(
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                     .build()
 
-                WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+                workManager(context).enqueueUniqueWork(
                     "notification-dispatch-$digest",
                     ExistingWorkPolicy.KEEP,
                     request
