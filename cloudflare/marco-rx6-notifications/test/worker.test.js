@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { recipientNotificationId, buildNotificationEventFields, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { recipientNotificationId, buildNotificationEventFields, isPendingPushReady, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -49,18 +49,13 @@ test("FCM retry queue uses stable per-notification Durable Object keys", () => {
   assert.equal(pendingPushQueueKey(notification), pendingPushQueueKey(notification));
 });
 
-test("staged FCM queue entries are not eligible until inbox persistence is confirmed", async () => {
+test("staged FCM queue entries are not eligible until inbox persistence is confirmed", () => {
   const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/e1" };
-  const values = new Map();
-  const storage = {
-    async get(key) { return values.get(key); },
-    async put(key, value) { values.set(key, value); }
-  };
-  const key = pendingPushQueueKey(notification);
-  await storage.put(key, { notification, attempts: 0, nextAttemptAt: 0, ready: false });
-  assert.equal(values.get(key).ready, false);
-  await storage.put(key, { ...values.get(key), ready: true });
-  assert.equal(values.get(key).ready, true);
+  assert.equal(isPendingPushReady({ notification, ready: false, nextAttemptAt: 0 }, Date.now()), false);
+  assert.equal(isPendingPushReady({ notification, ready: true, nextAttemptAt: 0 }, Date.now()), true);
+  // Existing live queue entries predate the ready flag and must keep working.
+  assert.equal(isPendingPushReady({ notification, nextAttemptAt: 0 }, Date.now()), true);
+  assert.equal(isPendingPushReady({ notification, ready: true, nextAttemptAt: Date.now()+10000 }, Date.now()), false);
 });
 
 test("FCM delivery receipts are unique per notification and device", () => {
