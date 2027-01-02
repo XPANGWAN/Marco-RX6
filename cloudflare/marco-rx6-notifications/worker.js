@@ -1279,6 +1279,7 @@ async function deliverCreatedNotification(env, notification, storage) {
         await persistPendingPush(storage, notification, retry.attempts, retry.retryInMs);
       }
     } else if (storage) {
+      await clearDeviceDeliveryReceipts(storage, notification);
       await storage.delete(queueKey);
     }
     console.log("MARCO immediate event push complete", JSON.stringify({
@@ -1316,6 +1317,13 @@ export function pendingPushQueueKey(notification) {
 export function deviceDeliveryReceiptKey(notification, device) {
   return "fcmDelivered:" + encodeURIComponent(String(notification?.name || "")) +
     ":" + encodeURIComponent(String(device?.name || ""));
+}
+async function clearDeviceDeliveryReceipts(storage, notification) {
+  if (!storage || !notification?.name) return 0;
+  const prefix = "fcmDelivered:" + encodeURIComponent(String(notification.name)) + ":";
+  const receipts = await storage.list({ prefix, limit: 1000 });
+  await Promise.all([...receipts.keys()].map(key => storage.delete(key)));
+  return receipts.size;
 }
 export async function clearPendingPushQueue(storage) {
   if (!storage) return 0;
