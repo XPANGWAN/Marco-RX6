@@ -87,3 +87,6 @@ The website update API now distinguishes ordinary announcements from mandatory u
 New notification delivery keys are staged in Durable Object storage with ready=false before the Firestore inbox create is attempted. The FCM drain ignores staged records until Firestore confirms that the inbox document was created or already exists; it then activates the same deterministic queue key.
 
 This closes the crash window where a Firestore notification could be created successfully but the worker could stop before copying it into the FCM queue. If the process stops before confirmation, Blogger/link/app-update discovery retries the same deterministic event and activates the staged key after Firestore confirms the existing document. Legacy queue records without a ready property remain eligible, and the live queue is not cleared.
+
+
+Recovery also distinguishes a previously staged event from an unrelated pre-existing Firestore duplicate. Only a previously staged event can be reactivated after an ALREADY_EXISTS response; a new temporary stage for an old duplicate is discarded, preventing duplicate push replay after a successful earlier delivery.
