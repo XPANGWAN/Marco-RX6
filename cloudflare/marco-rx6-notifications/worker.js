@@ -1947,6 +1947,11 @@ export class NotificationPoller {
         }
       }
       const pendingPushQueue = await this.ctx.storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
+      const pendingPushQueueItems = [...pendingPushQueue.values()];
+      const pendingPushQueueReadyCount = pendingPushQueueItems.filter(item => isPendingPushReady(item)).length;
+      const pendingPushQueueStagedCount = pendingPushQueueItems.filter(item =>
+        item?.notification && item.ready === false
+      ).length;
       const audience = await this.ctx.storage.get("deviceAudience:v1") || null;
       const failures = await this.ctx.storage.get("lastStageFailures") || {};
       const cycle = await this.ctx.storage.get("lastCycleSummary") || null;
@@ -1984,6 +1989,8 @@ export class NotificationPoller {
         nextAlarm: alarm || 0,
         stageBackoff,
         pendingPushQueueCount: pendingPushQueue.size,
+        pendingPushQueueReadyCount,
+        pendingPushQueueStagedCount,
         // Never expose FCM tokens, Firebase user IDs, or raw backend errors through public health.
         deviceAudience: audience ? {
           deviceDocs: audience.deviceDocs || 0,
