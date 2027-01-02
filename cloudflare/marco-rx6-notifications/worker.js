@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-101-queue-clear-verification-2027-01-02";
+const WORKER_BUILD_ID = "v8-102-stage-health-diagnostics-2027-01-02";
 const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-100-manual-pending-queue-clear-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
@@ -1876,6 +1876,39 @@ async function handleRequest(request, env) {
   return new Response("Use the scheduled trigger.", { status: 200 });
 }
 
+const STAGE_RESULT_NUMBER_FIELDS = Object.freeze([
+  "queued", "baseline", "scanned", "scannedPosts", "pagesFetched",
+  "freshPosts", "recoverablePosts", "recoveredPosts", "deferredChanges",
+  "changed", "optedInUsers", "postsWithLinks", "totalLinks",
+  "emptyLinkPosts", "skippedEmptyExtractions", "sent", "skipped",
+  "retried", "checked", "dueRetries", "accepted", "rejected",
+  "requested", "deviceCount", "acceptedCount", "rejectedCount",
+  "unregisteredCount"
+]);
+const STAGE_RESULT_BOOLEAN_FIELDS = Object.freeze([
+  "cursorGap", "cursorGapRecovered", "cursorPreserved",
+  "awaitingOptedInUsers", "unchanged", "localCache", "queueUnavailable"
+]);
+
+export function safeStageResultSummary(stage, result) {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return null;
+  const safe = {};
+  for (const key of STAGE_RESULT_NUMBER_FIELDS) {
+    const value = result[key];
+    if (typeof value === "number" && Number.isFinite(value)) safe[key] = value;
+  }
+  for (const key of STAGE_RESULT_BOOLEAN_FIELDS) {
+    if (typeof result[key] === "boolean") safe[key] = result[key];
+  }
+  if (stage === "app_update_discovery" && typeof result.version === "string") {
+    safe.version = result.version.slice(0, 40);
+  }
+  if (stage === "fcm_delivery" && result.legacyFirestoreScan === false) {
+    safe.legacyFirestoreScan = false;
+  }
+  return Object.keys(safe).length ? safe : null;
+}
+
 async function runPushCycle(env, storage) {
   const operations = {
     blogger_discovery: () => pollBlogger(env, storage),
@@ -2094,7 +2127,12 @@ export class NotificationPoller {
       }));
       const safeStages = cycle?.stages ? Object.fromEntries(Object.entries(cycle.stages).map(([stage, value]) => [
         stage,
-        { ok: Boolean(value?.ok), skipped: Boolean(value?.skipped), error: value?.error ? "stage_failure" : "" }
+        {
+          ok: Boolean(value?.ok),
+          skipped: Boolean(value?.skipped),
+          error: value?.error ? "stage_failure" : "",
+          result: safeStageResultSummary(stage, value?.result)
+        }
       ])) : null;
       return Response.json({
         started: Boolean(await this.ctx.storage.get("started")),
