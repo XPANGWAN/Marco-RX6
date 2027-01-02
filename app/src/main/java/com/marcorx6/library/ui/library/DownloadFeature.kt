@@ -24,9 +24,11 @@ internal class DownloadFeature(
         hintedMimeType: String = "",
         referrer: String = "",
         sourcePostUrl: String = "",
-        allowBinLoaderChoice: Boolean = true
+        allowBinLoaderChoice: Boolean = true,
+        onEnqueued: () -> Unit = {}
     ) = controller.enqueueGameDownload(
-        link, title, userAgent, contentDisposition, hintedMimeType, referrer, sourcePostUrl, allowBinLoaderChoice
+        link, title, userAgent, contentDisposition, hintedMimeType, referrer,
+        sourcePostUrl, allowBinLoaderChoice, onEnqueued
     )
 
     fun showManager() = controller.showDownloadManager()
