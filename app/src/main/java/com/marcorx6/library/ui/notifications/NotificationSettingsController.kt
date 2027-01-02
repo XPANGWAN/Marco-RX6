@@ -2,7 +2,11 @@ package com.marcorx6.library.ui
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Intent\nimport android.content.ClipData\nimport android.content.ClipboardManager\nimport android.widget.ScrollView\nimport android.widget.TextView
+import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.ScrollView
+import android.widget.TextView
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -77,7 +81,7 @@ internal class NotificationSettingsController(
     private fun showDiagnosticReport(message: String, report: String) {
         val density = activity.resources.displayMetrics.density
         val reportView = TextView(activity).apply {
-            text = "$message\\n\\n$report"
+            text = "$message\n\n$report"
             textIsSelectable = true
             setTextIsSelectable(true)
             textSize = 13f
