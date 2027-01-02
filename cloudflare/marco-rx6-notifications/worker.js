@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-100-manual-pending-queue-clear-2027-01-02";
+const WORKER_BUILD_ID = "v8-101-queue-clear-verification-2027-01-02";
 const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-100-manual-pending-queue-clear-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
@@ -1854,6 +1854,7 @@ async function handleRequest(request, env) {
           pendingPushQueueCount: Number(status.pendingPushQueueCount || 0),
           pendingPushQueueReadyCount: Number(status.pendingPushQueueReadyCount || 0),
           pendingPushQueueStagedCount: Number(status.pendingPushQueueStagedCount || 0),
+          pendingPushQueueClearedBuild: status.pendingPushQueueClearedBuild || "",
           deviceAudience: status.deviceAudience || null,
           lastStageFailures: status.lastStageFailures || {},
           lastCycle: status.lastCycle || null,
@@ -2103,6 +2104,7 @@ export class NotificationPoller {
         pendingPushQueueCount: pendingPushQueue.size,
         pendingPushQueueReadyCount,
         pendingPushQueueStagedCount,
+        pendingPushQueueClearedBuild: await this.ctx.storage.get("pendingPushQueueClearedBuild") || "",
         // Never expose FCM tokens, Firebase user IDs, or raw backend errors through public health.
         deviceAudience: audience ? {
           deviceDocs: audience.deviceDocs || 0,
