@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-105-blogger-orderby-fix-2027-01-02";
+const WORKER_BUILD_ID = "v8-106-blogger-date-format-fix-2027-01-02";
 const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-100-manual-pending-queue-clear-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
@@ -557,8 +557,17 @@ export function buildBloggerFeedUrl(startIndex = 1, range = null) {
   url.searchParams.set("orderby", "starttime");
   url.searchParams.set("max-results", String(FEED_PAGE_SIZE));
   url.searchParams.set("start-index", String(Math.max(1, Number(startIndex) || 1)));
-  if (range?.publishedMin) url.searchParams.set("published-min", range.publishedMin);
-  if (range?.publishedMax) url.searchParams.set("published-max", range.publishedMax);
+  // Blogger's legacy GData date filters are strict about timestamp syntax.
+  // Send UTC date-times without milliseconds or the trailing Z (the format
+  // used in Google's own published-min/published-max examples).
+  const bloggerDate = value => {
+    const time = Date.parse(value || "");
+    return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 19) : "";
+  };
+  const publishedMin = bloggerDate(range?.publishedMin);
+  const publishedMax = bloggerDate(range?.publishedMax);
+  if (publishedMin) url.searchParams.set("published-min", publishedMin);
+  if (publishedMax) url.searchParams.set("published-max", publishedMax);
   return url.toString();
 }
 
