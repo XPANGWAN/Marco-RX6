@@ -70,13 +70,19 @@ class FirebaseNotificationDispatchWorker(
 
             when {
                 response.status in 200..299 -> {
-                    val body = runCatching { JSONObject(response.body) }.getOrNull()
-                    val rejected = body?.optInt("rejected", 0) ?: 0
-                    if (rejected > 0) {
-                        Log.w(TAG, "Notification dispatch has $rejected unaccepted item(s); retry scheduled")
+                    val summary = parseDispatchSummary(response.body, notificationIds)
+                    if (summary == null) {
+                        Log.w(TAG, "Notification dispatch returned an invalid success response; retry scheduled")
                         Result.retry()
                     } else {
-                        Log.i(TAG, "Authenticated notification dispatch accepted")
+                        if (summary.rejected > 0) {
+                            // Rejected/not-found documents are permanent validation outcomes.
+                            // Accepted items are already durably queued by the server; retrying
+                            // the whole batch would only repeat permanent failures forever.
+                            Log.w(TAG, "Notification dispatch completed with ${summary.rejected} permanently rejected item(s)")
+                        } else {
+                            Log.i(TAG, "Authenticated notification dispatch queued=${summary.accepted}, alreadySent=${summary.skipped}")
+                        }
                         Result.success()
                     }
                 }
@@ -126,6 +132,54 @@ class FirebaseNotificationDispatchWorker(
     }
 
     private data class HttpResult(val status: Int, val body: String)
+
+    private data class DispatchSummary(
+        val accepted: Int,
+        val skipped: Int,
+        val rejected: Int
+    )
+
+    private fun parseDispatchSummary(rawBody: String, expectedIds: List<String>): DispatchSummary? {
+        return runCatching {
+            val body = JSONObject(rawBody)
+            if (!body.optBoolean("ok", false)) return null
+
+            val requested = body.optInt("requested", -1)
+            val accepted = body.optInt("accepted", -1)
+            val skipped = body.optInt("skipped", -1)
+            val rejected = body.optInt("rejected", -1)
+            if (requested != expectedIds.size || accepted < 0 || skipped < 0 || rejected < 0 ||
+                accepted + skipped + rejected != requested
+            ) return null
+
+            val results = body.optJSONArray("results") ?: return null
+            if (results.length() != requested) return null
+
+            val expected = expectedIds.toSet()
+            val seen = mutableSetOf<String>()
+            var resultAccepted = 0
+            var resultSkipped = 0
+            var resultRejected = 0
+
+            for (index in 0 until results.length()) {
+                val item = results.optJSONObject(index) ?: return null
+                val id = item.optString("notificationId")
+                if (id !in expected || !seen.add(id)) return null
+                when (item.optString("status")) {
+                    "queued", "sent", "retry_scheduled", "no_devices" -> resultAccepted++
+                    "already_sent" -> resultSkipped++
+                    "rejected", "not_found" -> resultRejected++
+                    else -> return null
+                }
+            }
+
+            if (seen != expected || resultAccepted != accepted ||
+                resultSkipped != skipped || resultRejected != rejected
+            ) return null
+
+            DispatchSummary(accepted, skipped, rejected)
+        }.getOrNull()
+    }
 
     companion object {
         private const val TAG = "MarcoFCMDispatch"
