@@ -26,6 +26,7 @@ internal class GameDownloadLinksViewFactory(
     private val red: () -> Int,
     private val white: () -> Int,
     private val enqueueDownload: (url: String, label: String, sourcePostUrl: String) -> Unit,
+    private val onDownloadAccepted: () -> Unit,
     private val translate: (String) -> String
 ) {
     private data class DownloadItem(val url: String, val label: String)
@@ -214,6 +215,7 @@ internal class GameDownloadLinksViewFactory(
         }
         try {
             activity.startActivity(intent)
+            onDownloadAccepted()
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(activity, translate("تعذر فتح تطبيق التنزيل"), Toast.LENGTH_LONG).show()
         } catch (_: SecurityException) {
