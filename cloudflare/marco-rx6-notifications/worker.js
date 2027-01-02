@@ -1524,7 +1524,7 @@ async function verifyFirebaseIdToken(request) {
   return claims;
 }
 
-async function sendDirectPushTest(request, env, storage = null, verifiedUid = "") {
+async function sendDirectPushTest(request, env, storage = null, verifiedUid = "", directToken = "") {
   if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
   let claims;
   if (verifiedUid) {
@@ -1543,109 +1543,59 @@ async function sendDirectPushTest(request, env, storage = null, verifiedUid = ""
     return Response.json({ ok: false, error: "rate_limited", retryAfterSeconds: Math.ceil((30_000 - (now - previous)) / 1000) }, { status: 429 });
   }
   pushTestRateLimit.set(uid, now);
-  let failureStage = "firestore_device_lookup";
+  let failureStage = "FCM delivery";
   try {
-    // Use the Durable Object's existing device audience snapshot. The direct test
-    // must not issue another Firestore read while the project is quota-throttled.
-    let documents = [];
-    if (storage) {
-      const audience = await storage.get("deviceAudience:v1");
-      if (!audience?.devicesByUser || typeof audience.devicesByUser !== "object") {
-        throw new Error("device_audience_cache_unavailable");
-      }
-      documents = audience.devicesByUser[uid] || [];
-      // A cached global audience can be up to 15 minutes old. If this account
-      // is absent, refresh only this user's device subcollection rather than
-      // scanning the entire Firestore devices collection again.
-      if (documents.length === 0) {
-        const result = await google(env, "users/" + encodeURIComponent(uid) + "/devices");
-        documents = result.body?.documents || [];
-        if (documents.length > 0) {
-          audience.devicesByUser[uid] = documents;
-          audience.deviceDocs = Number(audience.deviceDocs || 0) + documents.length;
-          audience.devicesWithToken = Number(audience.devicesWithToken || 0) +
-            documents.filter(device => Boolean(readString(device, "token"))).length;
-          if (storage) await storage.put("deviceAudience:v1", audience);
-        }
-      }
-    } else {
-      const result = await google(env, "users/" + encodeURIComponent(uid) + "/devices");
-      documents = result.body?.documents || [];
+    // The authenticated app supplies its own current FCM token. This isolated
+    // smoke test deliberately avoids Firestore so project read-quota exhaustion
+    // cannot prevent us from testing the actual FCM transport.
+    const token = String(directToken || "");
+    if (token.length < 20 || token.length > 4096) {
+      throw new Error("invalid_direct_fcm_token");
     }
-    const eligible = documents.filter(device =>
-      readString(device, "token") &&
-      (device.fields?.blogNotificationsEnabled?.booleanValue !== false ||
-        device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false)
-    );
-    const unique = new Map(eligible.map(device => [readString(device, "token"), device]));
-    const devices = [...unique.values()];
-    if (!devices.length) {
-      return Response.json({ ok: false, error: "no_registered_device_tokens", deviceDocuments: documents.length }, { status: 404 });
-    }
-    failureStage = "fcm_oauth";
     const access = await accessToken(env);
     failureStage = "fcm_send";
     // Give the user time to leave MARCO so this test exercises background delivery.
     await new Promise(resolve => setTimeout(resolve, 8_000));
-    let acceptedCount = 0, rejectedCount = 0, unregisteredCount = 0;
-    const results = [];
-    for (const device of devices) {
-      const token = readString(device, "token");
-      const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
-        method: "POST",
-        headers: { authorization: "Bearer " + access, "content-type": "application/json" },
-        body: JSON.stringify(buildFcmMessage(token, {
-          type: "push_test",
-          title: "MARCO RX6",
-          body: "اختبار الإشعارات: اتصال FCM يعمل.",
-          notificationId: "push-test-" + now
-        })),
-        signal: AbortSignal.timeout(PUSH_TIMING.fcmRequestTimeoutMs)
+    const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
+      method: "POST",
+      headers: { authorization: "Bearer " + access, "content-type": "application/json" },
+      body: JSON.stringify(buildFcmMessage(token, {
+        type: "push_test",
+        title: "MARCO RX6",
+        body: "اختبار الإشعارات: اتصال FCM يعمل.",
+        notificationId: "push-test-" + now
+      })),
+      signal: AbortSignal.timeout(PUSH_TIMING.fcmRequestTimeoutMs)
+    });
+    const responseText = await response.text();
+    let fcmBody = {};
+    try { fcmBody = JSON.parse(responseText); } catch { }
+    if (response.ok) {
+      return Response.json({
+        ok: true, type: "direct_fcm_test", deviceCount: 1,
+        acceptedCount: 1, rejectedCount: 0, unregisteredCount: 0,
+        results: [{ status: "accepted" }]
       });
-      const responseText = await response.text();
-      let fcmBody = {};
-      try { fcmBody = JSON.parse(responseText); } catch { }
-      if (response.ok) {
-        acceptedCount++;
-        results.push({ status: "accepted" });
-      } else {
-        const unregistered = /UNREGISTERED|registration-token-not-registered/i.test(responseText);
-        if (unregistered) {
-          const devicePath = device.name.split("/documents/")[1];
-          await google(env, devicePath, { method: "DELETE" });
-          unregisteredCount++;
-          results.push({ status: "unregistered", httpStatus: response.status, errorCode: "UNREGISTERED" });
-        } else {
-          rejectedCount++;
-          const errorCode = String(fcmBody?.error?.status || fcmBody?.error?.details?.[0]?.errorCode || "FCM_REJECTED").slice(0, 80);
-          const errorMessage = String(fcmBody?.error?.message || "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 180);
-          results.push({ status: "rejected", httpStatus: response.status, errorCode, errorMessage });
-        }
-      }
     }
+    const unregistered = /UNREGISTERED|registration-token-not-registered/i.test(responseText);
+    const errorCode = String(fcmBody?.error?.status || fcmBody?.error?.details?.[0]?.errorCode || (unregistered ? "UNREGISTERED" : "FCM_REJECTED")).slice(0, 80);
+    const errorMessage = String(fcmBody?.error?.message || "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 180);
     return Response.json({
-      ok: acceptedCount > 0,
-      type: "direct_fcm_test",
-      deviceCount: devices.length,
-      acceptedCount,
-      rejectedCount,
-      unregisteredCount,
-      results
-    }, { status: acceptedCount > 0 ? 200 : 502 });
+      ok: false, type: "direct_fcm_test", deviceCount: 1,
+      acceptedCount: 0, rejectedCount: unregistered ? 0 : 1,
+      unregisteredCount: unregistered ? 1 : 0,
+      results: [{ status: unregistered ? "unregistered" : "rejected", httpStatus: response.status, errorCode, errorMessage }]
+    }, { status: 502 });
   } catch (error) {
     const message = String(error?.message || error || "");
     const reason = /Google OAuth failed/i.test(message) ? "google_oauth_rejected"
-      : /Firestore 401|Firestore 403/i.test(message) ? "firestore_permission_denied"
-      : /Firestore 404/i.test(message) ? "firestore_path_not_found"
-      : /Firestore 502|Firestore 503|Firestore 504/i.test(message) ? "firestore_upstream_5xx_" + (message.match(/Firestore (\d+)/)?.[1] || "unknown")
-      : /Firestore/i.test(message) ? "firestore_request_failed: " + message.replace(/https?:\/\/\S+/g, "[url]").slice(0, 110)
+      : /invalid_direct_fcm_token/i.test(message) ? "invalid_direct_fcm_token"
       : /timeout|abort/i.test(message) ? "request_timeout: " + message.slice(0, 110)
       : "upstream_request_failed: " + message.replace(/https?:\/\/\S+/g, "[url]").slice(0, 110);
     console.error("MARCO direct FCM test failed", JSON.stringify({ stage: failureStage, reason, message: message.slice(0, 240) }));
-    return Response.json({ ok: false, error: "direct_fcm_test_failed", stage: failureStage, reason, upstreamStatus: Number(message.match(/Firestore (\d+)/)?.[1] || 0), upstreamCode: (message.match(/Firestore \d+ ([A-Z_]+)/)?.[1] || "").slice(0, 80), upstreamMessage: message.replace(/https?:\/\/\S+/g, "[url]").slice(0, 240) }, { status: 502 });
+    return Response.json({ ok: false, error: "direct_fcm_test_failed", stage: failureStage, reason }, { status: 502 });
   }
 }
-
 async function handleRequest(request, env) {
   const url = new URL(request.url);
   if (url.pathname === "/v1/push/test") {
@@ -1655,11 +1605,17 @@ async function handleRequest(request, env) {
     } catch (error) {
       return Response.json({ ok: false, error: error?.message || "unauthorized" }, { status: 401 });
     }
+    let body = {};
+    try { body = await request.json(); } catch { }
+    const fcmToken = String(body.fcmToken || "");
+    if (fcmToken.length < 20 || fcmToken.length > 4096) {
+      return Response.json({ ok: false, error: "invalid_direct_fcm_token" }, { status: 400 });
+    }
     const id = env.POLLERS.idFromName("marco-rx6-global");
     return env.POLLERS.get(id).fetch("https://poller/push-test", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ uid: claims.sub })
+      body: JSON.stringify({ uid: claims.sub, fcmToken })
     });
   }
   if (url.pathname === "/health") {
@@ -1828,8 +1784,10 @@ export class NotificationPoller {
       let body = {};
       try { body = await request.json(); } catch { }
       const uid = String(body.uid || "");
+      const fcmToken = String(body.fcmToken || "");
       if (!uid || uid.length > 128) return Response.json({ ok: false, error: "invalid_user" }, { status: 400 });
-      return sendDirectPushTest(new Request("https://internal/push-test", { method: "POST" }), this.env, this.ctx.storage, uid);
+      if (fcmToken.length < 20 || fcmToken.length > 4096) return Response.json({ ok: false, error: "invalid_direct_fcm_token" }, { status: 400 });
+      return sendDirectPushTest(new Request("https://internal/push-test", { method: "POST" }), this.env, this.ctx.storage, uid, fcmToken);
     }
     if (request.method === "GET" && url.pathname === "/status") {
       const alarm = await this.ctx.storage.getAlarm();
