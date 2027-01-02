@@ -100,7 +100,7 @@ The Worker verifies the Firebase token, reads each exact Firestore document usin
 - The stored actor UID matches the authenticated Firebase UID.
 - Only the supported client-created event types are accepted; self-created `game` events must target the same account, while `follow` and `message` events must target another account.
 
-Accepted documents enter the same durable FCM queue. The Durable Object alarm remains the single sender, avoiding a race between request-time sends and scheduled queue draining. Repeated dispatch requests reuse the same queue key and the Firestore `pushStatus` state; per-device delivery receipts continue to suppress duplicate sends. This path does not require a collection-group scan.
+Accepted documents enter the same durable FCM queue. The Durable Object alarm remains the single sender, avoiding a race between request-time sends and scheduled queue draining. Repeated dispatch requests reuse the same queue key and the Firestore `pushStatus` state; per-device delivery receipts continue to suppress duplicate sends. This path does not require a collection-group scan. The FCM Android notification also receives a stable event tag: the same Blogger post, link-update event, or app version replaces its prior tray entry when multiple Firebase accounts/tokens on one phone receive the same logical event. Social events retain their own notification identity.
 
 ### Durable Android dispatch handoff
 
