@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { recipientNotificationId, buildNotificationEventFields, isPendingPushReady, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { recipientNotificationId, buildNotificationEventFields, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -87,6 +87,34 @@ test("one-time FCM queue cleanup removes only pending queue keys", async () => {
   assert.equal(values.has("fcmPending:old-2"), false);
   assert.equal(values.has("deviceAudience:v1"), true);
   assert.equal(values.has("notificationWorkerBuild"), true);
+});
+
+
+test("durable staged queue can recover after Firestore create and ignores pre-existing duplicates", async () => {
+  const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/e2" };
+  const values = new Map();
+  const storage = {
+    async get(key) { return values.get(key); },
+    async put(key, value) { values.set(key, value); },
+    async delete(key) { values.delete(key); }
+  };
+  const key = pendingPushQueueKey(notification);
+  const firstAttempt = await enqueueCreatedNotifications(storage, [notification], false);
+  assert.equal(firstAttempt.has(notification.name), false);
+  assert.equal(isPendingPushReady(values.get(key)), false);
+
+  // A second discovery pass sees the staged key after the worker restarted.
+  const retryAttempt = await enqueueCreatedNotifications(storage, [notification], false);
+  assert.equal(retryAttempt.has(notification.name), true);
+  await activateQueuedNotifications(storage, [notification]);
+  assert.equal(isPendingPushReady(values.get(key)), true);
+
+  // A Firestore duplicate with no previously staged key is discarded instead
+  // of being re-sent as a notification that may already have been delivered.
+  const other = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/old" };
+  await enqueueCreatedNotifications(storage, [other], false);
+  await discardStagedNotifications(storage, [other]);
+  assert.equal(values.has(pendingPushQueueKey(other)), false);
 });
 
 test("FCM UNREGISTERED removes the stale device from all Durable Object audience caches", async () => {
