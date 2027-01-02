@@ -557,6 +557,13 @@ export function advanceFeedStartIndex(startIndex, pageLength) {
   return count > 0 ? Math.max(1, Number(startIndex) || 1) + count : null;
 }
 
+export function isBloggerPostWithinWindow(post, nowMs = Date.now()) {
+  const published = Date.parse(String(post?.publishedAt || ""));
+  return Number.isFinite(published) &&
+    published >= nowMs - 72 * 60 * 60 * 1000 &&
+    published <= nowMs;
+}
+
 export function mergeBloggerSeenIds(existing, postId, limit = 1000) {
   const id = String(postId || "").trim();
   const max = Math.max(1, Number(limit) || 1000);
@@ -1027,13 +1034,8 @@ async function pollBlogger(env, storage) {
   }
 
   const known = new Set(seenIds);
-  const cutoff = Date.now() - 72 * 60 * 60 * 1000;
   const now = Date.now();
-  const fresh = posts.filter(post => {
-    if (!post.id || known.has(post.id)) return false;
-    const published = Date.parse(post.publishedAt || "");
-    return Number.isFinite(published) && published >= cutoff && published <= now;
-  });
+  const fresh = posts.filter(post => post.id && !known.has(post.id) && isBloggerPostWithinWindow(post, now));
 
   let queued = 0;
   // Process oldest first so the newest successfully queued ID remains at the
