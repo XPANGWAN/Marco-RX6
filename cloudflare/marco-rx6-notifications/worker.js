@@ -32,6 +32,33 @@ export const PUSH_TIMING = Object.freeze({
  * - In foreground, FirebaseMessagingService receives the data payload and the
  *   app keeps its localized/custom notification behavior.
  */
+export function buildNotificationTag(data) {
+  const type = String(data?.type || "notification");
+  let identity = "";
+  if (type === "blog_game" || type === "game") {
+    identity = String(data?.postUrl || "").trim().replace(/\\/$/, "").toLowerCase();
+    if (!identity) identity = [
+      String(data?.platform || "").trim().toLowerCase(),
+      String(data?.gameName || "").trim().replace(/\\s+/g, " ").toLowerCase()
+    ].join(":");
+  } else if (type === "link_update") {
+    identity = String(data?.linkUpdateId || "").trim();
+  } else if (type === "app_update") {
+    identity = String(data?.version || "").trim();
+  } else {
+    identity = String(data?.notificationId || "").trim();
+  }
+  if (!identity) return "";
+  // Stable FNV-1a tag keeps same logical events grouped across multiple
+  // Firebase accounts/tokens registered on one physical Android installation.
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < identity.length; index++) {
+    hash ^= identity.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return "marco-" + type.replace(/[^a-z0-9_-]/gi, "").slice(0, 20) + "-" + (hash >>> 0).toString(16);
+}
+
 export function buildFcmMessage(token, data) {
   // FCM HTTP v1 requires every data value to be a string. Keep the payload
   // bounded and omit malformed keys rather than rejecting the whole message.
@@ -53,6 +80,7 @@ export function buildFcmMessage(token, data) {
         priority: "HIGH",
         ttl: "86400s",
         notification: {
+          ...(buildNotificationTag(safeData) ? { tag: buildNotificationTag(safeData) } : {}),
           channel_id: "marco_push_alerts_v2",
           click_action: "com.marcorx6.library.OPEN_PUSH_NOTIFICATION",
           sound: "default",
