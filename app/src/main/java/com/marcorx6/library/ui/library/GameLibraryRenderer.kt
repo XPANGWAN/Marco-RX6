@@ -65,6 +65,28 @@ internal class GameLibraryRenderer(
         VisibleViewWorkScheduler.watch(view, action)
     }
 
+    private data class EngagementRefreshTarget(
+        val view: View,
+        val refresh: () -> Unit,
+        var scheduled: Boolean = false
+    )
+
+    private val engagementRefreshTargets = mutableListOf<EngagementRefreshTarget>()
+
+    private fun scheduleEngagementRefresh(target: EngagementRefreshTarget) {
+        if (target.scheduled) return
+        target.scheduled = true
+        runWhenVisible(target.view) {
+            target.scheduled = false
+            target.refresh()
+        }
+    }
+
+    private fun refreshVisibleEngagementSummaries() {
+        engagementRefreshTargets.removeAll { !it.view.isAttachedToWindow }
+        engagementRefreshTargets.forEach(::scheduleEngagementRefresh)
+    }
+
     private var lastRenderedContainer: LinearLayout? = null
     private var lastRenderedGames: List<Game>? = null
     private var lastRenderSignature: RenderSignature? = null
@@ -111,8 +133,14 @@ internal class GameLibraryRenderer(
             sameGameInstances &&
             lastRenderSignature == signature &&
             gameList.childCount > 0
-        ) return
+        ) {
+            // Re-query only visible engagement rows after a metric write. Keep the
+            // existing card tree intact to avoid cover flicker and full-list rebuilds.
+            refreshVisibleEngagementSummaries()
+            return
+        }
 
+        engagementRefreshTargets.clear()
         lastRenderedContainer = gameList
         lastRenderedGames = games.toList()
         lastRenderSignature = signature
@@ -587,7 +615,7 @@ internal class GameLibraryRenderer(
                     LinearLayout.LayoutParams(0, -2, 1f)
                 )
                 card.addView(engagement)
-                runWhenVisible(engagement) {
+                val refreshEngagement = {
                     loadEngagementSummary(game) { views, average, count ->
                         activity.runOnUiThread {
                             if (!engagement.isAttachedToWindow) return@runOnUiThread
@@ -597,6 +625,9 @@ internal class GameLibraryRenderer(
                         }
                     }
                 }
+                val engagementTarget = EngagementRefreshTarget(engagement, refreshEngagement)
+                engagementRefreshTargets += engagementTarget
+                scheduleEngagementRefresh(engagementTarget)
 
                 slot.addView(card, FrameLayout.LayoutParams(-1, -2))
                 }
