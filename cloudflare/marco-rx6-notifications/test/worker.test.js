@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -22,6 +22,26 @@ test("FCM retry queue uses stable per-notification Durable Object keys", () => {
   const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/user-1/notifications/abc" };
   assert.equal(pendingPushQueueKey(notification), PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(notification.name));
   assert.equal(pendingPushQueueKey(notification), pendingPushQueueKey(notification));
+});
+
+test("one-time FCM queue cleanup removes only pending queue keys", async () => {
+  const values = new Map([
+    ["fcmPending:old-1", { notification: { name: "old-1" } }],
+    ["fcmPending:old-2", { notification: { name: "old-2" } }],
+    ["deviceAudience:v1", { devicesWithToken: 1 }],
+    ["notificationWorkerBuild", "previous-build"]
+  ]);
+  const storage = {
+    async list({ prefix }) {
+      return new Map([...values.entries()].filter(([key]) => key.startsWith(prefix)));
+    },
+    async delete(key) { values.delete(key); }
+  };
+  assert.equal(await clearPendingPushQueue(storage), 2);
+  assert.equal(values.has("fcmPending:old-1"), false);
+  assert.equal(values.has("fcmPending:old-2"), false);
+  assert.equal(values.has("deviceAudience:v1"), true);
+  assert.equal(values.has("notificationWorkerBuild"), true);
 });
 
 test("FCM UNREGISTERED removes the stale device from all Durable Object audience caches", async () => {
