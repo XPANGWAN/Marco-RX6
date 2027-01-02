@@ -76,7 +76,7 @@ internal class FirebasePushTokenRepository(
 
         // onResume and Firebase Auth restoration can both request registration.
         // Reuse a recent successful registration unless the account, token, or
-        // notification preferences changed. Retry at least once per day.
+        // notification preferences changed. Retry at least once per day; a preference change bypasses the throttle.
         val alreadyRegistered = preferences.getString(KEY_REGISTERED_UID, null) == uid &&
             preferences.getString(KEY_REGISTERED_TOKEN_HASH, null) == documentId &&
             preferences.getBoolean(KEY_REGISTERED_BLOG_ENABLED, !blogEnabled) == blogEnabled &&
