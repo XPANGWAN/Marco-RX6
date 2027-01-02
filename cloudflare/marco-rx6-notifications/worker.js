@@ -326,9 +326,10 @@ async function getDeviceAudience(env, storage) {
       if (device.fields?.blogNotificationsEnabled?.booleanValue !== false) blogUsers.add(match[1]);
     }
     const audience = {
-      // Refresh the device audience frequently so a newly registered phone
-      // is not invisible for an hour after an earlier empty/old audience read.
-      expiresAt: Date.now() + 30_000,
+      // Keep notification targeting fresh while avoiding repeated full
+      // collection-group reads during the worker's 10-second alarm cycle.
+      // New devices or preference changes become visible within two minutes.
+      expiresAt: Date.now() + 120_000,
       deviceDocs: devices.length,
       devicesWithToken,
       appUpdateUsers: [...appUpdateUsers],
