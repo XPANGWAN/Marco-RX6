@@ -1178,8 +1178,11 @@ class MainActivity : ComponentActivity() {
             isDarkMode = ::isDarkMode,
             fontFamilyName = ::fontFamilyName,
             fontScale = ::fontScale,
-            enqueueGameDownload = { url, title, agent, disposition, mime, referrer, source ->
-                activityServicesRuntimeFeature.enqueueGameDownload(url, title, agent, disposition, mime, referrer, source)
+            enqueueGameDownload = { url, title, agent, disposition, mime, referrer, source, onEnqueued ->
+                activityServicesRuntimeFeature.enqueueGameDownload(
+                    url, title, agent, disposition, mime, referrer, source,
+                    onEnqueued = onEnqueued
+                )
             },
             white = { white },
             red = { red },
@@ -1211,14 +1214,21 @@ class MainActivity : ComponentActivity() {
                 )
             },
             recordDownload = { game ->
-                gameEngagementRepository.recordDownload(game).addOnFailureListener { error ->
-                    android.util.Log.w("MarcoGameDownloads", "Could not record game download", error)
-                }
+                gameEngagementRepository.recordDownload(game)
+                    .addOnSuccessListener { recorded ->
+                        if (recorded) renderGames()
+                    }
+                    .addOnFailureListener { error ->
+                        android.util.Log.w("MarcoGameDownloads", "Could not record game download", error)
+                    }
             },
             loadMyRating = gameEngagementRepository::loadMyRating,
             submitRating = { game, rating, callback ->
                 gameEngagementRepository.submitRating(game, rating)
-                    .addOnSuccessListener { callback(true, null) }
+                    .addOnSuccessListener {
+                        renderGames()
+                        callback(true, null)
+                    }
                     .addOnFailureListener { callback(false, it.message) }
             },
             recordViewOnce = { game ->
