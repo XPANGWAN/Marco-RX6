@@ -100,6 +100,34 @@ function fields(data) {
   }
   return result;
 }
+
+/**
+ * Canonical notification-event primitives.
+ * Discovery code supplies a stable source key; all recipient documents and
+ * FCM retries derive from that same identity, so retries never create a new event.
+ */
+export async function recipientNotificationId(userId, eventKey) {
+  const uid = String(userId || "").trim();
+  const key = String(eventKey || "").trim();
+  if (!uid || !key) throw new Error("Notification recipient and event key are required");
+  return (await sha256(uid + ":" + key)).slice(0, 40);
+}
+
+export function buildNotificationEventFields(type, eventId, payload, createdAt = new Date().toISOString()) {
+  const safeType = String(type || "").trim();
+  const safeEventId = String(eventId || "").trim();
+  if (!safeType || !safeEventId) throw new Error("Notification type and event ID are required");
+  return {
+    ...fields({
+      ...payload,
+      type: safeType,
+      eventId: safeEventId,
+      read: false,
+      pushStatus: "pending"
+    }),
+    createdAt: { timestampValue: createdAt }
+  };
+}
 export function isFirestoreQuotaError(error) {
   const message = error?.message || String(error);
   // FCM throttling (HTTP 429) is a message-delivery failure, not a Firestore
@@ -428,27 +456,22 @@ export const BLOG_NOTIFICATION_BATCH_SIZE = 400;
 async function queueBlogPostsBatch(env, users, post, storage) {
   const createdAt = new Date().toISOString();
   const writes = await Promise.all(users.map(async userId => {
-    const id = (await sha256(userId + ":" + post.id)).slice(0, 40);
+    const eventId = "blog:" + post.id;
+    const id = await recipientNotificationId(userId, post.id);
     const name = "projects/marco-rx6-v2/databases/(default)/documents/users/" +
       encodeURIComponent(userId) + "/notifications/" + id;
     return {
       update: {
         name,
-        fields: {
-          ...fields({
-            type: "blog_game",
-            actorUid: "system",
-            title: "لعبة جديدة في MARCO RX6",
-            body: post.title,
-            postUrl: post.link,
-            gameName: post.title,
-            platform: post.platform || "",
-            imageUrl: post.imageUrl || "",
-            read: false,
-            pushStatus: "pending"
-          }),
-          createdAt: { timestampValue: createdAt }
-        }
+        fields: buildNotificationEventFields("blog_game", eventId, {
+          actorUid: "system",
+          title: "لعبة جديدة في MARCO RX6",
+          body: post.title,
+          postUrl: post.link,
+          gameName: post.title,
+          platform: post.platform || "",
+          imageUrl: post.imageUrl || ""
+        }, createdAt)
       },
       currentDocument: { exists: false }
     };
@@ -651,13 +674,13 @@ export function buildLinkUpdateNotificationData(post, links, updateId) {
 async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId, storage) {
   const createdAt = new Date().toISOString();
   const entries = await Promise.all(users.map(async userId => {
-    const id = (await sha256("link-update:" + userId + ":" + updateId)).slice(0, 40);
+    const eventId = "link_update:" + updateId;
+    const id = await recipientNotificationId(userId, "link-update:" + updateId);
     const name = "projects/marco-rx6-v2/databases/(default)/documents/users/" +
       encodeURIComponent(userId) + "/notifications/" + id;
-    const notificationFields = {
-      ...fields(buildLinkUpdateNotificationData(post, links, updateId)),
-      createdAt: { timestampValue: createdAt }
-    };
+    const notificationFields = buildNotificationEventFields(
+      "link_update", eventId, buildLinkUpdateNotificationData(post, links, updateId), createdAt
+    );
     return {
       notification: { name, fields: notificationFields },
       write: { update: { name, fields: notificationFields }, currentDocument: { exists: false } }
@@ -1406,23 +1429,18 @@ async function saveAppUpdateCursor(env, storage, tag) {
   if (!response.ok) throw new Error("Unable to save app update cursor: " + response.status);
 }
 async function queueAppUpdate(env, userId, release, storage) {
-  const id = (await sha256("app-update:" + userId + ":" + release.tag)).slice(0, 40);
+  const eventId = "app_update:" + release.tag;
+  const id = await recipientNotificationId(userId, "app-update:" + release.tag);
   const token = await accessToken(env);
   const collectionPath = "users/" + encodeURIComponent(userId) + "/notifications";
   const documentName = "projects/marco-rx6-v2/databases/(default)/documents/" + collectionPath + "/" + id;
-  const notificationFields = {
-    ...fields({
-      type: "app_update",
-      actorUid: "system",
-      title: "تحديث جديد متاح لـ MARCO",
-      body: release.name,
-      version: release.tag,
-      releaseUrl: release.url,
-      read: false,
-      pushStatus: "pending"
-    }),
-    createdAt: { timestampValue: new Date().toISOString() }
-  };
+  const notificationFields = buildNotificationEventFields("app_update", eventId, {
+    actorUid: "system",
+    title: "تحديث جديد متاح لـ MARCO",
+    body: release.name,
+    version: release.tag,
+    releaseUrl: release.url
+  });
   const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + collectionPath + "?documentId=" + id, {
     method: "POST",
     headers: { authorization: "Bearer " + token, "content-type": "application/json" },
