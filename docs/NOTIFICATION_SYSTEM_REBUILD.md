@@ -47,7 +47,7 @@ Supported event types:
    - Ordinary app-update announcements must never accidentally become mandatory updates.
 
 6. **Diagnostics**
-   - Expose safe counts and timestamps for each discovery stage, event creation, queue depth, delivery outcomes, retries, invalid tokens, and last error category.
+   - Expose safe counts and timestamps for each discovery stage, event creation, queue depth, delivery outcomes, retries, invalid tokens, and last error category. The public `/health` response now includes an allowlisted summary of the most recent stage result (scan counts, changed posts, queued events, and FCM outcomes) while excluding raw URLs, user IDs, tokens, and arbitrary result fields.
    - Never expose FCM tokens, Firebase UIDs, service-account data, or raw authorization details publicly.
    - Distinguish queued, FCM-accepted, device-received (only when evidenced), and Android-notification-posted states.
 
