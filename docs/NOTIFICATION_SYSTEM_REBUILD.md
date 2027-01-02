@@ -1,0 +1,72 @@
+# MARCO RX6 Notification System Rebuild
+
+Status: implementation in progress. The existing notification path remains active until the replacement passes its acceptance tests.
+
+## Scope
+
+Rebuild the notification delivery and event-discovery layer as one event-driven pipeline. Do not replace Firebase Authentication, Firestore, FCM credentials, account/device identity, or the existing mandatory-update UI.
+
+Supported event types:
+- `blog_game`: newly published Blogger game posts.
+- `link_update`: changed download links on an existing Blogger post.
+- `app_update`: newly available public application releases.
+- `app_update_required`: release policy says an installed app version must be blocked until updated.
+- Existing social/system notification types already stored under each user's notification inbox.
+
+## Required architecture
+
+1. **Event discovery**
+   - Blogger new-post discovery has a durable cursor and a first-run baseline.
+   - Link discovery compares normalized download-link sets per Blogger post. Empty/partial feed parses must never overwrite a known-good snapshot or generate false updates.
+   - Release discovery reads the public releases source and separates ordinary release announcements from mandatory minimum-version policy.
+   - Discovery checkpoints advance only after the event and its recipient fan-out have been durably accepted.
+
+2. **Canonical event**
+   - Every event has a stable `eventId`, `type`, `createdAt`, title/body, source identity, and optional deep-link/update metadata.
+   - Recipient notification document IDs are deterministic from `uid + eventId`.
+   - One event is the source of truth for both the Firestore inbox item and its FCM delivery job.
+   - Duplicate discovery, retries, multiple registered devices, and multiple user accounts on one installation must not create repeated visible alerts.
+
+3. **Recipient and device delivery**
+   - Respect per-user preferences for blog/link notifications and app-update notifications.
+   - Deliver independently per registered device; isolate invalid tokens and transient failures.
+   - Use bounded batches, retry with backoff, and dead-letter/terminal diagnostics after the configured attempt limit.
+   - Do not use unbounded collection-group scans or repeatedly query Firestore in ways that exhaust read quota.
+   - An FCM HTTP acceptance is not reported as device display confirmation.
+
+4. **Android**
+   - Keep data payload fields string-only and include a notification fallback for background display.
+   - Foreground and background notification handling use the same event identity and dedupe policy.
+   - Tapping blog/link notifications opens the relevant game/post; app-update announcements open the official download page.
+   - The app's existing startup gate and cached mandatory-update dialog remain authoritative for blocking access. A push is only a prompt; mandatory enforcement must still work if push is missed or notifications are disabled.
+
+5. **Mandatory update**
+   - Preserve the current signed/validated update metadata path and official download-host validation.
+   - A server-defined minimum supported version/versionCode must be checked during startup before the library is rendered.
+   - If the installed version is below the minimum, persist the required state and show the existing non-dismissible mandatory update flow.
+   - Ordinary app-update announcements must never accidentally become mandatory updates.
+
+6. **Diagnostics**
+   - Expose safe counts and timestamps for each discovery stage, event creation, queue depth, delivery outcomes, retries, invalid tokens, and last error category.
+   - Never expose FCM tokens, Firebase UIDs, service-account data, or raw authorization details publicly.
+   - Distinguish queued, FCM-accepted, device-received (only when evidenced), and Android-notification-posted states.
+
+## Rollout and safety
+
+- Backup branch created before changes: `backup/before-notification-rebuild-2027-01-02`.
+- Keep the current worker and Android paths available while the new pipeline is tested.
+- Do not clear the live pending queue as part of rollout.
+- Do not change Firebase rules, secrets, app identity, or the public release repository.
+- Switch discovery/delivery over only after unit tests and a real-device acceptance test pass.
+- Preserve the stable-release guard: production release publication requires `[publish-release]` in the commit message.
+
+## Acceptance tests
+
+- New Blogger post creates exactly one inbox event per opted-in account and one logical alert per installation.
+- Editing only download URLs creates one link-update event and the new link opens correctly.
+- Repeated feed scans and worker restarts do not duplicate notifications or lose unprocessed events.
+- Ordinary app release creates an update announcement.
+- A release with a higher minimum supported version blocks an older installation before library rendering, even with push disabled/offline during release.
+- A current installation is not blocked by an ordinary release.
+- FCM transient errors retry without losing the Firestore inbox item; unregistered tokens are isolated.
+- Direct FCM smoke test and real event tests report acceptance separately from actual Android display.
