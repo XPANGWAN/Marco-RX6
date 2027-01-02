@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-92-firestore-error-detail-2027-01-02";
+const WORKER_BUILD_ID = "v8-92-fcm-test-device-cache-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1524,13 +1524,17 @@ async function verifyFirebaseIdToken(request) {
   return claims;
 }
 
-async function sendDirectPushTest(request, env) {
+async function sendDirectPushTest(request, env, storage = null, verifiedUid = "") {
   if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
   let claims;
-  try {
-    claims = await verifyFirebaseIdToken(request);
-  } catch (error) {
-    return Response.json({ ok: false, error: error?.message || "unauthorized" }, { status: 401 });
+  if (verifiedUid) {
+    claims = { sub: verifiedUid };
+  } else {
+    try {
+      claims = await verifyFirebaseIdToken(request);
+    } catch (error) {
+      return Response.json({ ok: false, error: error?.message || "unauthorized" }, { status: 401 });
+    }
   }
   const uid = claims.sub;
   const now = Date.now();
@@ -1541,10 +1545,19 @@ async function sendDirectPushTest(request, env) {
   pushTestRateLimit.set(uid, now);
   let failureStage = "firestore_device_lookup";
   try {
-    // Deliberately bypass all audience caches, Blogger discovery and retry queues.
-    // This isolates the current signed-in installation's Firestore token -> FCM path.
-    const result = await google(env, "users/" + encodeURIComponent(uid) + "/devices");
-    const documents = result.body?.documents || [];
+    // Use the Durable Object's existing device audience snapshot. The direct test
+    // must not issue another Firestore read while the project is quota-throttled.
+    let documents = [];
+    if (storage) {
+      const audience = await storage.get("deviceAudience:v1");
+      if (!audience?.devicesByUser || typeof audience.devicesByUser !== "object") {
+        throw new Error("device_audience_cache_unavailable");
+      }
+      documents = audience.devicesByUser[uid] || [];
+    } else {
+      const result = await google(env, "users/" + encodeURIComponent(uid) + "/devices");
+      documents = result.body?.documents || [];
+    }
     const eligible = documents.filter(device =>
       readString(device, "token") &&
       (device.fields?.blogNotificationsEnabled?.booleanValue !== false ||
@@ -1621,7 +1634,20 @@ async function sendDirectPushTest(request, env) {
 
 async function handleRequest(request, env) {
   const url = new URL(request.url);
-  if (url.pathname === "/v1/push/test") return sendDirectPushTest(request, env);
+  if (url.pathname === "/v1/push/test") {
+    let claims;
+    try {
+      claims = await verifyFirebaseIdToken(request);
+    } catch (error) {
+      return Response.json({ ok: false, error: error?.message || "unauthorized" }, { status: 401 });
+    }
+    const id = env.POLLERS.idFromName("marco-rx6-global");
+    return env.POLLERS.get(id).fetch("https://poller/push-test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ uid: claims.sub })
+    });
+  }
   if (url.pathname === "/health") {
     let runtime = { poller: "unavailable" };
     try {
@@ -1784,6 +1810,13 @@ export class NotificationPoller {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/push-test") {
+      let body = {};
+      try { body = await request.json(); } catch { }
+      const uid = String(body.uid || "");
+      if (!uid || uid.length > 128) return Response.json({ ok: false, error: "invalid_user" }, { status: 400 });
+      return sendDirectPushTest(new Request("https://internal/push-test", { method: "POST" }), this.env, this.ctx.storage, uid);
+    }
     if (request.method === "GET" && url.pathname === "/status") {
       const alarm = await this.ctx.storage.getAlarm();
       const stageBackoff = {};
