@@ -113,3 +113,13 @@ The Android client now persists client-created notification dispatch requests as
 - WorkManager remains lazily initialized to preserve the app's existing startup behavior.
 
 This closes the prior in-memory-only retry gap for follow, message, and game notifications. It does not claim that FCM acceptance proves Android displayed the notification; real-device display remains an acceptance test.
+
+
+## Blogger cursor-gap recovery (v8-104)
+
+- Blogger discovery now explicitly requests `orderby=published`, so edits to older posts do not reorder pages during cursor recovery.
+- When the saved post ID is outside the first four feed pages, the Worker stores a durable `bloggerCursorGap:v1` checkpoint with the original cursor, a fixed publication-date window, the upper-bound post, the next page index, and the previous-page anchor.
+- The checkpoint resumes across alarm cycles, validates the prior-page anchor, and restarts the bounded scan if the page sequence changes. Newly published posts fall outside the fixed upper bound and therefore do not shift the active scan.
+- Each page is queued before its checkpoint advances. Notification IDs remain deterministic, so a retry after a crash is safe against duplicate Firestore notification documents and repeated FCM delivery.
+- The saved Blogger cursor advances only after the old cursor is found or the bounded range is exhausted. If the saved cursor timestamp is ahead of the upper bound, the checkpoint remains active and health diagnostics report `cursorTimestampAhead` rather than silently advancing.
+- Public health now includes the previously persisted per-stage results, allowing Blogger discovery and FCM delivery to be diagnosed independently.
