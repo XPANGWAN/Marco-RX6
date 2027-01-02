@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
 
 test("authenticated client dispatch accepts only matching social and self-game events", () => {
   const make = (recipient, type, actor) => ({
@@ -502,4 +502,33 @@ test("extracts Firebase ID tokens from standard Bearer authorization headers", (
   assert.equal(extractFirebaseBearerToken("bearer\tabc.def.ghi"), "abc.def.ghi");
   assert.equal(extractFirebaseBearerToken("Basic abc.def.ghi"), "");
   assert.equal(extractFirebaseBearerToken(""), "");
+});
+
+
+test("public health diagnostics expose bounded stage metrics without user identifiers or raw URLs", () => {
+  const summary = safeStageResultSummary("link_update_discovery", {
+    scanned: 120,
+    pagesFetched: 3,
+    changed: 2,
+    deferredChanges: 1,
+    optedInUsers: 47,
+    queued: 94,
+    totalLinks: 350,
+    cursorSecret: "private-user-id",
+    postUrl: "https://private.example/post"
+  });
+  assert.deepEqual(summary, {
+    scanned: 120,
+    pagesFetched: 3,
+    changed: 2,
+    deferredChanges: 1,
+    optedInUsers: 47,
+    queued: 94,
+    totalLinks: 350
+  });
+  assert.equal(safeStageResultSummary("blogger_discovery", null), null);
+  assert.deepEqual(
+    safeStageResultSummary("app_update_discovery", { version: "V8.99", queued: 100 }),
+    { queued: 100, version: "V8.99" }
+  );
 });
