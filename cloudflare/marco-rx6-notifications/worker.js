@@ -453,6 +453,30 @@ export function duplicateNotificationDisposition(status) {
 
 export const BLOG_NOTIFICATION_BATCH_SIZE = 400;
 
+export async function reconcileStagedNotifications(storage, notifications, statuses, stagedBefore, duplicateCodes = [6]) {
+  const duplicates = new Set(duplicateCodes);
+  const confirmed = [];
+  const staleStages = [];
+  let unexpected = 0;
+  for (let index = 0; index < notifications.length; index++) {
+    const notification = notifications[index];
+    const code = Number(statuses[index]?.code || 0);
+    if (code === 0) {
+      confirmed.push(notification);
+    } else if (duplicates.has(code)) {
+      if (stagedBefore?.has(String(notification.name))) confirmed.push(notification);
+      else staleStages.push(notification);
+    } else {
+      // Keep an unconfirmed stage non-sendable. The caller must fail the
+      // discovery operation so its cursor/snapshot is not acknowledged.
+      unexpected++;
+    }
+  }
+  if (confirmed.length) await activateQueuedNotifications(storage, confirmed);
+  if (staleStages.length) await discardStagedNotifications(storage, staleStages);
+  return { confirmed: confirmed.length, discardedDuplicates: staleStages.length, unexpected };
+}
+
 async function queueBlogPostsBatch(env, users, post, storage) {
   const createdAt = new Date().toISOString();
   const writes = await Promise.all(users.map(async userId => {
@@ -487,22 +511,15 @@ async function queueBlogPostsBatch(env, users, post, storage) {
     // Firestore write, the deterministic retry will activate this same key.
     const stagedBefore = await enqueueCreatedNotifications(storage, notifications, false);
     const statuses = await firestoreBatchWrite(env, batch, "blog notification");
-    const created = batch.filter((write, index) =>
-      !statuses[index]?.code || statuses[index].code === 0
-    ).map(write => ({ name: write.update.name, fields: write.update.fields }));
-    const recoverableDuplicates = batch.filter((write, index) =>
-      statuses[index]?.code === 6 && stagedBefore.has(write.update.name)
-    ).map(write => ({ name: write.update.name, fields: write.update.fields }));
-    const duplicates = batch.length - created.length - recoverableDuplicates.length;
-    const confirmed = [...created, ...recoverableDuplicates];
-    const staleStages = batch.filter((write, index) =>
-      statuses[index]?.code === 6 && !stagedBefore.has(write.update.name)
-    ).map(write => ({ name: write.update.name, fields: write.update.fields }));
-    if (confirmed.length) await activateQueuedNotifications(storage, confirmed);
-    if (staleStages.length) await discardStagedNotifications(storage, staleStages);
-    if (duplicates) {
+    const reconciled = await reconcileStagedNotifications(
+      storage, notifications, statuses, stagedBefore, [6]
+    );
+    if (reconciled.unexpected) {
+      throw new Error("Blogger notification batch contained " + reconciled.unexpected + " unconfirmed write(s)");
+    }
+    if (reconciled.discardedDuplicates) {
       console.log("MARCO duplicate Blogger notifications skipped (already created)", JSON.stringify({
-        postId: post.id, duplicates, batchSize: batch.length
+        postId: post.id, duplicates: reconciled.discardedDuplicates, batchSize: batch.length
       }));
     }
   }
@@ -706,19 +723,14 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
   // confirms either a new document or an already-existing duplicate.
   const stagedBefore = await enqueueCreatedNotifications(storage, notifications, false);
   const statuses = await firestoreBatchWrite(env, entries.map(entry => entry.write), "link notification");
-  const created = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0)
-    .map(entry => entry.notification);
-  const recoverableDuplicates = entries.filter((entry, index) =>
-    (statuses[index]?.code === 6 || statuses[index]?.code === 9) && stagedBefore.has(entry.notification.name)
-  ).map(entry => entry.notification);
-  const staleStages = entries.filter((entry, index) =>
-    (statuses[index]?.code === 6 || statuses[index]?.code === 9) && !stagedBefore.has(entry.notification.name)
-  ).map(entry => entry.notification);
-  const confirmed = [...created, ...recoverableDuplicates];
-  if (confirmed.length) await activateQueuedNotifications(storage, confirmed);
-  if (staleStages.length) await discardStagedNotifications(storage, staleStages);
+  const reconciled = await reconcileStagedNotifications(
+    storage, notifications, statuses, stagedBefore, [6, 9]
+  );
+  if (reconciled.unexpected) {
+    throw new Error("Link notification batch contained " + reconciled.unexpected + " unconfirmed write(s)");
+  }
   console.info("MARCO link notifications staged and confirmed for FCM queue", JSON.stringify({
-    confirmed: confirmed.length, duplicates: entries.length - confirmed.length
+    confirmed: reconciled.confirmed, duplicates: reconciled.discardedDuplicates
   }));
 }
 
@@ -1545,20 +1557,14 @@ async function queueAppUpdate(env, userId, release, storage) {
   if (!response.ok && response.status !== 409) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
-  if (response.ok) {
-    await activateQueuedNotifications(storage, [notification]);
-    console.info("MARCO app-update notification confirmed in durable FCM queue", JSON.stringify({
-      version: release.tag, duplicate: false
-    }));
-  } else if (duplicateNotificationDisposition(response.status) === "already_exists") {
-    if (stagedBefore.has(notification.name)) {
-      await activateQueuedNotifications(storage, [notification]);
-      console.info("MARCO recovered previously staged app-update notification", JSON.stringify({ version: release.tag }));
-    } else {
-      await discardStagedNotifications(storage, [notification]);
-      console.log("MARCO duplicate app-update notification skipped", JSON.stringify({ notificationId: id }));
-    }
-  }
+  const reconciled = await reconcileStagedNotifications(
+    storage, [notification], [{ code: response.ok ? 0 : 6 }], stagedBefore, [6]
+  );
+  console.info("MARCO app-update notification reconciled", JSON.stringify({
+    version: release.tag,
+    confirmed: reconciled.confirmed,
+    duplicateSkipped: reconciled.discardedDuplicates
+  }));
 }
 async function pollAppUpdate(env, storage) {
   const release = await getLatestRelease();
