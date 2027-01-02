@@ -482,7 +482,6 @@ async function queueBlogPostsBatch(env, users, post, storage) {
   // deterministic duplicates are not sent a second time.
   for (let offset = 0; offset < writes.length; offset += BLOG_NOTIFICATION_BATCH_SIZE) {
     const batch = writes.slice(offset, offset + BLOG_NOTIFICATION_BATCH_SIZE);
-    const statuses = await firestoreBatchWrite(env, batch, "blog notification");
     const notifications = batch.map(write => ({ name: write.update.name, fields: write.update.fields }));
     // Stage first in Durable Object storage. If the worker stops after the
     // Firestore write, the deterministic retry will activate this same key.
@@ -1327,6 +1326,11 @@ async function deliverCreatedNotification(env, notification, storage) {
 }
 
 export const PENDING_PUSH_QUEUE_PREFIX = "fcmPending:";
+export function isPendingPushReady(item, now = Date.now()) {
+  // Legacy records have no ready flag and remain deliverable.
+  return Boolean(item?.notification) && item.ready !== false &&
+    Number(item.nextAttemptAt || 0) <= now;
+}
 export function pendingPushQueueKey(notification) {
   return PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(String(notification?.name || ""));
 }
@@ -1543,11 +1547,7 @@ async function deliverPending(env, storage) {
   const queued = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
   const now = Date.now();
   const candidates = [...queued.entries()]
-    // Staged entries are durable before the Firestore create. They must not
-    // reach FCM until the matching inbox document is confirmed to exist.
-    // Missing "ready" is treated as true for legacy queue records.
-    .filter(([, item]) => item && item.notification && item.ready !== false &&
-      Number(item.nextAttemptAt || 0) <= now)
+    .filter(([, item]) => isPendingPushReady(item, now))
     .slice(0, MAX_PENDING_PER_RUN);
   const dueRetries = candidates.length;
   let sent = 0, skipped = 0, claimed = 0, duplicatesPrevented = 0, retried = 0;
