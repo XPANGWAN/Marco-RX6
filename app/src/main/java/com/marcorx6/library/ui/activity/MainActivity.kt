@@ -1216,7 +1216,10 @@ class MainActivity : ComponentActivity() {
             recordDownload = { game ->
                 gameEngagementRepository.recordDownload(game)
                     .addOnSuccessListener { recorded ->
-                        if (recorded) renderGames()
+                        if (recorded) {
+                            renderGames()
+                            libraryRuntimeFeature.refreshHomeDownloadCount(game)
+                        }
                     }
                     .addOnFailureListener { error ->
                         android.util.Log.w("MarcoGameDownloads", "Could not record game download", error)
