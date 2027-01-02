@@ -54,9 +54,11 @@ internal class ActivityServicesRuntimeFeature(
         hintedMimeType: String = "",
         referrer: String = "",
         sourcePostUrl: String = "",
-        allowBinLoaderChoice: Boolean = true
+        allowBinLoaderChoice: Boolean = true,
+        onEnqueued: () -> Unit = {}
     ) = downloadFeature.enqueueGameDownload(
-        link, title, userAgent, contentDisposition, hintedMimeType, referrer, sourcePostUrl, allowBinLoaderChoice
+        link, title, userAgent, contentDisposition, hintedMimeType, referrer,
+        sourcePostUrl, allowBinLoaderChoice, onEnqueued
     )
 
     fun showDownloadManager() = downloadFeature.showManager()
