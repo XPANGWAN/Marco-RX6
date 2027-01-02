@@ -83,6 +83,7 @@ internal class MainLibraryInterfaceController(
     private var cachedHomeShell: View? = null
     private var discoveryListOpen: Boolean = false
     private var refreshLatestAdditions: (() -> Unit)? = null
+    private var refreshMostDownloadedForGame: ((Game) -> Unit)? = null
     private var latestAdditionsSignature: List<String>? = null
 
     fun restoreHomeIfDiscoveryList(): Boolean {
@@ -98,6 +99,12 @@ internal class MainLibraryInterfaceController(
         if (!discoveryListOpen && activeDockTab == "HOME") {
             refreshLatestAdditions?.invoke()
         }
+    }
+
+    fun refreshHomeDownloadCount(game: Game) {
+        // The home shell may be temporarily detached behind a discovery list;
+        // refresh its retained most-downloaded shelf so it is correct on return.
+        refreshMostDownloadedForGame?.invoke(game)
     }
 
     fun updatePalette(bg: Int, panel: Int, red: Int, white: Int, gray: Int) {
@@ -212,6 +219,7 @@ internal class MainLibraryInterfaceController(
         searchRenderRunnable?.let(mainHandler::removeCallbacks)
         searchRenderRunnable = null
         refreshLatestAdditions = null
+        refreshMostDownloadedForGame = null
         latestAdditionsSignature = null
         mainHandler.removeCallbacksAndMessages(null)
     }
@@ -1715,6 +1723,13 @@ internal class MainLibraryInterfaceController(
                 mostDownloadedShelf.addView(horizontal)
             }
         }
+        refreshMostDownloadedForGame = { game ->
+            loadDownloadCount(game) { count ->
+                downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] = count
+                renderMostDownloaded()
+            }
+        }
+
         // Show the section before starting any network/statistics work.
         renderMostDownloaded()
         if (discoveryGames.isEmpty()) {
