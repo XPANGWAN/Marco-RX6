@@ -554,9 +554,9 @@ async function queueBlogPostsBatch(env, users, post, storage) {
 }
 export function buildBloggerFeedUrl(startIndex = 1, range = null) {
   const url = new URL(FEED_URL);
-  // Match the Blogger ordering already proven to work in link discovery.
-  // Using one ordering for every page keeps pagination and anchor checks consistent.
-  url.searchParams.set("orderby", "updated");
+  // Publication order is immutable when a post is edited, unlike updated order.
+  // This keeps start-index pagination and persisted page anchors stable across cycles.
+  url.searchParams.set("orderby", "published");
   url.searchParams.set("max-results", String(FEED_PAGE_SIZE));
   url.searchParams.set("start-index", String(Math.max(1, Number(startIndex) || 1)));
   // Do not send published-min/published-max: Blogger returns HTTP 400 for
