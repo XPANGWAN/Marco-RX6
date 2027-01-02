@@ -247,6 +247,38 @@ internal class GameEngagementRepository(
             }
     }
 
+    /** Loads only the download counter for ranking shelves, avoiding unrelated views and ratings queries. */
+    fun loadDownloadCount(
+        game: Game,
+        callback: (Long) -> Unit,
+        onError: (Exception) -> Unit = {}
+    ) {
+        val id = gameId(game)
+        val cached = synchronized(summaryLock) {
+            summaryCache[id]
+                ?.takeIf { System.currentTimeMillis() - it.cachedAt < SUMMARY_CACHE_TTL_MS }
+                ?.value?.downloads
+        }
+        if (cached != null) {
+            callback(cached)
+            return
+        }
+
+        countDocuments(gameDocument(game).collection("downloads"))
+            .addOnSuccessListener { count ->
+                synchronized(summaryLock) {
+                    summaryCache[id]?.let { entry ->
+                        summaryCache[id] = CachedSummary(
+                            entry.value.copy(downloads = count),
+                            System.currentTimeMillis()
+                        )
+                    }
+                }
+                callback(count)
+            }
+            .addOnFailureListener(onError)
+    }
+
     data class UserRating(val game: Game, val rating: Int)
 
     /** Loads this account's ratings in one collection-group request, then maps them
