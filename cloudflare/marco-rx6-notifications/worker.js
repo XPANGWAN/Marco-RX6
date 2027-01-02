@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-92-fcm-direct-test-lab-2027-01-01";
+const WORKER_BUILD_ID = "v8-92-firebase-bearer-header-fix-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1469,9 +1469,12 @@ export function firebaseIdTokenClaimsAreValid(claims, nowSeconds = Math.floor(Da
   );
 }
 
+export function extractFirebaseBearerToken(authorization) {
+  return String(authorization || "").match(/^Bearer\s+(.+)$/i)?.[1] || "";
+}
+
 async function verifyFirebaseIdToken(request) {
-  const authorization = request.headers.get("authorization") || "";
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1] || "";
+  const token = extractFirebaseBearerToken(request.headers.get("authorization"));
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("missing_or_malformed_firebase_id_token");
   const header = decodeBase64UrlJson(parts[0]);

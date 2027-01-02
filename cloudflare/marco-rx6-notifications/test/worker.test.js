@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, invalidateUnregisteredDeviceCache } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -323,4 +323,12 @@ test("accepts only Firebase ID token claims for the MARCO Firebase project", () 
     exp: now - 1,
     iat: now - 3600
   }, now), false);
+});
+
+
+test("extracts Firebase ID tokens from standard Bearer authorization headers", () => {
+  assert.equal(extractFirebaseBearerToken("Bearer abc.def.ghi"), "abc.def.ghi");
+  assert.equal(extractFirebaseBearerToken("bearer\tabc.def.ghi"), "abc.def.ghi");
+  assert.equal(extractFirebaseBearerToken("Basic abc.def.ghi"), "");
+  assert.equal(extractFirebaseBearerToken(""), "");
 });
