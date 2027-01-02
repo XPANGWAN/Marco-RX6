@@ -99,6 +99,7 @@ internal class MainLibraryFeature(
     fun create() = controller.create()
     fun restoreHomeIfDiscoveryList() = controller.restoreHomeIfDiscoveryList()
     fun refreshHomeDiscoverySections() = controller.refreshHomeDiscoverySections()
+    fun refreshHomeDownloadCount(game: Game) = controller.refreshHomeDownloadCount(game)
     fun updateAdminAction() = controller.updateAdminAction()
     fun dispose() = controller.dispose()
 }
