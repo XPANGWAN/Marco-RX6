@@ -90,3 +90,14 @@ This closes the crash window where a Firestore notification could be created suc
 
 
 Recovery also distinguishes a previously staged event from an unrelated pre-existing Firestore duplicate. Only a previously staged event can be reactivated after an ALREADY_EXISTS response; a new temporary stage for an old duplicate is discarded, preventing duplicate push replay after a successful earlier delivery.
+
+### Authenticated dispatch for client-created notifications (v8-99)
+
+Some existing inbox events are created by the Android client rather than Blogger/release discovery: `game`, `follow`, and `message`. After the Firestore batch commits, the app sends the exact recipient UID and notification document IDs to `POST /v1/notifications/dispatch` with its Firebase ID token.
+
+The Worker verifies the Firebase token, reads each exact Firestore document using the trusted service account, and checks that:
+- The document path belongs to the supplied recipient.
+- The stored actor UID matches the authenticated Firebase UID.
+- Only the supported client-created event types are accepted; self-created `game` events must target the same account, while `follow` and `message` events must target another account.
+
+Accepted documents enter the same durable FCM queue. The Durable Object alarm remains the single sender, avoiding a race between request-time sends and scheduled queue draining. Repeated dispatch requests reuse the same queue key and the Firestore `pushStatus` state; per-device delivery receipts continue to suppress duplicate sends. This path does not require a collection-group scan.
