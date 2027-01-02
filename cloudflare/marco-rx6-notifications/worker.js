@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-98-staged-durable-fcm-queue-2027-01-02";
+const WORKER_BUILD_ID = "v8-99-authenticated-social-notification-dispatch-2027-01-02";
 const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-93-clear-pending-fcm-queue-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
@@ -1661,6 +1661,63 @@ async function verifyFirebaseIdToken(request) {
   return claims;
 }
 
+export function validateClientNotificationDispatch(notification, actorUid, recipientUid) {
+  if (!notification?.name || !actorUid || !recipientUid) return "invalid_identity";
+  const parts = String(notification.name).split("/documents/")[1]?.split("/") || [];
+  const userIndex = parts.indexOf("users");
+  if (userIndex < 0 || parts[userIndex + 1] !== recipientUid ||
+      parts[userIndex + 2] !== "notifications" || !parts[userIndex + 3]) {
+    return "recipient_path_mismatch";
+  }
+  const type = readString(notification, "type");
+  const actor = readString(notification, "actorUid");
+  if (!["follow", "message", "game"].includes(type)) return "unsupported_notification_type";
+  if (actor !== actorUid) return "actor_mismatch";
+  if (type === "game" ? actorUid !== recipientUid : actorUid === recipientUid) {
+    return "invalid_actor_recipient_pair";
+  }
+  if (!readString(notification, "title") || !readString(notification, "body")) {
+    return "missing_notification_content";
+  }
+  return "";
+}
+
+async function dispatchClientNotifications(env, storage, actorUid, recipientUid, notificationIds) {
+  if (!storage) throw new Error("durable_queue_unavailable");
+  const results = [];
+  for (const notificationId of notificationIds) {
+    const path = "users/" + encodeURIComponent(recipientUid) +
+      "/notifications/" + encodeURIComponent(notificationId);
+    const result = await google(env, path);
+    if (result.status !== 200 || !result.body?.name) {
+      results.push({ notificationId, status: "not_found" });
+      continue;
+    }
+    const notification = result.body;
+    const invalidReason = validateClientNotificationDispatch(notification, actorUid, recipientUid);
+    if (invalidReason) {
+      results.push({ notificationId, status: "rejected", reason: invalidReason });
+      continue;
+    }
+    if (readString(notification, "pushStatus") === "sent") {
+      results.push({ notificationId, status: "already_sent" });
+      continue;
+    }
+    // The Firestore document is the source of truth. Queue the exact committed
+    // document only after verifying its recipient, type, and authenticated actor.
+    await enqueueCreatedNotifications(storage, [notification], true);
+    const delivery = await deliverCreatedNotification(env, notification, storage);
+    results.push({ notificationId, status: delivery });
+  }
+  return {
+    requested: notificationIds.length,
+    accepted: results.filter(item => ["sent", "retry_scheduled", "no_devices"].includes(item.status)).length,
+    skipped: results.filter(item => item.status === "already_sent").length,
+    rejected: results.filter(item => item.status === "rejected" || item.status === "not_found").length,
+    results
+  };
+}
+
 async function sendDirectPushTest(request, env, storage = null, verifiedUid = "", directToken = "") {
   if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
   let claims;
@@ -1735,6 +1792,30 @@ async function sendDirectPushTest(request, env, storage = null, verifiedUid = ""
 }
 async function handleRequest(request, env) {
   const url = new URL(request.url);
+  if (url.pathname === "/v1/notifications/dispatch") {
+    if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
+    let claims;
+    try {
+      claims = await verifyFirebaseIdToken(request);
+    } catch (error) {
+      return Response.json({ ok: false, error: "unauthorized", reason: error?.message || "invalid_token" }, { status: 401 });
+    }
+    let body = {};
+    try { body = await request.json(); } catch { }
+    const recipientUid = String(body.recipientUid || "");
+    const notificationIds = Array.isArray(body.notificationIds) ? body.notificationIds.map(String) : [];
+    if (!recipientUid || recipientUid.length > 128 ||
+        notificationIds.length < 1 || notificationIds.length > 30 ||
+        notificationIds.some(id => !/^[A-Za-z0-9_-]{1,150}$/.test(id))) {
+      return Response.json({ ok: false, error: "invalid_dispatch_request" }, { status: 400 });
+    }
+    const id = env.POLLERS.idFromName("marco-rx6-global");
+    return env.POLLERS.get(id).fetch("https://poller/dispatch", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ actorUid: claims.sub, recipientUid, notificationIds })
+    });
+  }
   if (url.pathname === "/v1/push/test") {
     let claims;
     try {
@@ -1925,6 +2006,28 @@ export class NotificationPoller {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/dispatch") {
+      let body = {};
+      try { body = await request.json(); } catch { }
+      const actorUid = String(body.actorUid || "");
+      const recipientUid = String(body.recipientUid || "");
+      const notificationIds = Array.isArray(body.notificationIds) ? body.notificationIds.map(String) : [];
+      if (!actorUid || actorUid.length > 128 || !recipientUid || recipientUid.length > 128 ||
+          notificationIds.length < 1 || notificationIds.length > 30 ||
+          notificationIds.some(id => !/^[A-Za-z0-9_-]{1,150}$/.test(id))) {
+        return Response.json({ ok: false, error: "invalid_dispatch_request" }, { status: 400 });
+      }
+      try {
+        const result = await dispatchClientNotifications(this.env, this.ctx.storage, actorUid, recipientUid, notificationIds);
+        return Response.json({ ok: true, ...result });
+      } catch (error) {
+        console.error("MARCO authenticated notification dispatch failed", JSON.stringify({
+          actorUidPresent: Boolean(actorUid), recipientUidPresent: Boolean(recipientUid),
+          error: String(error?.message || error).split(":")[0].slice(0, 100)
+        }));
+        return Response.json({ ok: false, error: "notification_dispatch_failed" }, { status: 502 });
+      }
+    }
     if (request.method === "POST" && url.pathname === "/push-test") {
       let body = {};
       try { body = await request.json(); } catch { }
