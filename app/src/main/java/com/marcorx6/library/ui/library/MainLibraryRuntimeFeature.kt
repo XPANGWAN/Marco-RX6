@@ -155,6 +155,7 @@ internal class MainLibraryRuntimeFeature(
 
     fun create() = mainLibraryFeature.create()
     fun restoreHomeIfDiscoveryList() = mainLibraryFeature.restoreHomeIfDiscoveryList()
+    fun refreshHomeDownloadCount(game: Game) = mainLibraryFeature.refreshHomeDownloadCount(game)
     fun dispose() = mainLibraryFeature.dispose()
     fun renderGames() {
         // MainLibraryInterfaceController requests an initial render while building
