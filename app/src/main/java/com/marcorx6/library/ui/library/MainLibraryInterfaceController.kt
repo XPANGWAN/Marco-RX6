@@ -1732,7 +1732,7 @@ internal class MainLibraryInterfaceController(
                     activeStatReads.incrementAndGet()
                     val game = discoveryGames[index]
                     loadDownloadCount(game) { count ->
-                        downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] = count.coerceAtLeast(0L)
+                        downloadCounts[game.bloggerPostId.ifBlank { game.name + "|" + game.platform }] = count
                         activeStatReads.decrementAndGet()
                         if (pendingStats.decrementAndGet() == 0) renderMostDownloaded()
                         else mainHandler.post { requestNextStat() }
