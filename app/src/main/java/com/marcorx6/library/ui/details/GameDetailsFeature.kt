@@ -19,7 +19,7 @@ internal class GameDetailsFeature(
     isDarkMode: () -> Boolean,
     fontFamilyName: () -> String,
     fontScale: () -> Float,
-    enqueueGameDownload: (String, String, String, String, String, String, String) -> Unit,
+    enqueueGameDownload: (String, String, String, String, String, String, String, () -> Unit) -> Unit,
     white: () -> Int,
     red: () -> Int,
     gray: () -> Int,
@@ -91,9 +91,11 @@ internal class GameDetailsFeature(
         red = red,
         white = white,
         enqueueDownload = { url, label, sourcePostUrl ->
-            activeGameForDownload?.let(recordDownload)
-            enqueueGameDownload(url, label, "", "", "", "", sourcePostUrl)
+            enqueueGameDownload(url, label, "", "", "", "", sourcePostUrl) {
+                activeGameForDownload?.let(recordDownload)
+            }
         },
+        onDownloadAccepted = { activeGameForDownload?.let(recordDownload) },
         translate = tr
     )
 
