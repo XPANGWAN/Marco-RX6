@@ -40,6 +40,9 @@ internal class AppUpdateChecker(
     /** Check cached mandatory state without showing it; startup controls when it appears. */
     fun hasCachedRequiredUpdate(): Boolean {
         val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
+        if (!preferences.getBoolean(REQUIRED_UPDATE_MANDATORY, false)) return false
+        val minimumCode = preferences.getInt(REQUIRED_UPDATE_MIN_VERSION_CODE, 0)
+        if (minimumCode > 0) return BuildConfig.VERSION_CODE < minimumCode
         val version = preferences.getString(REQUIRED_UPDATE_VERSION, null)?.trim().orEmpty()
         return version.isNotBlank() && compareVersions(version, BuildConfig.VERSION_NAME) > 0
     }
@@ -123,7 +126,7 @@ internal class AppUpdateChecker(
                     val editor = preferences.edit()
                     listOf("arm64", "arm32", "universal").forEach { abi ->
                         val candidate = downloadMap.optString(abi).trim()
-                        if (candidate.startsWith(GITHUB_RELEASE_ASSET_PREFIX)) {
+                        if (AppUpdatePolicy.isSupportedReleaseAssetUrl(candidate)) {
                             editor.putString(DOWNLOAD_URL_PREFIX + abi, candidate)
                         } else {
                             editor.remove(DOWNLOAD_URL_PREFIX + abi)
@@ -132,17 +135,32 @@ internal class AppUpdateChecker(
                     editor.apply()
                 }
 
+                val mandatory = update.optBoolean("mandatory", false)
+                val minimumVersionCode = if (update.has("minimumVersionCode") && !update.isNull("minimumVersionCode")) {
+                    update.optInt("minimumVersionCode").takeIf { it > 0 }
+                } else null
+                val requiresUpdate = AppUpdatePolicy.requiresMandatoryUpdate(
+                    currentVersionName = BuildConfig.VERSION_NAME,
+                    currentVersionCode = BuildConfig.VERSION_CODE,
+                    latestVersionName = latestVersion,
+                    mandatory = mandatory,
+                    minimumVersionCode = minimumVersionCode
+                )
                 preferences.edit().putLong(LAST_CHECK_KEY, System.currentTimeMillis()).apply()
-                if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) <= 0) {
-                    preferences.edit()
-                        .remove(REQUIRED_UPDATE_VERSION)
-                        .remove(REQUIRED_UPDATE_NOTES)
-                        .apply()
-                } else {
+                if (requiresUpdate) {
                     val notes = update.optString("releaseNotes").trim().take(MAX_NOTES_LENGTH)
                     preferences.edit()
                         .putString(REQUIRED_UPDATE_VERSION, latestVersion)
                         .putString(REQUIRED_UPDATE_NOTES, notes)
+                        .putBoolean(REQUIRED_UPDATE_MANDATORY, true)
+                        .putInt(REQUIRED_UPDATE_MIN_VERSION_CODE, minimumVersionCode ?: 0)
+                        .apply()
+                } else {
+                    preferences.edit()
+                        .remove(REQUIRED_UPDATE_VERSION)
+                        .remove(REQUIRED_UPDATE_NOTES)
+                        .remove(REQUIRED_UPDATE_MANDATORY)
+                        .remove(REQUIRED_UPDATE_MIN_VERSION_CODE)
                         .apply()
                 }
             } catch (error: Exception) {
@@ -304,7 +322,7 @@ internal class AppUpdateChecker(
             val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val preferences = activity.getSharedPreferences(PREFERENCES, Activity.MODE_PRIVATE)
             val directUrl = preferences.getString(DOWNLOAD_URL_PREFIX + variant, null)
-                ?.takeIf { it.startsWith(GITHUB_RELEASE_ASSET_PREFIX) }
+                ?.takeIf { AppUpdatePolicy.isSupportedReleaseAssetUrl(it) }
             val officialDownloadPrefix = NativeSecurityConfig.officialDownloadPrefix()
                 ?: throw IllegalStateException("Native update configuration is unavailable")
             val downloadUrl = directUrl ?: "${officialDownloadPrefix}download/$variant"
@@ -475,9 +493,10 @@ internal class AppUpdateChecker(
         private const val LAST_CHECK_KEY = "last_automatic_update_check"
         private const val REQUIRED_UPDATE_VERSION = "mandatory_update_version"
         private const val REQUIRED_UPDATE_NOTES = "mandatory_update_notes"
+        private const val REQUIRED_UPDATE_MANDATORY = "mandatory_update_enabled"
+        private const val REQUIRED_UPDATE_MIN_VERSION_CODE = "mandatory_update_min_version_code"
         private const val PENDING_DOWNLOAD_ID = "pending_app_update_download_id"
         private const val DOWNLOAD_URL_PREFIX = "app_update_download_url_"
-        private const val GITHUB_RELEASE_ASSET_PREFIX = "https://github.com/XPANGWAN/Marco-RX6/releases/download/"
         private const val PENDING_INSTALL_URI = "pending_app_update_install_uri"
         private const val INSTALL_PERMISSION_PROMPTED = "app_update_install_permission_prompted"
         private const val CHECK_INTERVAL_MS = 30L * 1000L
