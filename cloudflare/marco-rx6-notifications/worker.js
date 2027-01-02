@@ -1706,12 +1706,13 @@ async function dispatchClientNotifications(env, storage, actorUid, recipientUid,
     // The Firestore document is the source of truth. Queue the exact committed
     // document only after verifying its recipient, type, and authenticated actor.
     await enqueueCreatedNotifications(storage, [notification], true);
-    const delivery = await deliverCreatedNotification(env, notification, storage);
-    results.push({ notificationId, status: delivery });
+    // The Durable Object alarm is the single FCM sender for all queue items.
+    // Do not race an inline send against the scheduled queue drain.
+    results.push({ notificationId, status: "queued" });
   }
   return {
     requested: notificationIds.length,
-    accepted: results.filter(item => ["sent", "retry_scheduled", "no_devices"].includes(item.status)).length,
+    accepted: results.filter(item => ["queued", "sent", "retry_scheduled", "no_devices"].includes(item.status)).length,
     skipped: results.filter(item => item.status === "already_sent").length,
     rejected: results.filter(item => item.status === "rejected" || item.status === "not_found").length,
     results
