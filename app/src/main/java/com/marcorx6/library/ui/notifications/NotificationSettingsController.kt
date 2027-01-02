@@ -77,12 +77,11 @@ internal class NotificationSettingsController(
         }
     }
 
-
     private fun showDiagnosticReport(message: String, report: String) {
         val density = activity.resources.displayMetrics.density
+        val fullReport = "$message\n\n$report"
         val reportView = TextView(activity).apply {
-            text = "$message\n\n$report"
-            textIsSelectable = true
+            text = fullReport
             setTextIsSelectable(true)
             textSize = 13f
             setPadding((20 * density).toInt(), (12 * density).toInt(), (20 * density).toInt(), (12 * density).toInt())
@@ -93,7 +92,7 @@ internal class NotificationSettingsController(
             .setView(scroll)
             .setPositiveButton(translate("نسخ التقرير")) { _, _ ->
                 val clipboard = activity.getSystemService(Activity.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("MARCO FCM diagnostic", report))
+                clipboard.setPrimaryClip(ClipData.newPlainText("MARCO FCM diagnostic", fullReport))
                 Toast.makeText(activity, translate("تم نسخ تقرير التشخيص؛ أرسله هنا."), Toast.LENGTH_LONG).show()
             }
             .setNegativeButton(translate("إغلاق"), null)
