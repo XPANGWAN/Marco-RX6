@@ -564,8 +564,8 @@ test("Blogger feed pagination is stable and supports a fixed publication window"
   assert.equal(url.searchParams.get("orderby"), "updated");
   assert.equal(url.searchParams.get("max-results"), "50");
   assert.equal(url.searchParams.get("start-index"), "151");
-  assert.equal(url.searchParams.get("published-min"), "2026-12-01T00:00:00");
-  assert.equal(url.searchParams.get("published-max"), "2027-01-02T00:00:00");
+  assert.equal(url.searchParams.has("published-min"), false);
+  assert.equal(url.searchParams.has("published-max"), false);
 });
 
 test("Blogger cursor recovery selects posts before a found cursor and includes timestamp ties on a gap", () => {
