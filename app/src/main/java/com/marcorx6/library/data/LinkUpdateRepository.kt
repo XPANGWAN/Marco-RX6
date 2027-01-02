@@ -51,13 +51,25 @@ internal object LinkUpdateKey {
  */
 internal class LinkUpdateRepository {
     @Volatile private var cachedUpdates: Map<String, Long>? = null
+    @Volatile private var cachedAtMillis: Long = 0L
+
+    companion object {
+        // A sync can run more often than link metadata changes. Reuse the shared
+        // snapshot for five minutes instead of rereading every historical page.
+        private const val CACHE_TTL_MS = 5L * 60L * 1000L
+    }
 
     fun beginSync() {
-        cachedUpdates = null
+        if (System.currentTimeMillis() - cachedAtMillis >= CACHE_TTL_MS) {
+            cachedUpdates = null
+        }
     }
 
     fun enrich(games: List<Game>): List<Game> {
-        val updates = cachedUpdates ?: loadUpdates().also { cachedUpdates = it }
+        val updates = cachedUpdates ?: loadUpdates().also {
+            cachedUpdates = it
+            cachedAtMillis = System.currentTimeMillis()
+        }
         if (updates.isEmpty()) return games
         return games.map { game ->
             val url = LinkUpdateKey.normalizePostUrl(game.sourcePostUrl.ifBlank { game.url })
