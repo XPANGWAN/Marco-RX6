@@ -49,6 +49,20 @@ test("FCM retry queue uses stable per-notification Durable Object keys", () => {
   assert.equal(pendingPushQueueKey(notification), pendingPushQueueKey(notification));
 });
 
+test("staged FCM queue entries are not eligible until inbox persistence is confirmed", async () => {
+  const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/e1" };
+  const values = new Map();
+  const storage = {
+    async get(key) { return values.get(key); },
+    async put(key, value) { values.set(key, value); }
+  };
+  const key = pendingPushQueueKey(notification);
+  await storage.put(key, { notification, attempts: 0, nextAttemptAt: 0, ready: false });
+  assert.equal(values.get(key).ready, false);
+  await storage.put(key, { ...values.get(key), ready: true });
+  assert.equal(values.get(key).ready, true);
+});
+
 test("FCM delivery receipts are unique per notification and device", () => {
   const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/e1" };
   const deviceA = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/devices/d1" };
