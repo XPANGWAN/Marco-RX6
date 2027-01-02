@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-92-fcm-test-device-cache-2027-01-02";
+const WORKER_BUILD_ID = "v8-92-fcm-test-cache-miss-refresh-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1554,6 +1554,20 @@ async function sendDirectPushTest(request, env, storage = null, verifiedUid = ""
         throw new Error("device_audience_cache_unavailable");
       }
       documents = audience.devicesByUser[uid] || [];
+      // A cached global audience can be up to 15 minutes old. If this account
+      // is absent, refresh only this user's device subcollection rather than
+      // scanning the entire Firestore devices collection again.
+      if (documents.length === 0) {
+        const result = await google(env, "users/" + encodeURIComponent(uid) + "/devices");
+        documents = result.body?.documents || [];
+        if (documents.length > 0) {
+          audience.devicesByUser[uid] = documents;
+          audience.deviceDocs = Number(audience.deviceDocs || 0) + documents.length;
+          audience.devicesWithToken = Number(audience.devicesWithToken || 0) +
+            documents.filter(device => Boolean(readString(device, "token"))).length;
+          if (storage) await storage.put("deviceAudience:v1", audience);
+        }
+      }
     } else {
       const result = await google(env, "users/" + encodeURIComponent(uid) + "/devices");
       documents = result.body?.documents || [];
