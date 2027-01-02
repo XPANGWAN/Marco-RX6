@@ -115,7 +115,7 @@ internal class GameDetailsIdentityViewFactory(
             contentDescription = null
         }
         downloadRow.addView(downloadIcon, LinearLayout.LayoutParams(dp(16), dp(16)))
-        val downloadCount = makeText(translate("التنزيلات: 0"), 11f, primary, true).apply {
+        val downloadCount = makeText(translate("التنزيلات: —"), 11f, primary, true).apply {
             setPadding(dp(6), 0, 0, 0)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -133,7 +133,7 @@ internal class GameDetailsIdentityViewFactory(
         })
         loadDownloads(game) { count ->
             activity.runOnUiThread {
-                downloadCount.text = "${translate("التنزيلات")}: ${count.coerceAtLeast(0)}"
+                downloadCount.text = "${translate("التنزيلات")}: ${if (count >= 0) count.toString() else "—"}"
             }
         }
 
