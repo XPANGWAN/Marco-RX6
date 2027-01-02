@@ -583,7 +583,7 @@ internal class GameLibraryRenderer(
                     background = null
                 }
                 val ratingValue = makeText("—", 10f, gray, true)
-                val viewsValue = makeText("0", 10f, gray, true)
+                val viewsValue = makeText("—", 10f, gray, true)
                 fun metricItem(iconRes: Int, description: String, valueView: TextView, tint: Int): LinearLayout =
                     LinearLayout(activity).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -739,6 +739,7 @@ internal class GameLibraryRenderer(
     }
 
     private fun compactCount(value: Long): String = when {
+        value < 0 -> "—"
         value >= 1_000_000 -> String.format(Locale.US, "%.1fM", value / 1_000_000.0)
         value >= 1_000 -> String.format(Locale.US, "%.1fK", value / 1_000.0)
         else -> value.toString()
