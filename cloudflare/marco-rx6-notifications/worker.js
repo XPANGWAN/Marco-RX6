@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-92-copyable-fcm-diagnostics-2027-01-02";
+const WORKER_BUILD_ID = "v8-92-firestore-error-detail-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1611,9 +1611,9 @@ async function sendDirectPushTest(request, env) {
       : /Firestore 401|Firestore 403/i.test(message) ? "firestore_permission_denied"
       : /Firestore 404/i.test(message) ? "firestore_path_not_found"
       : /Firestore 502|Firestore 503|Firestore 504/i.test(message) ? "firestore_upstream_5xx_" + (message.match(/Firestore (\d+)/)?.[1] || "unknown")
-      : /Firestore/i.test(message) ? "firestore_request_failed"
-      : /timeout|abort/i.test(message) ? "request_timeout"
-      : "upstream_request_failed";
+      : /Firestore/i.test(message) ? "firestore_request_failed: " + message.replace(/https?:\/\/\S+/g, "[url]").slice(0, 110)
+      : /timeout|abort/i.test(message) ? "request_timeout: " + message.slice(0, 110)
+      : "upstream_request_failed: " + message.replace(/https?:\/\/\S+/g, "[url]").slice(0, 110);
     console.error("MARCO direct FCM test failed", JSON.stringify({ stage: failureStage, reason, message: message.slice(0, 240) }));
     return Response.json({ ok: false, error: "direct_fcm_test_failed", stage: failureStage, reason, upstreamStatus: Number(message.match(/Firestore (\d+)/)?.[1] || 0), upstreamCode: (message.match(/Firestore \d+ ([A-Z_]+)/)?.[1] || "").slice(0, 80), upstreamMessage: message.replace(/https?:\/\/\S+/g, "[url]").slice(0, 240) }, { status: 502 });
   }
