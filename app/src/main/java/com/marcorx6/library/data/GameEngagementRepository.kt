@@ -58,6 +58,26 @@ internal class GameEngagementRepository(
     private fun gameDocument(game: Game) =
         firestore.collection("gameMetrics").document(gameId(game))
 
+    /** Uses the cheaper server aggregate first, with a document-read fallback only
+     * when the aggregate endpoint is unavailable for this query/project. */
+    private fun countDocuments(query: com.google.firebase.firestore.Query): Task<Long> {
+        val aggregateTask = query.count().get(AggregateSource.SERVER)
+        return aggregateTask.continueWithTask { aggregate ->
+            if (aggregate.isSuccessful) {
+                Tasks.forResult(aggregate.result.count)
+            } else {
+                query.get().continue { fallback ->
+                    if (fallback.isSuccessful) {
+                        fallback.result.size().toLong()
+                    } else {
+                        throw (fallback.exception ?: aggregate.exception
+                            ?: IllegalStateException("Firestore count query failed"))
+                    }
+                }
+            }
+        }
+    }
+
     private fun invalidateSummary(game: Game) {
         synchronized(summaryLock) {
             summaryCache.remove(gameId(game))
@@ -155,17 +175,13 @@ internal class GameEngagementRepository(
         if (!shouldStartRequest) return
 
         val root = gameDocument(game)
-        // Read the actual public documents instead of Firestore aggregation queries.
-        // This keeps the counters compatible with normal collection reads and exposes
-        // the same permission/network errors as the ratings query.
-        // Count aggregations return the exact totals without downloading every
-        // view/download document to the phone. Ratings still need their values
-        // to calculate the public average score.
-        val viewsTask = root.collection("views").count().get(AggregateSource.SERVER)
+        // Keep aggregate counts as the normal low-read path. If the aggregate
+        // endpoint is rejected or unavailable, count the documents as a fallback.
+        // Ratings are read separately because their values are needed for the average.
+        val viewsTask = countDocuments(root.collection("views"))
         val ratingsTask = root.collection("ratings").get()
-        val downloadsTask = root.collection("downloads").count().get(AggregateSource.SERVER)
+        val downloadsTask = countDocuments(root.collection("downloads"))
 
-        // Keep server-side aggregate counts for views/downloads.
         // Complete all reads independently so one failed metric cannot hide the others.
         Tasks.whenAllComplete(viewsTask, ratingsTask, downloadsTask)
             .addOnSuccessListener {
@@ -177,7 +193,7 @@ internal class GameEngagementRepository(
                     ratingsTask.isSuccessful && downloadsTask.isSuccessful
 
                 if (viewsTask.isSuccessful) {
-                    summary = summary.copy(views = viewsTask.result.count)
+                    summary = summary.copy(views = viewsTask.result)
                 } else {
                     val error = viewsTask.exception ?: IllegalStateException("Views query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Views query failed for gameId=$id", error)
@@ -197,7 +213,7 @@ internal class GameEngagementRepository(
                 }
 
                 if (downloadsTask.isSuccessful) {
-                    summary = summary.copy(downloads = downloadsTask.result.count)
+                    summary = summary.copy(downloads = downloadsTask.result)
                 } else {
                     val error = downloadsTask.exception ?: IllegalStateException("Downloads query failed")
                     AppDiagnostics.log("WARN", "GameEngagement", "Downloads query failed for gameId=$id", error)
@@ -215,7 +231,8 @@ internal class GameEngagementRepository(
                     pendingSummaryCallbacks.remove(id).orEmpty()
                 }
 
-                if (allMetricsLoaded || previouslyKnownSummary != null) {
+                val anyMetricLoaded = viewsTask.isSuccessful || ratingsTask.isSuccessful || downloadsTask.isSuccessful
+                if (anyMetricLoaded || previouslyKnownSummary != null) {
                     AppDiagnostics.log(
                         "DEBUG",
                         "GameEngagement",
