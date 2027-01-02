@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-110-blogger-seen-ids-72h-2027-01-02";
+const WORKER_BUILD_ID = "v8-111-single-uid-notification-test-2027-01-02";
 const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-100-manual-pending-queue-clear-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
@@ -416,13 +416,29 @@ async function saveBlogCursor(env, storage, postId, publishedAt = "") {
   );
   if (!response.ok) throw new Error("Unable to save Blogger cursor: " + response.status + " " + (await response.text()).slice(0, 300));
 }
+// Temporary one-account isolation for notification delivery diagnostics.
+export const NOTIFICATION_TEST_ONLY_UID = "adRsQpZxcXMeDUD24DLyboiij0y2";
+export function filterDeviceAudienceByUid(audience, uid = NOTIFICATION_TEST_ONLY_UID) {
+  if (!audience || !uid) return audience;
+  const selectedDevices = Array.isArray(audience.devicesByUser?.[uid]) ? audience.devicesByUser[uid] : [];
+  const devicesByUser = selectedDevices.length ? { [uid]: selectedDevices } : {};
+  return {
+    ...audience,
+    deviceDocs: selectedDevices.length,
+    devicesWithToken: selectedDevices.filter(device => Boolean(readString(device, "token"))).length,
+    appUpdateUsers: audience.appUpdateUsers?.includes(uid) && selectedDevices.length ? [uid] : [],
+    blogUsers: audience.blogUsers?.includes(uid) && selectedDevices.length ? [uid] : [],
+    devicesByUser,
+    testOnlyUid: uid
+  };
+}
 async function getDeviceAudience(env, storage) {
   const cacheKey = "deviceAudience:v1";
   const cached = storage ? await storage.get(cacheKey) : null;
   if (cached && cached.expiresAt > Date.now() &&
       Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers) &&
       cached.devicesByUser && typeof cached.devicesByUser === "object") {
-    return cached;
+    return filterDeviceAudienceByUid(cached);
   }
   try {
     const devices = await queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 1000);
@@ -434,7 +450,7 @@ async function getDeviceAudience(env, storage) {
       if (!readString(device, "token")) continue;
       devicesWithToken++;
       const match = device.name?.match(/documents\/users\/([^/]+)\/devices\//);
-      if (!match) continue;
+      if (!match || match[1] !== NOTIFICATION_TEST_ONLY_UID) continue;
       (devicesByUser[match[1]] ||= []).push(device);
       if (device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false) appUpdateUsers.add(match[1]);
       if (device.fields?.blogNotificationsEnabled?.booleanValue !== false) blogUsers.add(match[1]);
@@ -450,11 +466,12 @@ async function getDeviceAudience(env, storage) {
       devicesByUser,
       stale: false
     };
-    if (storage) await storage.put(cacheKey, audience);
-    return audience;
+    const isolatedAudience = filterDeviceAudienceByUid(audience);
+    if (storage) await storage.put(cacheKey, isolatedAudience);
+    return isolatedAudience;
   } catch (error) {
     if (cached && Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers)) {
-      const staleAudience = { ...cached, expiresAt: Date.now() + 15 * 60_000, stale: true };
+      const staleAudience = filterDeviceAudienceByUid({ ...cached, expiresAt: Date.now() + 15 * 60_000, stale: true });
       if (storage) await storage.put(cacheKey, staleAudience);
       console.warn("MARCO using last known notification audience after Firestore quota/read failure", error?.message || String(error));
       return staleAudience;
