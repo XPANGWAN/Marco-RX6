@@ -101,3 +101,15 @@ The Worker verifies the Firebase token, reads each exact Firestore document usin
 - Only the supported client-created event types are accepted; self-created `game` events must target the same account, while `follow` and `message` events must target another account.
 
 Accepted documents enter the same durable FCM queue. The Durable Object alarm remains the single sender, avoiding a race between request-time sends and scheduled queue draining. Repeated dispatch requests reuse the same queue key and the Firestore `pushStatus` state; per-device delivery receipts continue to suppress duplicate sends. This path does not require a collection-group scan.
+
+### Durable Android dispatch handoff
+
+The Android client now persists client-created notification dispatch requests as unique WorkManager jobs after the Firestore batch commits. Each job contains only the actor UID, recipient UID, and exact notification document IDs; it does not duplicate or rewrite inbox content.
+
+- Jobs require network connectivity and use exponential backoff, surviving process death and device restarts.
+- The worker obtains a Firebase ID token at execution time, verifies that the currently signed-in account is still the original actor, and never dispatches under a different account.
+- A 401/403 response triggers one forced token refresh before retry. Transient HTTP/network failures and partially rejected dispatch responses are retried by WorkManager.
+- Work is chunked to at most 30 notification IDs and uniquely keyed, so repeated scheduling does not create duplicate work.
+- WorkManager remains lazily initialized to preserve the app's existing startup behavior.
+
+This closes the prior in-memory-only retry gap for follow, message, and game notifications. It does not claim that FCM acceptance proves Android displayed the notification; real-device display remains an acceptance test.
