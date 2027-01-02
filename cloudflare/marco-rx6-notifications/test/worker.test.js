@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
+import { buildBloggerFeedUrl, selectBloggerPostsAfterCursor, recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
 
 test("authenticated client dispatch accepts only matching social and self-game events", () => {
   const make = (recipient, type, actor) => ({
@@ -553,4 +553,40 @@ test("public health diagnostics expose bounded stage metrics without user identi
     safeStageResultSummary("app_update_discovery", { version: "V8.99", queued: 100 }),
     { queued: 100, version: "V8.99" }
   );
+});
+
+
+test("Blogger feed pagination is stable and supports a fixed publication window", () => {
+  const url = new URL(buildBloggerFeedUrl(151, {
+    publishedMin: "2026-12-01T00:00:00.000Z",
+    publishedMax: "2027-01-02T00:00:00.000Z"
+  }));
+  assert.equal(url.searchParams.get("orderby"), "published");
+  assert.equal(url.searchParams.get("max-results"), "50");
+  assert.equal(url.searchParams.get("start-index"), "151");
+  assert.equal(url.searchParams.get("published-min"), "2026-12-01T00:00:00.000Z");
+  assert.equal(url.searchParams.get("published-max"), "2027-01-02T00:00:00.000Z");
+});
+
+test("Blogger cursor recovery selects posts before a found cursor and includes timestamp ties on a gap", () => {
+  const posts = [
+    { id: "newer", publishedAt: "2027-01-02T00:00:02.000Z" },
+    { id: "tie", publishedAt: "2027-01-02T00:00:01.000Z" },
+    { id: "cursor", publishedAt: "2027-01-02T00:00:01.000Z" },
+    { id: "older", publishedAt: "2027-01-01T23:59:59.000Z" }
+  ];
+  const found = selectBloggerPostsAfterCursor(posts, {
+    id: "cursor", publishedAt: "2027-01-02T00:00:01.000Z"
+  });
+  assert.equal(found.cursorFound, true);
+  assert.deepEqual(found.posts.map(post => post.id), ["newer", "tie"]);
+
+  const gap = selectBloggerPostsAfterCursor(posts, {
+    id: "missing", publishedAt: "2027-01-02T00:00:01.000Z"
+  });
+  assert.equal(gap.cursorFound, false);
+  assert.deepEqual(gap.posts.map(post => post.id), ["newer", "tie", "cursor"]);
+
+  const invalid = selectBloggerPostsAfterCursor(posts, { id: "missing" });
+  assert.deepEqual(invalid, { posts: [], cursorFound: false });
 });
