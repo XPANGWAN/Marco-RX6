@@ -71,7 +71,7 @@ internal class BloggerRuntimeFeature(
         "blogger_sync_state",
         android.content.Context.MODE_PRIVATE
     )
-    private val autoSyncIntervalMillis = 15L * 60L * 1000L
+    private val autoSyncIntervalMillis = 60L * 1000L
 
     val isSyncing: Boolean get() = syncing
 
@@ -179,7 +179,7 @@ internal class BloggerRuntimeFeature(
         blogSyncFeature.sync(showResult)
     }
 
-    /** Runs a quiet feed refresh only when the previous attempt is at least 15 minutes old. */
+    /** Runs a quiet feed refresh at most once per minute while the app is in the foreground. */
     fun syncIfStale() {
         if (syncing) return
         val lastAttempt = autoSyncPreferences.getLong("last_sync_attempt", 0L)
