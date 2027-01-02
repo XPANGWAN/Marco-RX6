@@ -1852,6 +1852,8 @@ async function handleRequest(request, env) {
           nextAlarm: Number(status.nextAlarm || 0),
           stageBackoff: status.stageBackoff || {},
           pendingPushQueueCount: Number(status.pendingPushQueueCount || 0),
+          pendingPushQueueReadyCount: Number(status.pendingPushQueueReadyCount || 0),
+          pendingPushQueueStagedCount: Number(status.pendingPushQueueStagedCount || 0),
           deviceAudience: status.deviceAudience || null,
           lastStageFailures: status.lastStageFailures || {},
           lastCycle: status.lastCycle || null,
