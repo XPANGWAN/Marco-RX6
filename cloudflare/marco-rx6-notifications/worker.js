@@ -1569,7 +1569,7 @@ async function sendDirectPushTest(request, env) {
         } else {
           rejectedCount++;
           const errorCode = String(fcmBody?.error?.status || fcmBody?.error?.details?.[0]?.errorCode || "FCM_REJECTED").slice(0, 80);
-          const errorMessage = String(fcmBody?.error?.message || "").replace(/https?:\\/\\/\\S+/g, "[url]").slice(0, 180);
+          const errorMessage = String(fcmBody?.error?.message || "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 180);
           results.push({ status: "rejected", httpStatus: response.status, errorCode, errorMessage });
         }
       }
