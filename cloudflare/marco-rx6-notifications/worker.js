@@ -1091,15 +1091,18 @@ async function pollBlogger(env, storage) {
   if (cursorFound || rangeExhausted) {
     const cursorTime = Date.parse(checkpoint.cursorPublishedAt || "");
     const upperTime = Date.parse(checkpoint.upperBoundPublishedAt || "");
-    if (!cursorFound && Number.isFinite(cursorTime) && Number.isFinite(upperTime) && upperTime < cursorTime) {
-      // A future-dated saved cursor cannot be safely replaced by an older feed
-      // item. Keep the checkpoint and expose the timestamp mismatch for diagnosis.
+    if (!cursorFound && (!Number.isFinite(cursorTime) || !Number.isFinite(upperTime) || upperTime < cursorTime)) {
+      // A missing or future-dated cursor timestamp cannot prove that the range
+      // contains every new post. Keep the checkpoint instead of silently
+      // replacing the acknowledged cursor with a possibly older feed item.
       checkpoint.nextStartIndex = startIndex;
       checkpoint.previousPageLastId = previousPageLastId;
       await storage.put(checkpointKey, checkpoint);
       return {
         queued, cursorGap: true, cursorPreserved: true,
-        gapCheckpointActive: true, cursorTimestampAhead: true,
+        gapCheckpointActive: true,
+        cursorTimestampAhead: Number.isFinite(cursorTime) && Number.isFinite(upperTime) && upperTime < cursorTime,
+        cursorTimestampUnknown: !Number.isFinite(cursorTime) || !Number.isFinite(upperTime),
         scannedPosts, pagesFetched, gapCheckpointNextStartIndex: startIndex
       };
     }
@@ -2032,7 +2035,7 @@ const STAGE_RESULT_NUMBER_FIELDS = Object.freeze([
 const STAGE_RESULT_BOOLEAN_FIELDS = Object.freeze([
   "cursorGap", "cursorGapRecovered", "cursorPreserved",
   "awaitingOptedInUsers", "unchanged", "localCache", "queueUnavailable",
-  "gapCheckpointActive", "gapCheckpointCompleted", "anchorReset", "cursorTimestampAhead", "checkpointUnavailable"
+  "gapCheckpointActive", "gapCheckpointCompleted", "anchorReset", "cursorTimestampAhead", "cursorTimestampUnknown", "checkpointUnavailable"
 ]);
 
 export function safeStageResultSummary(stage, result) {
