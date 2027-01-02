@@ -2039,20 +2039,20 @@ async function runPushCycle(env, storage) {
   } else if (stageResult.ok && !stageResult.skipped) {
     delete lastStageFailures[stageName];
   }
-  const cycleSummary = {
+  const stageSummary = {
     at,
-    stages: {
-      [stageName]: {
-        ok: stageResult.ok,
-        skipped: stageResult.skipped || "",
-        retryAt: stageResult.retryAt || "",
-        error: stageResult.error ? String(stageResult.error).split(":")[0].slice(0, 80) : "",
-        result: stageResult.result || null
-      }
-    }
+    ok: stageResult.ok,
+    skipped: stageResult.skipped || "",
+    retryAt: stageResult.retryAt || "",
+    error: stageResult.error ? String(stageResult.error).split(":")[0].slice(0, 80) : "",
+    result: safeStageResultSummary(stageName, stageResult.result)
   };
+  const previousStageResults = storage ? (await storage.get("lastStageResults") || {}) : {};
+  previousStageResults[stageName] = stageSummary;
+  const cycleSummary = { at, stages: { [stageName]: stageSummary } };
   if (storage) {
     await storage.put("lastCycleSummary", cycleSummary);
+    await storage.put("lastStageResults", previousStageResults);
     await storage.put("lastStageFailures", lastStageFailures);
   }
   console.log("MARCO push cycle complete", JSON.stringify({ [stageName]: stageResult }));
@@ -2129,6 +2129,7 @@ export class NotificationPoller {
       const audience = await this.ctx.storage.get("deviceAudience:v1") || null;
       const failures = await this.ctx.storage.get("lastStageFailures") || {};
       const cycle = await this.ctx.storage.get("lastCycleSummary") || null;
+      const stageResults = await this.ctx.storage.get("lastStageResults") || {};
       const cycleError = await this.ctx.storage.get("lastCycleError") || null;
       const lastFcmDelivery = await this.ctx.storage.get("lastFcmDeliveryDiagnostic") || null;
       const safeLastFcmDelivery = lastFcmDelivery ? {
@@ -2182,6 +2183,16 @@ export class NotificationPoller {
         } : null,
         lastStageFailures: safeFailures,
         lastCycle: cycle ? { at: cycle.at || "", stages: safeStages } : null,
+        lastStageResults: Object.fromEntries(Object.entries(stageResults).map(([stage, value]) => [
+          stage,
+          {
+            at: value?.at || "",
+            ok: Boolean(value?.ok),
+            skipped: Boolean(value?.skipped),
+            error: value?.error ? "stage_failure" : "",
+            result: value?.result || null
+          }
+        ])),
         lastCycleError: cycleError ? { at: cycleError.at || "", error: "cycle_failure" } : null,
         lastFcmDelivery: safeLastFcmDelivery
       });
