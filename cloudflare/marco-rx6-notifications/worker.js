@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-93-clear-pending-fcm-queue-2027-01-02";
+const WORKER_BUILD_ID = "v8-94-notification-event-core-2027-01-02";
 const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-93-clear-pending-fcm-queue-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
