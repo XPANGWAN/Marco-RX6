@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
+import { recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
 
 test("authenticated client dispatch accepts only matching social and self-game events", () => {
   const make = (recipient, type, actor) => ({
@@ -325,6 +325,28 @@ test("FCM sends a hybrid notification and data payload for Android background an
   assert.equal(payload.android.notification.click_action, "com.marcorx6.library.OPEN_PUSH_NOTIFICATION");
   assert.equal(payload.android.notification.sound, "default");
   assert.equal(payload.android.notification.visibility, "PUBLIC");
+  assert.equal(
+    payload.android.notification.tag,
+    buildNotificationTag(data)
+  );
+});
+
+test("Android notification tags collapse one logical event across different recipient documents", () => {
+  const postA = { type: "blog_game", postUrl: "https://marcorx6.blogspot.com/p/game-a.html", notificationId: "recipient-a-event" };
+  const postB = { ...postA, notificationId: "recipient-b-event" };
+  assert.equal(buildNotificationTag(postA), buildNotificationTag(postB));
+  assert.notEqual(
+    buildNotificationTag(postA),
+    buildNotificationTag({ ...postA, postUrl: "https://marcorx6.blogspot.com/p/game-b.html" })
+  );
+  assert.equal(
+    buildNotificationTag({ type: "app_update", version: "V8.99" }),
+    buildNotificationTag({ type: "app_update", version: "V8.99", notificationId: "different-user-id" })
+  );
+  assert.notEqual(
+    buildNotificationTag({ type: "link_update", linkUpdateId: "update-1" }),
+    buildNotificationTag({ type: "link_update", linkUpdateId: "update-2" })
+  );
 });
 
 test("notification stages are isolated and FCM uses a bounded queue batch", () => {
