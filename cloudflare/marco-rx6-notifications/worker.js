@@ -566,11 +566,34 @@ export function buildBloggerFeedUrl(startIndex = 1, range = null) {
 }
 
 async function fetchBloggerPage(startIndex, range = null) {
-  const response = await fetch(buildBloggerFeedUrl(startIndex, range), {
+  const requestUrl = buildBloggerFeedUrl(startIndex, range);
+  const response = await fetch(requestUrl, {
     headers: { accept: "application/json" }
   });
-  if (!response.ok) throw new Error("Blogger feed returned HTTP " + response.status);
-  const feed = await response.json();
+  const responseText = await response.text();
+  if (!response.ok) {
+    const responseBody = responseText.slice(0, 1800);
+    console.error("MARCO Blogger feed request rejected", JSON.stringify({
+      httpStatus: response.status,
+      requestUrl,
+      responseBody
+    }));
+    const error = new Error("Blogger feed returned HTTP " + response.status);
+    error.httpStatus = response.status;
+    error.bloggerRequestUrl = requestUrl;
+    error.bloggerResponseBody = responseBody;
+    throw error;
+  }
+  let feed;
+  try {
+    feed = JSON.parse(responseText);
+  } catch (cause) {
+    const error = new Error("Blogger feed returned invalid JSON");
+    error.httpStatus = response.status;
+    error.bloggerRequestUrl = requestUrl;
+    error.bloggerResponseBody = responseText.slice(0, 1800);
+    throw error;
+  }
   return (feed?.feed?.entry || []).map(parsePost).filter(Boolean);
 }
 
@@ -2148,7 +2171,9 @@ async function runPushCycle(env, storage) {
         httpStatus: Number(error?.httpStatus || 0),
         firestoreStatus: String(error?.firestoreStatus || "").slice(0, 80),
         firestoreMessage: String(error?.firestoreMessage || "").slice(0, 240),
-        firestoreReason: String(error?.firestoreReason || "").slice(0, 100)
+        firestoreReason: String(error?.firestoreReason || "").slice(0, 100),
+        bloggerRequestUrl: String(error?.bloggerRequestUrl || "").slice(0, 1000),
+        bloggerResponseBody: String(error?.bloggerResponseBody || "").slice(0, 1800)
       } };
       console.error("MARCO push stage failed", JSON.stringify({ stage: stageName, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || "" }));
       if (isFirestoreQuotaError(message) && storage) {
@@ -2288,7 +2313,11 @@ export class NotificationPoller {
           ...(value?.httpStatus ? { httpStatus: Number(value.httpStatus) } : {}),
           ...(value?.firestoreStatus ? { firestoreStatus: String(value.firestoreStatus).slice(0, 80) } : {}),
           ...(value?.firestoreMessage ? { firestoreMessage: String(value.firestoreMessage).slice(0, 240) } : {}),
-          ...(value?.firestoreReason ? { firestoreReason: String(value.firestoreReason).slice(0, 100) } : {})
+          ...(value?.firestoreReason ? { firestoreReason: String(value.firestoreReason).slice(0, 100) } : {}),
+          ...(stage === "blogger_discovery" && value?.bloggerRequestUrl
+            ? { bloggerRequestUrl: String(value.bloggerRequestUrl).slice(0, 1000) } : {}),
+          ...(stage === "blogger_discovery" && value?.bloggerResponseBody
+            ? { bloggerResponseBody: String(value.bloggerResponseBody).slice(0, 1800) } : {})
         }];
       }));
       const safeStages = cycle?.stages ? Object.fromEntries(Object.entries(cycle.stages).map(([stage, value]) => [
