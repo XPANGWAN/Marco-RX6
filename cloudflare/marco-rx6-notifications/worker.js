@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-109-blogger-remove-rejected-date-filters-2027-01-02";
+const WORKER_BUILD_ID = "v8-110-blogger-seen-ids-72h-2027-01-02";
 const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-100-manual-pending-queue-clear-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
@@ -552,6 +552,19 @@ async function queueBlogPostsBatch(env, users, post, storage) {
     }
   }
 }
+export function advanceFeedStartIndex(startIndex, pageLength) {
+  const count = Math.max(0, Number(pageLength) || 0);
+  return count > 0 ? Math.max(1, Number(startIndex) || 1) + count : null;
+}
+
+export function mergeBloggerSeenIds(existing, postId, limit = 1000) {
+  const id = String(postId || "").trim();
+  const max = Math.max(1, Number(limit) || 1000);
+  const previous = Array.isArray(existing) ? existing.map(value => String(value || "").trim()).filter(Boolean) : [];
+  if (!id) return [...new Set(previous)].slice(0, max);
+  return [id, ...new Set(previous.filter(value => value !== id))].slice(0, max);
+}
+
 export function buildBloggerFeedUrl(startIndex = 1, range = null) {
   const url = new URL(FEED_URL);
   // Publication order is immutable when a post is edited, unlike updated order.
@@ -823,16 +836,18 @@ async function pollLinkUpdates(env, storage) {
   url.searchParams.set("orderby", "updated");
   const feedEntries = [];
   let pagesFetched = 0;
-  for (let page = 0; page < MAX_FEED_PAGES_PER_RUN; page++) {
+  let startIndex = 1;
+  while (pagesFetched < MAX_FEED_PAGES_PER_RUN) {
     const pageUrl = new URL(url);
-    pageUrl.searchParams.set("start-index", String(page * FEED_PAGE_SIZE + 1));
+    pageUrl.searchParams.set("start-index", String(startIndex));
     const response = await fetch(pageUrl.toString(), { headers: { accept: "application/json" } });
     if (!response.ok) throw new Error("Blogger updated feed returned HTTP " + response.status);
     const feed = await response.json();
     const entries = feed?.feed?.entry || [];
-    feedEntries.push(...entries);
     pagesFetched++;
-    if (entries.length < FEED_PAGE_SIZE) break;
+    if (!entries.length) break;
+    feedEntries.push(...entries);
+    startIndex = advanceFeedStartIndex(startIndex, entries.length);
   }
   const posts = feedEntries.map(entry => {
     const post = parsePost(entry);
@@ -966,190 +981,74 @@ async function pollLinkUpdates(env, storage) {
 }
 
 async function pollBlogger(env, storage) {
-  const checkpointKey = "bloggerCursorGap:v1";
+  const seenKey = "bloggerSeenIds:v1";
   const firstPage = await fetchBloggerPage(1);
-  if (!firstPage.length) return { queued: 0, baseline: false };
-  const newest = firstPage[0];
-  const cursor = await getBlogCursor(env, storage, newest);
-  const previous = cursor.id;
-  console.log("MARCO Blogger feed diagnostic", JSON.stringify({
-    entries: firstPage.length,
-    newestPostIdPresent: Boolean(newest.id),
-    newestPublishedAt: newest.publishedAt || "",
-    cursorPresent: Boolean(previous),
-    cursorPublishedAt: cursor.publishedAt || "",
-    cursorUpdatedAtPresent: Boolean(cursor.updatedAt)
-  }));
-  if (!previous) {
-    await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
-    return { queued: 0, baseline: true };
-  }
+  if (!firstPage.length) return { queued: 0, baseline: false, scannedPosts: 0, pagesFetched: 1 };
+  let seenIds = storage ? await storage.get(seenKey) : null;
+  let pagesFetched = 1;
 
-  let checkpoint = storage ? await storage.get(checkpointKey) : null;
-  if (!checkpoint) {
-    const scanned = [...firstPage];
-    let previousIndex = scanned.findIndex(post => post.id === previous);
-    let pagesFetched = 1;
-    while (previousIndex < 0 && firstPage.length === FEED_PAGE_SIZE &&
-           pagesFetched < MAX_FEED_PAGES_PER_RUN) {
-      const nextPage = await fetchBloggerPage(pagesFetched * FEED_PAGE_SIZE + 1);
+  // First run establishes a quiet baseline. Do not replay old cursor/checkpoint
+  // state: the visible feed is now the source of truth for the seen-ID window.
+  if (!Array.isArray(seenIds)) {
+    const baseline = [...firstPage];
+    let startIndex = advanceFeedStartIndex(1, firstPage.length);
+    while (baseline.length < 100 && pagesFetched < MAX_FEED_PAGES_PER_RUN && startIndex !== null) {
+      const page = await fetchBloggerPage(startIndex);
       pagesFetched++;
-      if (!nextPage.length) break;
-      scanned.push(...nextPage);
-      previousIndex = scanned.findIndex(post => post.id === previous);
-      if (nextPage.length < FEED_PAGE_SIZE) break;
+      if (!page.length) break;
+      baseline.push(...page);
+      startIndex = advanceFeedStartIndex(startIndex, page.length);
     }
-    if (previousIndex >= 0) {
-      if (previousIndex === 0) return { queued: 0, baseline: false, pagesFetched };
-      const fresh = scanned.slice(0, previousIndex);
-      const users = await optedInUsers(env, "blog_game", storage);
-      if (!users.length) return {
-        queued: 0, baseline: false, awaitingOptedInUsers: true,
-        freshPosts: fresh.length, pagesFetched
-      };
-      for (const post of fresh.reverse()) await queueBlogPostsBatch(env, users, post, storage);
-      await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
-      return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
+    seenIds = [...new Set(baseline.slice(0, 100).map(post => post.id).filter(Boolean))].slice(0, 1000);
+    if (storage) {
+      await storage.put(seenKey, seenIds);
+      await storage.delete("bloggerCursor:v1");
+      await storage.delete("bloggerCursorGap:v1");
     }
-
-    // The saved ID is outside the currently visible window. Do not move the
-    // cursor. Persist a bounded, resumable scan so posts older than the first
-    // 200 feed entries are not silently lost.
-    const cursorTime = Date.parse(cursor.publishedAt || cursor.updatedAt || "");
-    const upperBoundTime = Date.parse(newest.publishedAt || "");
-    const range = {
-      publishedMin: Number.isFinite(cursorTime)
-        ? new Date(cursorTime - 1000).toISOString() : "",
-      publishedMax: Number.isFinite(upperBoundTime)
-        ? new Date(upperBoundTime + 1000).toISOString() : ""
-    };
-    checkpoint = {
-      cursorId: previous,
-      cursorPublishedAt: cursor.publishedAt || cursor.updatedAt || "",
-      upperBoundId: newest.id,
-      upperBoundPublishedAt: newest.publishedAt || "",
-      publishedMin: range.publishedMin,
-      publishedMax: range.publishedMax,
-      nextStartIndex: 1,
-      previousPageLastId: "",
-      scannedPosts: 0,
-      createdAt: new Date().toISOString()
-    };
-    if (!storage) {
-      return {
-        queued: 0, baseline: false, cursorGap: true,
-        cursorPreserved: true, checkpointUnavailable: true,
-        scannedPosts: scanned.length, pagesFetched
-      };
-    }
-    await storage.put(checkpointKey, checkpoint);
-    console.warn("MARCO Blogger cursor gap checkpoint created", JSON.stringify({
-      scannedPosts: scanned.length, pagesFetched, cursorPublishedAtPresent: Boolean(checkpoint.cursorPublishedAt),
-      upperBoundPublishedAtPresent: Boolean(checkpoint.upperBoundPublishedAt)
-    }));
+    return { queued: 0, baseline: true, seenIds: seenIds.length, scannedPosts: baseline.length, pagesFetched };
   }
 
-  if (!storage) return { queued: 0, cursorGap: true, cursorPreserved: true, checkpointUnavailable: true };
-
-  const range = {
-    publishedMin: checkpoint.publishedMin || "",
-    publishedMax: checkpoint.publishedMax || ""
-  };
-  let startIndex = Math.max(1, Number(checkpoint.nextStartIndex) || 1);
-  let anchorReset = false;
-
-  // Verify the previous page anchor before resuming. If edits or new posts
-  // shifted the updated-order offsets, restart from page one safely.
-  if (startIndex > 1 && checkpoint.previousPageLastId) {
-    const anchorStart = Math.max(1, startIndex - FEED_PAGE_SIZE);
-    const anchorPage = await fetchBloggerPage(anchorStart, range);
-    const anchorId = anchorPage.at(-1)?.id || "";
-    if (anchorId !== checkpoint.previousPageLastId) {
-      startIndex = 1;
-      checkpoint.nextStartIndex = 1;
-      checkpoint.previousPageLastId = "";
-      checkpoint.scannedPosts = 0;
-      anchorReset = true;
-    }
+  const posts = [...firstPage];
+  let startIndex = advanceFeedStartIndex(1, firstPage.length);
+  while (pagesFetched < MAX_FEED_PAGES_PER_RUN && startIndex !== null) {
+    const page = await fetchBloggerPage(startIndex);
+    pagesFetched++;
+    if (!page.length) break;
+    posts.push(...page);
+    startIndex = advanceFeedStartIndex(startIndex, page.length);
   }
 
   const users = await optedInUsers(env, "blog_game", storage);
-  if (!users.length) return {
-    queued: 0, baseline: false, cursorGap: true, cursorPreserved: true,
-    awaitingOptedInUsers: true, gapCheckpointActive: true,
-    gapCheckpointNextStartIndex: startIndex
-  };
-
-  let pagesFetched = 0;
-  let queued = 0;
-  let scannedPosts = 0;
-  let cursorFound = false;
-  let rangeExhausted = false;
-  let previousPageLastId = checkpoint.previousPageLastId || "";
-  const cursorForSelection = { id: checkpoint.cursorId, publishedAt: checkpoint.cursorPublishedAt };
-
-  while (pagesFetched < MAX_FEED_PAGES_PER_RUN) {
-    const page = await fetchBloggerPage(startIndex, range);
-    pagesFetched++;
-    if (!page.length) {
-      rangeExhausted = true;
-      break;
-    }
-    scannedPosts += page.length;
-    const selection = selectBloggerPostsAfterCursor(page, cursorForSelection);
-    const postsToQueue = selection.posts;
-    cursorFound = selection.cursorFound;
-    for (const post of postsToQueue.reverse()) {
-      await queueBlogPostsBatch(env, users, post, storage);
-      queued += users.length;
-    }
-    previousPageLastId = page.at(-1)?.id || previousPageLastId;
-    checkpoint.scannedPosts = Number(checkpoint.scannedPosts || 0) + page.length;
-
-    if (cursorFound || page.length < FEED_PAGE_SIZE) {
-      rangeExhausted = !cursorFound;
-      break;
-    }
-    startIndex += page.length;
-  }
-
-  if (cursorFound || rangeExhausted) {
-    const cursorTime = Date.parse(checkpoint.cursorPublishedAt || "");
-    const upperTime = Date.parse(checkpoint.upperBoundPublishedAt || "");
-    if (!cursorFound && (!Number.isFinite(cursorTime) || !Number.isFinite(upperTime) || upperTime < cursorTime)) {
-      // A missing or future-dated cursor timestamp cannot prove that the range
-      // contains every new post. Keep the checkpoint instead of silently
-      // replacing the acknowledged cursor with a possibly older feed item.
-      checkpoint.nextStartIndex = startIndex;
-      checkpoint.previousPageLastId = previousPageLastId;
-      await storage.put(checkpointKey, checkpoint);
-      return {
-        queued, cursorGap: true, cursorPreserved: true,
-        gapCheckpointActive: true,
-        cursorTimestampAhead: Number.isFinite(cursorTime) && Number.isFinite(upperTime) && upperTime < cursorTime,
-        cursorTimestampUnknown: !Number.isFinite(cursorTime) || !Number.isFinite(upperTime),
-        scannedPosts, pagesFetched, gapCheckpointNextStartIndex: startIndex
-      };
-    }
-    await saveBlogCursor(env, storage, checkpoint.upperBoundId, checkpoint.upperBoundPublishedAt);
-    await storage.delete(checkpointKey);
+  if (!users.length) {
     return {
-      queued, cursorGap: false, cursorGapRecovered: true,
-      recoveredPosts: checkpoint.scannedPosts,
-      scannedPosts, pagesFetched, gapCheckpointCompleted: true,
-      anchorReset
+      queued: 0, baseline: false, awaitingOptedInUsers: true,
+      scannedPosts: posts.length, pagesFetched, seenIds: seenIds.length
     };
   }
 
-  checkpoint.nextStartIndex = startIndex;
-  checkpoint.previousPageLastId = previousPageLastId;
-  await storage.put(checkpointKey, checkpoint);
+  const known = new Set(seenIds);
+  const cutoff = Date.now() - 72 * 60 * 60 * 1000;
+  const now = Date.now();
+  const fresh = posts.filter(post => {
+    if (!post.id || known.has(post.id)) return false;
+    const published = Date.parse(post.publishedAt || "");
+    return Number.isFinite(published) && published >= cutoff && published <= now;
+  });
+
+  let queued = 0;
+  // Process oldest first so the newest successfully queued ID remains at the
+  // front of the bounded seen list. Persist each acknowledgement independently.
+  for (const post of fresh.reverse()) {
+    await queueBlogPostsBatch(env, users, post, storage);
+    seenIds = mergeBloggerSeenIds(seenIds, post.id, 1000);
+    known.add(post.id);
+    if (storage) await storage.put(seenKey, seenIds);
+    queued += users.length;
+  }
+
   return {
-    queued, cursorGap: true, cursorPreserved: true,
-    gapCheckpointActive: true,
-    gapCheckpointNextStartIndex: startIndex,
-    gapCheckpointScannedPosts: checkpoint.scannedPosts,
-    pagesFetched, scannedPosts, anchorReset
+    queued, baseline: false, scannedPosts: posts.length, pagesFetched,
+    freshPosts: fresh.length, seenIds: seenIds.length, windowHours: 72
   };
 }
 async function listDevices(env, userId, notificationType, storage) {
