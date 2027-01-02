@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { buildBloggerFeedUrl, advanceFeedStartIndex, mergeBloggerSeenIds, recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
+import { buildBloggerFeedUrl, advanceFeedStartIndex, mergeBloggerSeenIds, isBloggerPostWithinWindow, recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
 
 test("authenticated client dispatch accepts only matching social and self-game events", () => {
   const make = (recipient, type, actor) => ({
@@ -576,6 +576,14 @@ test("Blogger seen-ID list is unique, newest-first, and capped at 1000", () => {
   assert.equal(capped.length, 1000);
   assert.equal(capped[0], "new");
   assert.equal(capped.includes("id-999"), false);
+});
+
+test("Blogger game notifications are limited to posts published in the last 72 hours", () => {
+  const now = Date.parse("2027-01-02T12:00:00.000Z");
+  assert.equal(isBloggerPostWithinWindow({ publishedAt: "2026-12-30T12:00:00.000Z" }, now), true);
+  assert.equal(isBloggerPostWithinWindow({ publishedAt: "2026-12-30T11:59:59.999Z" }, now), false);
+  assert.equal(isBloggerPostWithinWindow({ publishedAt: "2027-01-02T12:00:00.001Z" }, now), false);
+  assert.equal(isBloggerPostWithinWindow({ publishedAt: "invalid" }, now), false);
 });
 
 test("Blogger pagination advances by the actual page size and stops only on an empty page", () => {
