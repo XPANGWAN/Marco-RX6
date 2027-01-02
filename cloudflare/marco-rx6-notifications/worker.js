@@ -485,13 +485,21 @@ async function queueBlogPostsBatch(env, users, post, storage) {
     const notifications = batch.map(write => ({ name: write.update.name, fields: write.update.fields }));
     // Stage first in Durable Object storage. If the worker stops after the
     // Firestore write, the deterministic retry will activate this same key.
-    await enqueueCreatedNotifications(storage, notifications, false);
+    const stagedBefore = await enqueueCreatedNotifications(storage, notifications, false);
     const statuses = await firestoreBatchWrite(env, batch, "blog notification");
-    const confirmed = batch.filter((write, index) =>
-      !statuses[index]?.code || statuses[index].code === 0 || statuses[index].code === 6
+    const created = batch.filter((write, index) =>
+      !statuses[index]?.code || statuses[index].code === 0
     ).map(write => ({ name: write.update.name, fields: write.update.fields }));
-    const duplicates = batch.length - confirmed.length;
+    const recoverableDuplicates = batch.filter((write, index) =>
+      statuses[index]?.code === 6 && stagedBefore.has(write.update.name)
+    ).map(write => ({ name: write.update.name, fields: write.update.fields }));
+    const duplicates = batch.length - created.length - recoverableDuplicates.length;
+    const confirmed = [...created, ...recoverableDuplicates];
+    const staleStages = batch.filter((write, index) =>
+      statuses[index]?.code === 6 && !stagedBefore.has(write.update.name)
+    ).map(write => ({ name: write.update.name, fields: write.update.fields }));
     if (confirmed.length) await activateQueuedNotifications(storage, confirmed);
+    if (staleStages.length) await discardStagedNotifications(storage, staleStages);
     if (duplicates) {
       console.log("MARCO duplicate Blogger notifications skipped (already created)", JSON.stringify({
         postId: post.id, duplicates, batchSize: batch.length
@@ -696,13 +704,19 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
   // Stage deterministic delivery keys before writing inbox documents. A retry
   // after a worker restart can safely activate these same keys after Firestore
   // confirms either a new document or an already-existing duplicate.
-  await enqueueCreatedNotifications(storage, notifications, false);
+  const stagedBefore = await enqueueCreatedNotifications(storage, notifications, false);
   const statuses = await firestoreBatchWrite(env, entries.map(entry => entry.write), "link notification");
-  const confirmed = entries.filter((entry, index) =>
-    !statuses[index]?.code || statuses[index].code === 0 ||
-    statuses[index].code === 6 || statuses[index].code === 9
+  const created = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0)
+    .map(entry => entry.notification);
+  const recoverableDuplicates = entries.filter((entry, index) =>
+    (statuses[index]?.code === 6 || statuses[index]?.code === 9) && stagedBefore.has(entry.notification.name)
   ).map(entry => entry.notification);
+  const staleStages = entries.filter((entry, index) =>
+    (statuses[index]?.code === 6 || statuses[index]?.code === 9) && !stagedBefore.has(entry.notification.name)
+  ).map(entry => entry.notification);
+  const confirmed = [...created, ...recoverableDuplicates];
   if (confirmed.length) await activateQueuedNotifications(storage, confirmed);
+  if (staleStages.length) await discardStagedNotifications(storage, staleStages);
   console.info("MARCO link notifications staged and confirmed for FCM queue", JSON.stringify({
     confirmed: confirmed.length, duplicates: entries.length - confirmed.length
   }));
@@ -1355,16 +1369,29 @@ export async function clearPendingPushQueue(storage) {
   return keys.length;
 }
 async function enqueueCreatedNotifications(storage, notifications, ready = true) {
-  if (!storage || !notifications.length) return;
+  const previouslyStaged = new Set();
+  if (!storage || !notifications.length) return previouslyStaged;
   for (let offset = 0; offset < notifications.length; offset += 100) {
     const batch = notifications.slice(offset, offset + 100);
-    await Promise.all(batch.map(notification => storage.put(pendingPushQueueKey(notification), {
-      notification,
-      attempts: 0,
-      nextAttemptAt: 0,
-      ready: Boolean(ready)
-    })));
+    await Promise.all(batch.map(async notification => {
+      const key = pendingPushQueueKey(notification);
+      const existing = await storage.get(key);
+      if (existing) previouslyStaged.add(String(notification.name));
+      await storage.put(key, {
+        ...(existing || {}),
+        notification,
+        attempts: Number(existing?.attempts || 0),
+        nextAttemptAt: Number(existing?.nextAttemptAt || 0),
+        // Never demote an already-activated queue record during a retry.
+        ready: existing?.ready === true ? true : Boolean(ready)
+      });
+    }));
   }
+  return previouslyStaged;
+}
+async function discardStagedNotifications(storage, notifications) {
+  if (!storage || !notifications.length) return;
+  await Promise.all(notifications.map(notification => storage.delete(pendingPushQueueKey(notification))));
 }
 async function activateQueuedNotifications(storage, notifications) {
   if (!storage || !notifications.length) return;
@@ -1509,7 +1536,7 @@ async function queueAppUpdate(env, userId, release, storage) {
   // Persist a not-yet-sendable queue record first. If the Firestore create
   // succeeds but the process stops before activation, the next deterministic
   // poll sees HTTP 409 and activates this exact staged record.
-  await enqueueCreatedNotifications(storage, [notification], false);
+  const stagedBefore = await enqueueCreatedNotifications(storage, [notification], false);
   const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + collectionPath + "?documentId=" + id, {
     method: "POST",
     headers: { authorization: "Bearer " + token, "content-type": "application/json" },
@@ -1518,11 +1545,19 @@ async function queueAppUpdate(env, userId, release, storage) {
   if (!response.ok && response.status !== 409) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
-  if (response.ok || duplicateNotificationDisposition(response.status) === "already_exists") {
+  if (response.ok) {
     await activateQueuedNotifications(storage, [notification]);
     console.info("MARCO app-update notification confirmed in durable FCM queue", JSON.stringify({
-      version: release.tag, duplicate: !response.ok
+      version: release.tag, duplicate: false
     }));
+  } else if (duplicateNotificationDisposition(response.status) === "already_exists") {
+    if (stagedBefore.has(notification.name)) {
+      await activateQueuedNotifications(storage, [notification]);
+      console.info("MARCO recovered previously staged app-update notification", JSON.stringify({ version: release.tag }));
+    } else {
+      await discardStagedNotifications(storage, [notification]);
+      console.log("MARCO duplicate app-update notification skipped", JSON.stringify({ notificationId: id }));
+    }
   }
 }
 async function pollAppUpdate(env, storage) {
