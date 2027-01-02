@@ -108,7 +108,7 @@ The Android client now persists client-created notification dispatch requests as
 
 - Jobs require network connectivity and use exponential backoff, surviving process death and device restarts.
 - The worker obtains a Firebase ID token at execution time, verifies that the currently signed-in account is still the original actor, and never dispatches under a different account.
-- A 401/403 response triggers one forced token refresh before retry. Transient HTTP/network failures and partially rejected dispatch responses are retried by WorkManager.
+- A 401/403 response triggers one forced token refresh before retry. Transient HTTP/network failures and malformed/incomplete success responses are retried by WorkManager. A valid response is checked against every requested notification ID and its accepted/skipped/rejected counts; permanent `rejected`/`not_found` results are logged and not retried forever, while successfully queued items remain in the server's durable queue.
 - Work is chunked to at most 30 notification IDs and uniquely keyed, so repeated scheduling does not create duplicate work.
 - WorkManager remains lazily initialized to preserve the app's existing startup behavior.
 
