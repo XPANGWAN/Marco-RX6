@@ -78,7 +78,8 @@ internal class DownloadUiController(
         hintedMimeType: String = "",
         referrer: String = "",
         sourcePostUrl: String = "",
-        allowBinLoaderChoice: Boolean = true
+        allowBinLoaderChoice: Boolean = true,
+        onEnqueued: () -> Unit = {}
     ) {
         val secureLink = SecureUrlPolicy.toHttpsUrl(link)
         if (secureLink == null) {
@@ -98,7 +99,9 @@ internal class DownloadUiController(
                         if (which == 0) {
                             enqueueGameDownload(
                                 link, title, userAgent, contentDisposition, hintedMimeType,
-                                referrer, sourcePostUrl, allowBinLoaderChoice = false
+                                referrer, sourcePostUrl,
+                                allowBinLoaderChoice = false,
+                                onEnqueued = onEnqueued
                             )
                         } else if (which == 1) {
                             val address = android.widget.EditText(activity).apply {
@@ -157,6 +160,7 @@ internal class DownloadUiController(
                     if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                     when (result) {
                     is DownloadStartResult.Enqueued -> {
+                        onEnqueued()
                         Toast.makeText(activity, translate("تم التحقق من الملف وإضافته إلى مدير التنزيلات"), Toast.LENGTH_LONG).show()
                         DownloadMiniPanelDialog(activity, downloadRepository, translate, isDarkMode).show()
                     }
@@ -179,7 +183,8 @@ internal class DownloadUiController(
                                     mimeType.orEmpty(),
                                     pageUrl.orEmpty(),
                                     sourcePostUrl,
-                                    allowBinLoaderChoice = true
+                                    allowBinLoaderChoice = true,
+                                    onEnqueued = onEnqueued
                                 )
                             }
                         ).show(result.finalUrl)
