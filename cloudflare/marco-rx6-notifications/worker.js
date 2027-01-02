@@ -1368,7 +1368,7 @@ export async function clearPendingPushQueue(storage) {
   }
   return keys.length;
 }
-async function enqueueCreatedNotifications(storage, notifications, ready = true) {
+export async function enqueueCreatedNotifications(storage, notifications, ready = true) {
   const previouslyStaged = new Set();
   if (!storage || !notifications.length) return previouslyStaged;
   for (let offset = 0; offset < notifications.length; offset += 100) {
@@ -1389,11 +1389,11 @@ async function enqueueCreatedNotifications(storage, notifications, ready = true)
   }
   return previouslyStaged;
 }
-async function discardStagedNotifications(storage, notifications) {
+export async function discardStagedNotifications(storage, notifications) {
   if (!storage || !notifications.length) return;
   await Promise.all(notifications.map(notification => storage.delete(pendingPushQueueKey(notification))));
 }
-async function activateQueuedNotifications(storage, notifications) {
+export async function activateQueuedNotifications(storage, notifications) {
   if (!storage || !notifications.length) return;
   for (let offset = 0; offset < notifications.length; offset += 100) {
     const batch = notifications.slice(offset, offset + 100);
