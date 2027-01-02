@@ -80,3 +80,10 @@ The website update API now distinguishes ordinary announcements from mandatory u
 - The release's `Version code: N` is used as the minimum required versionCode for a mandatory release unless an explicit `Minimum version code: N` is supplied.
 - The Android startup gate compares the installed `BuildConfig.VERSION_CODE` against that minimum and uses the existing non-dismissible update screen. It remains enforced from cached state if the network or push notification is unavailable.
 - Do not add the mandatory marker to an ordinary release. Removing the marker from a later stable release clears the mandatory gate on the next successful metadata check.
+
+
+### Durable queue staging (v8-98)
+
+New notification delivery keys are staged in Durable Object storage with ready=false before the Firestore inbox create is attempted. The FCM drain ignores staged records until Firestore confirms that the inbox document was created or already exists; it then activates the same deterministic queue key.
+
+This closes the crash window where a Firestore notification could be created successfully but the worker could stop before copying it into the FCM queue. If the process stops before confirmation, Blogger/link/app-update discovery retries the same deterministic event and activates the staged key after Firestore confirms the existing document. Legacy queue records without a ready property remain eligible, and the live queue is not cleared.
