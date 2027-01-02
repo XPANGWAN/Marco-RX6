@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { recipientNotificationId, buildNotificationEventFields, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -15,6 +15,31 @@ test("distinguishes Firestore quota errors from FCM throttling", () => {
 test("duplicate notification documents are not enqueued or sent twice", () => {
   assert.equal(duplicateNotificationDisposition(409), "already_exists");
   assert.equal(duplicateNotificationDisposition(429), "unexpected_status");
+});
+
+test("canonical event records share stable recipient IDs across retries", async () => {
+  const first = await recipientNotificationId("user-1", "post-123");
+  const retry = await recipientNotificationId("user-1", "post-123");
+  const otherRecipient = await recipientNotificationId("user-2", "post-123");
+  const otherEvent = await recipientNotificationId("user-1", "post-456");
+  assert.equal(first, retry);
+  assert.notEqual(first, otherRecipient);
+  assert.notEqual(first, otherEvent);
+  assert.equal(first.length, 40);
+});
+
+test("canonical event fields always carry type, event identity, unread state and pending delivery", () => {
+  const fields = buildNotificationEventFields("link_update", "link_update:evt-1", {
+    title: "Updated link",
+    body: "Game A"
+  }, "2027-01-02T00:00:00.000Z");
+  assert.equal(fields.type.stringValue, "link_update");
+  assert.equal(fields.eventId.stringValue, "link_update:evt-1");
+  assert.equal(fields.title.stringValue, "Updated link");
+  assert.equal(fields.read.booleanValue, false);
+  assert.equal(fields.pushStatus.stringValue, "pending");
+  assert.equal(fields.createdAt.timestampValue, "2027-01-02T00:00:00.000Z");
+  assert.throws(() => buildNotificationEventFields("", "evt-1", {}), /type and event ID/);
 });
 
 test("FCM retry queue uses stable per-notification Durable Object keys", () => {
