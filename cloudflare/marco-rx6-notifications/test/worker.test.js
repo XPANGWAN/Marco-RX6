@@ -2,7 +2,66 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { recipientNotificationId, buildNotificationEventFields, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { recipientNotificationId, buildNotificationEventFields, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+
+test("staged notification reconciliation recovers Firestore commit after worker restart", async () => {
+  const values = new Map();
+  const storage = {
+    async get(key) { return values.get(key); },
+    async put(key, value) { values.set(key, value); },
+    async delete(key) { values.delete(key); },
+    async list({ prefix }) { return new Map([...values.entries()].filter(([key]) => key.startsWith(prefix))); }
+  };
+  const notification = {
+    name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/event-1",
+    fields: { type: { stringValue: "blog_game" } }
+  };
+  const stagedBefore = await enqueueCreatedNotifications(storage, [notification], false);
+  assert.equal(stagedBefore.has(notification.name), false);
+  // Simulate process restart after Firestore committed but before activation:
+  // the next poll sees ALREADY_EXISTS and recognizes its durable staged key.
+  const retryStaged = await enqueueCreatedNotifications(storage, [notification], false);
+  assert.equal(retryStaged.has(notification.name), true);
+  const result = await reconcileStagedNotifications(storage, [notification], [{ code: 6 }], retryStaged, [6]);
+  assert.deepEqual(result, { confirmed: 1, discardedDuplicates: 0, unexpected: 0 });
+  assert.equal(isPendingPushReady(await storage.get(pendingPushQueueKey(notification))), true);
+});
+
+test("pre-existing Firestore duplicates are discarded instead of replayed", async () => {
+  const values = new Map();
+  const storage = {
+    async get(key) { return values.get(key); },
+    async put(key, value) { values.set(key, value); },
+    async delete(key) { values.delete(key); },
+    async list({ prefix }) { return new Map([...values.entries()].filter(([key]) => key.startsWith(prefix))); }
+  };
+  const notification = {
+    name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/old-event",
+    fields: { type: { stringValue: "link_update" } }
+  };
+  const stagedBefore = await enqueueCreatedNotifications(storage, [notification], false);
+  const result = await reconcileStagedNotifications(storage, [notification], [{ code: 9 }], stagedBefore, [6, 9]);
+  assert.deepEqual(result, { confirmed: 0, discardedDuplicates: 1, unexpected: 0 });
+  assert.equal(await storage.get(pendingPushQueueKey(notification)), undefined);
+});
+
+test("unexpected Firestore statuses remain staged and block discovery acknowledgement", async () => {
+  const values = new Map();
+  const storage = {
+    async get(key) { return values.get(key); },
+    async put(key, value) { values.set(key, value); },
+    async delete(key) { values.delete(key); },
+    async list({ prefix }) { return new Map([...values.entries()].filter(([key]) => key.startsWith(prefix))); }
+  };
+  const notification = {
+    name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/failed-event",
+    fields: { type: { stringValue: "app_update" } }
+  };
+  const stagedBefore = await enqueueCreatedNotifications(storage, [notification], false);
+  const result = await reconcileStagedNotifications(storage, [notification], [{ code: 7 }], stagedBefore, [6]);
+  assert.deepEqual(result, { confirmed: 0, discardedDuplicates: 0, unexpected: 1 });
+  assert.equal(isPendingPushReady(await storage.get(pendingPushQueueKey(notification))), false);
+});
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
