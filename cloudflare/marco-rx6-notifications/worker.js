@@ -2001,6 +2001,7 @@ async function handleRequest(request, env) {
           pendingPushQueueReadyCount: Number(status.pendingPushQueueReadyCount || 0),
           pendingPushQueueStagedCount: Number(status.pendingPushQueueStagedCount || 0),
           pendingPushQueueClearedBuild: status.pendingPushQueueClearedBuild || "",
+          bloggerGapCheckpoint: status.bloggerGapCheckpoint || { active: false },
           deviceAudience: status.deviceAudience || null,
           lastStageFailures: status.lastStageFailures || {},
           lastStageResults: status.lastStageResults || {},
@@ -2038,6 +2039,19 @@ const STAGE_RESULT_BOOLEAN_FIELDS = Object.freeze([
   "gapCheckpointActive", "gapCheckpointCompleted", "anchorReset", "cursorTimestampAhead", "cursorTimestampUnknown", "checkpointUnavailable"
 ]);
 
+export function safeStageErrorCode(error) {
+  const message = String(error?.message || error || "");
+  if (isFirestoreQuotaError(message)) return firestoreQuotaFailureKind(message);
+  const feed = message.match(/Blogger feed returned HTTP ([0-9]{3})/i);
+  if (feed) return "blogger_feed_http_" + feed[1];
+  const cursor = message.match(/Unable to save Blogger cursor: ([0-9]{3})/i);
+  if (cursor) return "blogger_cursor_write_http_" + cursor[1];
+  if (/Blogger notification batch contained/i.test(message)) return "blogger_notification_batch_unconfirmed";
+  if (/fetch failed|network|connection|timeout/i.test(message)) return "upstream_network_error";
+  const name = String(error?.name || "");
+  if (["TypeError", "ReferenceError", "RangeError", "SyntaxError"].includes(name)) return "runtime_" + name.toLowerCase();
+  return "stage_failure";
+}
 export function safeStageResultSummary(stage, result) {
   if (!result || typeof result !== "object" || Array.isArray(result)) return null;
   const safe = {};
@@ -2250,6 +2264,7 @@ export class NotificationPoller {
       const failures = await this.ctx.storage.get("lastStageFailures") || {};
       const cycle = await this.ctx.storage.get("lastCycleSummary") || null;
       const stageResults = await this.ctx.storage.get("lastStageResults") || {};
+      const bloggerGapCheckpoint = await this.ctx.storage.get("bloggerCursorGap:v1") || null;
       const cycleError = await this.ctx.storage.get("lastCycleError") || null;
       const lastFcmDelivery = await this.ctx.storage.get("lastFcmDeliveryDiagnostic") || null;
       const safeLastFcmDelivery = lastFcmDelivery ? {
@@ -2267,7 +2282,7 @@ export class NotificationPoller {
         const quota = /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(rawError) || Number(value?.httpStatus) === 429;
         return [stage, {
           at: value?.at || "",
-          error: quota ? firestoreQuotaFailureKind(rawError) : "stage_failure",
+          error: safeStageErrorCode(rawError),
           ...(value?.httpStatus ? { httpStatus: Number(value.httpStatus) } : {}),
           ...(value?.firestoreStatus ? { firestoreStatus: String(value.firestoreStatus).slice(0, 80) } : {}),
           ...(value?.firestoreMessage ? { firestoreMessage: String(value.firestoreMessage).slice(0, 240) } : {}),
@@ -2292,6 +2307,7 @@ export class NotificationPoller {
         pendingPushQueueReadyCount,
         pendingPushQueueStagedCount,
         pendingPushQueueClearedBuild: await this.ctx.storage.get("pendingPushQueueClearedBuild") || "",
+        bloggerGapCheckpoint: bloggerGapCheckpoint ? { active: true, nextStartIndex: Number(bloggerGapCheckpoint.nextStartIndex || 1), scannedPosts: Number(bloggerGapCheckpoint.scannedPosts || 0), hasCursorId: Boolean(bloggerGapCheckpoint.cursorId), hasUpperBound: Boolean(bloggerGapCheckpoint.upperBoundId), hasPreviousPageAnchor: Boolean(bloggerGapCheckpoint.previousPageLastId) } : { active: false },
         // Never expose FCM tokens, Firebase user IDs, or raw backend errors through public health.
         deviceAudience: audience ? {
           deviceDocs: audience.deviceDocs || 0,
@@ -2309,7 +2325,7 @@ export class NotificationPoller {
             at: value?.at || "",
             ok: Boolean(value?.ok),
             skipped: Boolean(value?.skipped),
-            error: value?.error ? "stage_failure" : "",
+            error: safeStageErrorCode(value?.error || ""),
             result: value?.result || null
           }
         ])),
