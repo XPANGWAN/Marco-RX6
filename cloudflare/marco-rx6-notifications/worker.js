@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-97-notification-delivery-receipt-cleanup-2027-01-02";
+const WORKER_BUILD_ID = "v8-98-staged-durable-fcm-queue-2027-01-02";
 const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-93-clear-pending-fcm-queue-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
@@ -483,10 +483,16 @@ async function queueBlogPostsBatch(env, users, post, storage) {
   for (let offset = 0; offset < writes.length; offset += BLOG_NOTIFICATION_BATCH_SIZE) {
     const batch = writes.slice(offset, offset + BLOG_NOTIFICATION_BATCH_SIZE);
     const statuses = await firestoreBatchWrite(env, batch, "blog notification");
-    const created = batch.filter((write, index) => !statuses[index]?.code || statuses[index].code === 0)
-      .map(write => ({ name: write.update.name, fields: write.update.fields }));
-    const duplicates = batch.length - created.length;
-    if (created.length) await enqueueCreatedNotifications(storage, created);
+    const notifications = batch.map(write => ({ name: write.update.name, fields: write.update.fields }));
+    // Stage first in Durable Object storage. If the worker stops after the
+    // Firestore write, the deterministic retry will activate this same key.
+    await enqueueCreatedNotifications(storage, notifications, false);
+    const statuses = await firestoreBatchWrite(env, batch, "blog notification");
+    const confirmed = batch.filter((write, index) =>
+      !statuses[index]?.code || statuses[index].code === 0 || statuses[index].code === 6
+    ).map(write => ({ name: write.update.name, fields: write.update.fields }));
+    const duplicates = batch.length - confirmed.length;
+    if (confirmed.length) await activateQueuedNotifications(storage, confirmed);
     if (duplicates) {
       console.log("MARCO duplicate Blogger notifications skipped (already created)", JSON.stringify({
         postId: post.id, duplicates, batchSize: batch.length
@@ -687,12 +693,19 @@ async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId,
     };
   }));
   // Existing deterministic notification IDs are expected duplicates, not errors.
+  const notifications = entries.map(entry => entry.notification);
+  // Stage deterministic delivery keys before writing inbox documents. A retry
+  // after a worker restart can safely activate these same keys after Firestore
+  // confirms either a new document or an already-existing duplicate.
+  await enqueueCreatedNotifications(storage, notifications, false);
   const statuses = await firestoreBatchWrite(env, entries.map(entry => entry.write), "link notification");
-  const created = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0)
-    .map(entry => entry.notification);
-  if (created.length) await enqueueCreatedNotifications(storage, created);
-  console.info("MARCO link notifications created and handed to local FCM queue", JSON.stringify({
-    created: created.length, duplicates: entries.length - created.length
+  const confirmed = entries.filter((entry, index) =>
+    !statuses[index]?.code || statuses[index].code === 0 ||
+    statuses[index].code === 6 || statuses[index].code === 9
+  ).map(entry => entry.notification);
+  if (confirmed.length) await activateQueuedNotifications(storage, confirmed);
+  console.info("MARCO link notifications staged and confirmed for FCM queue", JSON.stringify({
+    confirmed: confirmed.length, duplicates: entries.length - confirmed.length
   }));
 }
 
@@ -1337,15 +1350,33 @@ export async function clearPendingPushQueue(storage) {
   }
   return keys.length;
 }
-async function enqueueCreatedNotifications(storage, notifications) {
+async function enqueueCreatedNotifications(storage, notifications, ready = true) {
   if (!storage || !notifications.length) return;
   for (let offset = 0; offset < notifications.length; offset += 100) {
     const batch = notifications.slice(offset, offset + 100);
     await Promise.all(batch.map(notification => storage.put(pendingPushQueueKey(notification), {
       notification,
       attempts: 0,
-      nextAttemptAt: 0
+      nextAttemptAt: 0,
+      ready: Boolean(ready)
     })));
+  }
+}
+async function activateQueuedNotifications(storage, notifications) {
+  if (!storage || !notifications.length) return;
+  for (let offset = 0; offset < notifications.length; offset += 100) {
+    const batch = notifications.slice(offset, offset + 100);
+    await Promise.all(batch.map(async notification => {
+      const key = pendingPushQueueKey(notification);
+      const existing = await storage.get(key);
+      await storage.put(key, {
+        ...(existing || {}),
+        notification,
+        attempts: Number(existing?.attempts || 0),
+        nextAttemptAt: Number(existing?.nextAttemptAt || 0),
+        ready: true
+      });
+    }));
   }
 }
 async function persistPendingPush(storage, notification, attempts = 1, delayMs = 60_000) {
@@ -1470,6 +1501,11 @@ async function queueAppUpdate(env, userId, release, storage) {
     version: release.tag,
     releaseUrl: release.url
   });
+  const notification = { name: documentName, fields: notificationFields };
+  // Persist a not-yet-sendable queue record first. If the Firestore create
+  // succeeds but the process stops before activation, the next deterministic
+  // poll sees HTTP 409 and activates this exact staged record.
+  await enqueueCreatedNotifications(storage, [notification], false);
   const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + collectionPath + "?documentId=" + id, {
     method: "POST",
     headers: { authorization: "Bearer " + token, "content-type": "application/json" },
@@ -1478,12 +1514,11 @@ async function queueAppUpdate(env, userId, release, storage) {
   if (!response.ok && response.status !== 409) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
-  if (response.ok) {
-    await enqueueCreatedNotifications(storage, [{ name: documentName, fields: notificationFields }]);
-    console.info("MARCO app-update notification handed to local FCM queue", JSON.stringify({ version: release.tag }));
-  } else if (duplicateNotificationDisposition(response.status) === "already_exists") {
-    // Deterministic IDs prevent duplicate pushes for a release already queued.
-    console.log("MARCO duplicate app-update notification skipped", JSON.stringify({ notificationId: id }));
+  if (response.ok || duplicateNotificationDisposition(response.status) === "already_exists") {
+    await activateQueuedNotifications(storage, [notification]);
+    console.info("MARCO app-update notification confirmed in durable FCM queue", JSON.stringify({
+      version: release.tag, duplicate: !response.ok
+    }));
   }
 }
 async function pollAppUpdate(env, storage) {
@@ -1508,7 +1543,11 @@ async function deliverPending(env, storage) {
   const queued = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
   const now = Date.now();
   const candidates = [...queued.entries()]
-    .filter(([, item]) => item && item.notification && Number(item.nextAttemptAt || 0) <= now)
+    // Staged entries are durable before the Firestore create. They must not
+    // reach FCM until the matching inbox document is confirmed to exist.
+    // Missing "ready" is treated as true for legacy queue records.
+    .filter(([, item]) => item && item.notification && item.ready !== false &&
+      Number(item.nextAttemptAt || 0) <= now)
     .slice(0, MAX_PENDING_PER_RUN);
   const dueRetries = candidates.length;
   let sent = 0, skipped = 0, claimed = 0, duplicatesPrevented = 0, retried = 0;
