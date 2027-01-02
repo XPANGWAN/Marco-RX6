@@ -70,3 +70,13 @@ Supported event types:
 - A current installation is not blocked by an ordinary release.
 - FCM transient errors retry without losing the Firestore inbox item; unregistered tokens are isolated.
 - Direct FCM smoke test and real event tests report acceptance separately from actual Android display.
+
+
+## Release update policy
+
+The website update API now distinguishes ordinary announcements from mandatory updates:
+- Ordinary stable release: no mandatory marker. The Worker sends the normal `app_update` notification; the app does not block entry.
+- Mandatory stable release: include `Mandatory-Update: true` (or `[MANDATORY_UPDATE]`) in the GitHub Release body.
+- The release's `Version code: N` is used as the minimum required versionCode for a mandatory release unless an explicit `Minimum version code: N` is supplied.
+- The Android startup gate compares the installed `BuildConfig.VERSION_CODE` against that minimum and uses the existing non-dismissible update screen. It remains enforced from cached state if the network or push notification is unavailable.
+- Do not add the mandatory marker to an ordinary release. Removing the marker from a later stable release clears the mandatory gate on the next successful metadata check.
