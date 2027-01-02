@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { buildBloggerFeedUrl, advanceFeedStartIndex, mergeBloggerSeenIds, isBloggerPostWithinWindow, recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, safeStageResultSummary } from "../worker.js";
+import { buildBloggerFeedUrl, advanceFeedStartIndex, mergeBloggerSeenIds, isBloggerPostWithinWindow, recipientNotificationId, buildNotificationEventFields, validateClientNotificationDispatch, reconcileStagedNotifications, isPendingPushReady, enqueueCreatedNotifications, activateQueuedNotifications, discardStagedNotifications, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildNotificationTag, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache, filterDeviceAudienceByUid, NOTIFICATION_TEST_ONLY_UID, safeStageResultSummary } from "../worker.js";
 
 test("authenticated client dispatch accepts only matching social and self-game events", () => {
   const make = (recipient, type, actor) => ({
@@ -195,6 +195,26 @@ test("durable staged queue can recover after Firestore create and ignores pre-ex
   assert.equal(values.has(pendingPushQueueKey(other)), false);
 });
 
+test("notification test audience is isolated to the configured Firebase UID", () => {
+  const makeDevice = (uid, id, token) => ({
+    name: `projects/marco-rx6-v2/databases/(default)/documents/users/${uid}/devices/${id}`,
+    fields: { token: { stringValue: token } }
+  });
+  const filtered = filterDeviceAudienceByUid({
+    deviceDocs: 2, devicesWithToken: 2,
+    appUpdateUsers: [NOTIFICATION_TEST_ONLY_UID, "other-user"],
+    blogUsers: [NOTIFICATION_TEST_ONLY_UID, "other-user"],
+    devicesByUser: {
+      [NOTIFICATION_TEST_ONLY_UID]: [makeDevice(NOTIFICATION_TEST_ONLY_UID, "phone", "valid-token")],
+      "other-user": [makeDevice("other-user", "other-phone", "other-token")]
+    }
+  });
+  assert.deepEqual(Object.keys(filtered.devicesByUser), [NOTIFICATION_TEST_ONLY_UID]);
+  assert.deepEqual(filtered.appUpdateUsers, [NOTIFICATION_TEST_ONLY_UID]);
+  assert.deepEqual(filtered.blogUsers, [NOTIFICATION_TEST_ONLY_UID]);
+  assert.equal(filtered.deviceDocs, 1);
+  assert.equal(filtered.devicesWithToken, 1);
+});
 test("FCM UNREGISTERED removes the stale device from all Durable Object audience caches", async () => {
   const staleName = "projects/marco-rx6-v2/databases/(default)/documents/users/user-1/devices/device-old";
   const freshName = "projects/marco-rx6-v2/databases/(default)/documents/users/user-1/devices/device-new";
