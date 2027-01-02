@@ -21,10 +21,11 @@ internal class GameEngagementRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 ) {
     data class Summary(
-        val views: Long = 0,
+        // Negative counts mean the corresponding server query failed; zero is a real count.
+        val views: Long = -1,
         val ratingAverage: Double = 0.0,
-        val ratingCount: Long = 0,
-        val downloads: Long = 0
+        val ratingCount: Long = -1,
+        val downloads: Long = -1
     )
 
     private data class CachedSummary(
