@@ -2,7 +2,7 @@ import test from "node:test";
 
 
 import assert from "node:assert/strict";
-import { recipientNotificationId, buildNotificationEventFields, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
+import { recipientNotificationId, buildNotificationEventFields, extractFirebaseBearerToken, firebaseIdTokenClaimsAreValid, buildFcmMessage, buildLinkUpdateNotificationData, extractDownloadLinks, extractPostImage, firestoreQuotaBackoffMs, firestoreQuotaFailureKind, isFirestoreQuotaError, duplicateNotificationDisposition, largestSrcsetImage, makeLinkUpdateId, LINK_UPDATE_INITIAL_PUSH_STATUS, pushDeliveryMetrics, pushRetryDelayMs, PUSH_TIMING, BLOG_NOTIFICATION_BATCH_SIZE, getLatestRelease, pendingPushQueueKey, deviceDeliveryReceiptKey, PENDING_PUSH_QUEUE_PREFIX, clearPendingPushQueue, invalidateUnregisteredDeviceCache } from "../worker.js";
 
 test("distinguishes Firestore quota errors from FCM throttling", () => {
   assert.equal(isFirestoreQuotaError(new Error("Firestore query 429: RESOURCE_EXHAUSTED")), true);
@@ -47,6 +47,17 @@ test("FCM retry queue uses stable per-notification Durable Object keys", () => {
   const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/user-1/notifications/abc" };
   assert.equal(pendingPushQueueKey(notification), PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(notification.name));
   assert.equal(pendingPushQueueKey(notification), pendingPushQueueKey(notification));
+});
+
+test("FCM delivery receipts are unique per notification and device", () => {
+  const notification = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/e1" };
+  const deviceA = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/devices/d1" };
+  const deviceB = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/devices/d2" };
+  const otherEvent = { name: "projects/marco-rx6-v2/databases/(default)/documents/users/u1/notifications/e2" };
+  assert.equal(deviceDeliveryReceiptKey(notification, deviceA), deviceDeliveryReceiptKey(notification, deviceA));
+  assert.notEqual(deviceDeliveryReceiptKey(notification, deviceA), deviceDeliveryReceiptKey(notification, deviceB));
+  assert.notEqual(deviceDeliveryReceiptKey(notification, deviceA), deviceDeliveryReceiptKey(otherEvent, deviceA));
+  assert.ok(deviceDeliveryReceiptKey(notification, deviceA).startsWith("fcmDelivered:"));
 });
 
 test("one-time FCM queue cleanup removes only pending queue keys", async () => {
