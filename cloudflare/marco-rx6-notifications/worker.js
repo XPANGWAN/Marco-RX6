@@ -1,91 +1,44 @@
 /**
  * MARCO RX6 Push Service.
  * A 10-second Durable Object alarm discovers game, link and release events.
- * Hybrid FCM sends a notification payload for Android background display and
- * data fields for the app's foreground/custom notification handling.
+ * Newly created event notifications are sent directly through high-priority
+ * data-only FCM; the slower Firestore queue scan is a recovery path.
  */
 const FEED_URL = "https://marcorx6.blogspot.com/feeds/posts/default?alt=json&max-results=50";
 const FEED_PAGE_SIZE = 50;
 const MAX_FEED_PAGES_PER_RUN = 4;
 const MAX_PENDING_PER_RUN = 20;
 const MAX_LINK_UPDATES_PER_RUN = 5;
-// All new notifications start pending in Firestore and are copied into the
-// Durable Object queue for bounded FCM delivery without a collection-group scan.
-export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-111-single-uid-notification-test-2027-01-02";
-const CLEAR_PENDING_QUEUE_BUILD_ID = "v8-100-manual-pending-queue-clear-2027-01-02";
+// Link notifications are delivered immediately after creation. Starting in
+// sending prevents the periodic pending scan from racing that direct send.
+export const LINK_UPDATE_INITIAL_PUSH_STATUS = "sending";
+const WORKER_BUILD_ID = "v8-87-release-repository-migration-2026-12-31";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
   bloggerDiscoveryMs: 10_000,
   linkUpdateDiscoveryMs: 10_000,
   appUpdateDiscoveryMs: 10_000,
-  fcmDeliveryMs: 20_000,
+  fcmDeliveryMs: 60_000,
   fcmRequestTimeoutMs: 12_000,
   maxPendingPerRun: 20
 });
 
 /**
- * Hybrid FCM delivery:
- * - In background/killed state, Google Play services displays the notification
- *   payload directly, without relying on the app process being started.
- * - In foreground, FirebaseMessagingService receives the data payload and the
- *   app keeps its localized/custom notification behavior.
+ * High-priority data-only messages force Android to invoke
+ * FirebaseMessagingService even while the app is backgrounded. The app posts
+ * the text notification immediately, then decorates it with the cover image.
+ * Avoid a top-level notification/image payload: Play services may own display
+ * and delay or bypass the app's immediate-post path when the app is backgrounded.
  */
-export function buildNotificationTag(data) {
-  const type = String(data?.type || "notification");
-  let identity = "";
-  if (type === "blog_game" || type === "game") {
-    identity = String(data?.postUrl || "").trim().replace(/\/$/, "").toLowerCase();
-    if (!identity) identity = [
-      String(data?.platform || "").trim().toLowerCase(),
-      String(data?.gameName || "").trim().replace(/\s+/g, " ").toLowerCase()
-    ].join(":");
-  } else if (type === "link_update") {
-    identity = String(data?.linkUpdateId || "").trim();
-  } else if (type === "app_update") {
-    identity = String(data?.version || "").trim();
-  } else {
-    identity = String(data?.notificationId || "").trim();
-  }
-  if (!identity) return "";
-  // Stable FNV-1a tag keeps same logical events grouped across multiple
-  // Firebase accounts/tokens registered on one physical Android installation.
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < identity.length; index++) {
-    hash ^= identity.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return "marco-" + type.replace(/[^a-z0-9_-]/gi, "").slice(0, 20) + "-" + (hash >>> 0).toString(16);
-}
-
 export function buildFcmMessage(token, data) {
-  // FCM HTTP v1 requires every data value to be a string. Keep the payload
-  // bounded and omit malformed keys rather than rejecting the whole message.
-  const safeData = Object.fromEntries(Object.entries(data || {})
-    .filter(([key, value]) =>
-      /^[a-zA-Z0-9_]+$/.test(key) &&
-      !/^(google|gcm|from|message_type)(?:_|$)/i.test(key) &&
-      typeof value === "string"
-    )
-    .map(([key, value]) => [key, value.slice(0, 4096)]));
-  const title = String(safeData.title || "MARCO").slice(0, 80);
-  const body = String(safeData.body || safeData.gameName || safeData.version || title).slice(0, 180);
   return {
     message: {
       token,
-      notification: { title, body },
-      data: safeData,
+      data,
       android: {
         priority: "HIGH",
-        ttl: "86400s",
-        notification: {
-          ...(buildNotificationTag(safeData) ? { tag: buildNotificationTag(safeData) } : {}),
-          channel_id: "marco_push_alerts_v2",
-          click_action: "com.marcorx6.library.OPEN_PUSH_NOTIFICATION",
-          sound: "default",
-          visibility: "PUBLIC"
-        }
+        ttl: "86400s"
       }
     }
   };
@@ -128,57 +81,12 @@ function fields(data) {
   }
   return result;
 }
-
-/**
- * Canonical notification-event primitives.
- * Discovery code supplies a stable source key; all recipient documents and
- * FCM retries derive from that same identity, so retries never create a new event.
- */
-export async function recipientNotificationId(userId, eventKey) {
-  const uid = String(userId || "").trim();
-  const key = String(eventKey || "").trim();
-  if (!uid || !key) throw new Error("Notification recipient and event key are required");
-  return (await sha256(uid + ":" + key)).slice(0, 40);
-}
-
-export function buildNotificationEventFields(type, eventId, payload, createdAt = new Date().toISOString()) {
-  const safeType = String(type || "").trim();
-  const safeEventId = String(eventId || "").trim();
-  if (!safeType || !safeEventId) throw new Error("Notification type and event ID are required");
-  return {
-    ...fields({
-      ...payload,
-      type: safeType,
-      eventId: safeEventId,
-      read: false,
-      pushStatus: "pending"
-    }),
-    createdAt: { timestampValue: createdAt }
-  };
-}
 export function isFirestoreQuotaError(error) {
-  const message = error?.message || String(error);
-  // FCM throttling (HTTP 429) is a message-delivery failure, not a Firestore
-  // quota failure. It must use the notification retry schedule instead of
-  // opening the long Firestore stage circuit breaker.
-  if (/FCM rejected a message:/i.test(message)) return false;
-  return /\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(message);
+  return /\b429\b|RESOURCE_EXHAUSTED|Quota exceeded/i.test(error?.message || String(error));
 }
 export function firestoreQuotaBackoffMs(failures) {
   const count = Math.max(1, Math.min(8, Number(failures) || 1));
   return Math.min(60 * 60_000, 5 * 60_000 * (2 ** (count - 1)));
-}
-export function firestoreQuotaFailureKind(message) {
-  const value = String(message || "");
-  if (/Firestore pending notifications query/i.test(value)) return "firestore_pending_notifications_query_quota";
-  if (/Firestore devices query/i.test(value)) return "firestore_devices_query_quota";
-  if (/Firestore link-watch batch query/i.test(value)) return "firestore_link_watch_query_quota";
-  if (/Firestore query/i.test(value)) return "firestore_query_quota";
-  if (/Unable to claim notification/i.test(value)) return "firestore_claim_quota";
-  if (/Unable to update notification status/i.test(value)) return "firestore_status_write_quota";
-  if (/Unable to schedule FCM retry/i.test(value)) return "firestore_retry_write_quota";
-  if (/Firestore/i.test(value)) return "firestore_operation_quota";
-  return "firestore_quota";
 }
 
 function readString(document, key, fallback = "") {
@@ -227,41 +135,19 @@ async function accessToken(env) {
 }
 async function google(env, path, options = {}) {
   const token = await accessToken(env);
-  const url = "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path;
-  const retryableRead = !options.method || options.method.toUpperCase() === "GET";
-  let lastError;
-  for (let attempt = 0; attempt < (retryableRead ? 3 : 1); attempt++) {
-    try {
-      const response = await fetch(url, {
-        ...options,
-        headers: {
-          authorization: "Bearer " + token,
-          "content-type": "application/json",
-          ...(options.headers || {})
-        },
-        signal: options.signal || AbortSignal.timeout(12_000)
-      });
-      const raw = response.status === 204 ? "" : await response.text();
-      let body = {};
-      try { body = raw ? JSON.parse(raw) : {}; } catch {
-        body = { error: { message: raw.replace(/https?:\/\/\S+/g, "[url]").slice(0, 240) } };
-      }
-      if (!response.ok && response.status !== 404 && response.status !== 409) {
-        const code = String(body?.error?.status || "UPSTREAM_HTTP_" + response.status).slice(0, 80);
-        const message = String(body?.error?.message || "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 240);
-        lastError = new Error("Firestore " + response.status + " " + code + ": " + message);
-        if (!(retryableRead && [502, 503, 504].includes(response.status) && attempt < 2)) throw lastError;
-      } else {
-        return { status: response.status, body };
-      }
-    } catch (error) {
-      lastError = error;
-      const transient = /Firestore (502|503|504)\b|fetch failed|timeout|aborted/i.test(String(error?.message || error));
-      if (!(retryableRead && transient && attempt < 2)) throw error;
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path, {
+    ...options,
+    headers: {
+      authorization: "Bearer " + token,
+      "content-type": "application/json",
+      ...(options.headers || {})
     }
-    await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
+  });
+  const body = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (!response.ok && response.status !== 404 && response.status !== 409) {
+    throw new Error("Firestore " + response.status + ": " + JSON.stringify(body).slice(0, 500));
   }
-  throw lastError || new Error("Firestore request failed");
+  return { status: response.status, body };
 }
 async function queryGroup(env, collectionId, fieldPath, op, value, limit = 100) {
   const token = await accessToken(env);
@@ -278,7 +164,7 @@ async function queryGroup(env, collectionId, fieldPath, op, value, limit = 100) 
     }
   );
   const body = await response.json();
-  if (!response.ok) throw new Error("Firestore " + collectionId + " query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
+  if (!response.ok) throw new Error("Firestore query " + response.status + ": " + JSON.stringify(body).slice(0, 500));
   return body.map(item => item.document).filter(Boolean);
 }
 async function sha256(value) {
@@ -416,29 +302,13 @@ async function saveBlogCursor(env, storage, postId, publishedAt = "") {
   );
   if (!response.ok) throw new Error("Unable to save Blogger cursor: " + response.status + " " + (await response.text()).slice(0, 300));
 }
-// Temporary one-account isolation for notification delivery diagnostics.
-export const NOTIFICATION_TEST_ONLY_UID = "adRsQpZxcXMeDUD24DLyboiij0y2";
-export function filterDeviceAudienceByUid(audience, uid = NOTIFICATION_TEST_ONLY_UID) {
-  if (!audience || !uid) return audience;
-  const selectedDevices = Array.isArray(audience.devicesByUser?.[uid]) ? audience.devicesByUser[uid] : [];
-  const devicesByUser = selectedDevices.length ? { [uid]: selectedDevices } : {};
-  return {
-    ...audience,
-    deviceDocs: selectedDevices.length,
-    devicesWithToken: selectedDevices.filter(device => Boolean(readString(device, "token"))).length,
-    appUpdateUsers: audience.appUpdateUsers?.includes(uid) && selectedDevices.length ? [uid] : [],
-    blogUsers: audience.blogUsers?.includes(uid) && selectedDevices.length ? [uid] : [],
-    devicesByUser,
-    testOnlyUid: uid
-  };
-}
 async function getDeviceAudience(env, storage) {
   const cacheKey = "deviceAudience:v1";
   const cached = storage ? await storage.get(cacheKey) : null;
   if (cached && cached.expiresAt > Date.now() &&
       Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers) &&
       cached.devicesByUser && typeof cached.devicesByUser === "object") {
-    return filterDeviceAudienceByUid(cached);
+    return cached;
   }
   try {
     const devices = await queryGroup(env, "devices", "platform", "EQUAL", { stringValue: "android" }, 1000);
@@ -450,7 +320,7 @@ async function getDeviceAudience(env, storage) {
       if (!readString(device, "token")) continue;
       devicesWithToken++;
       const match = device.name?.match(/documents\/users\/([^/]+)\/devices\//);
-      if (!match || match[1] !== NOTIFICATION_TEST_ONLY_UID) continue;
+      if (!match) continue;
       (devicesByUser[match[1]] ||= []).push(device);
       if (device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false) appUpdateUsers.add(match[1]);
       if (device.fields?.blogNotificationsEnabled?.booleanValue !== false) blogUsers.add(match[1]);
@@ -458,7 +328,7 @@ async function getDeviceAudience(env, storage) {
     const audience = {
       // Refresh the device audience frequently so a newly registered phone
       // is not invisible for an hour after an earlier empty/old audience read.
-      expiresAt: Date.now() + 15 * 60_000,
+      expiresAt: Date.now() + 30_000,
       deviceDocs: devices.length,
       devicesWithToken,
       appUpdateUsers: [...appUpdateUsers],
@@ -466,12 +336,11 @@ async function getDeviceAudience(env, storage) {
       devicesByUser,
       stale: false
     };
-    const isolatedAudience = filterDeviceAudienceByUid(audience);
-    if (storage) await storage.put(cacheKey, isolatedAudience);
-    return isolatedAudience;
+    if (storage) await storage.put(cacheKey, audience);
+    return audience;
   } catch (error) {
     if (cached && Array.isArray(cached.appUpdateUsers) && Array.isArray(cached.blogUsers)) {
-      const staleAudience = filterDeviceAudienceByUid({ ...cached, expiresAt: Date.now() + 15 * 60_000, stale: true });
+      const staleAudience = { ...cached, expiresAt: Date.now() + 15 * 60_000, stale: true };
       if (storage) await storage.put(cacheKey, staleAudience);
       console.warn("MARCO using last known notification audience after Firestore quota/read failure", error?.message || String(error));
       return staleAudience;
@@ -492,165 +361,46 @@ async function optedInUsers(env, notificationType, storage) {
   }));
   return users;
 }
-export function duplicateNotificationDisposition(status) {
-  return status === 409 ? "already_exists" : "unexpected_status";
-}
-
-export const BLOG_NOTIFICATION_BATCH_SIZE = 400;
-
-export async function reconcileStagedNotifications(storage, notifications, statuses, stagedBefore, duplicateCodes = [6]) {
-  const duplicates = new Set(duplicateCodes);
-  const confirmed = [];
-  const staleStages = [];
-  let unexpected = 0;
-  for (let index = 0; index < notifications.length; index++) {
-    const notification = notifications[index];
-    const code = Number(statuses[index]?.code || 0);
-    if (code === 0) {
-      confirmed.push(notification);
-    } else if (duplicates.has(code)) {
-      if (stagedBefore?.has(String(notification.name))) confirmed.push(notification);
-      else staleStages.push(notification);
-    } else {
-      // Keep an unconfirmed stage non-sendable. The caller must fail the
-      // discovery operation so its cursor/snapshot is not acknowledged.
-      unexpected++;
-    }
-  }
-  if (confirmed.length) await activateQueuedNotifications(storage, confirmed);
-  if (staleStages.length) await discardStagedNotifications(storage, staleStages);
-  return { confirmed: confirmed.length, discardedDuplicates: staleStages.length, unexpected };
-}
-
-async function queueBlogPostsBatch(env, users, post, storage) {
-  const createdAt = new Date().toISOString();
-  const writes = await Promise.all(users.map(async userId => {
-    const eventId = "blog:" + post.id;
-    const id = await recipientNotificationId(userId, post.id);
-    const name = "projects/marco-rx6-v2/databases/(default)/documents/users/" +
-      encodeURIComponent(userId) + "/notifications/" + id;
-    return {
-      update: {
-        name,
-        fields: buildNotificationEventFields("blog_game", eventId, {
-          actorUid: "system",
-          title: "لعبة جديدة في MARCO RX6",
-          body: post.title,
-          postUrl: post.link,
-          gameName: post.title,
-          platform: post.platform || "",
-          imageUrl: post.imageUrl || ""
-        }, createdAt)
-      },
-      currentDocument: { exists: false }
-    };
-  }));
-
-  // One Firestore batch request replaces one HTTP request per recipient.
-  // Newly created documents are handed to the Durable Object retry queue;
-  // deterministic duplicates are not sent a second time.
-  for (let offset = 0; offset < writes.length; offset += BLOG_NOTIFICATION_BATCH_SIZE) {
-    const batch = writes.slice(offset, offset + BLOG_NOTIFICATION_BATCH_SIZE);
-    const notifications = batch.map(write => ({ name: write.update.name, fields: write.update.fields }));
-    // Stage first in Durable Object storage. If the worker stops after the
-    // Firestore write, the deterministic retry will activate this same key.
-    const stagedBefore = await enqueueCreatedNotifications(storage, notifications, false);
-    const statuses = await firestoreBatchWrite(env, batch, "blog notification");
-    const reconciled = await reconcileStagedNotifications(
-      storage, notifications, statuses, stagedBefore, [6]
-    );
-    if (reconciled.unexpected) {
-      throw new Error("Blogger notification batch contained " + reconciled.unexpected + " unconfirmed write(s)");
-    }
-    if (reconciled.discardedDuplicates) {
-      console.log("MARCO duplicate Blogger notifications skipped (already created)", JSON.stringify({
-        postId: post.id, duplicates: reconciled.discardedDuplicates, batchSize: batch.length
-      }));
-    }
-  }
-}
-export function advanceFeedStartIndex(startIndex, pageLength) {
-  const count = Math.max(0, Number(pageLength) || 0);
-  return count > 0 ? Math.max(1, Number(startIndex) || 1) + count : null;
-}
-
-export function isBloggerPostWithinWindow(post, nowMs = Date.now()) {
-  const published = Date.parse(String(post?.publishedAt || ""));
-  return Number.isFinite(published) &&
-    published >= nowMs - 72 * 60 * 60 * 1000 &&
-    published <= nowMs;
-}
-
-export function mergeBloggerSeenIds(existing, postId, limit = 1000) {
-  const id = String(postId || "").trim();
-  const max = Math.max(1, Number(limit) || 1000);
-  const previous = Array.isArray(existing) ? existing.map(value => String(value || "").trim()).filter(Boolean) : [];
-  if (!id) return [...new Set(previous)].slice(0, max);
-  return [id, ...new Set(previous.filter(value => value !== id))].slice(0, max);
-}
-
-export function buildBloggerFeedUrl(startIndex = 1, range = null) {
-  const url = new URL(FEED_URL);
-  // Publication order is immutable when a post is edited, unlike updated order.
-  // This keeps start-index pagination and persisted page anchors stable across cycles.
-  url.searchParams.set("orderby", "published");
-  url.searchParams.set("max-results", String(FEED_PAGE_SIZE));
-  url.searchParams.set("start-index", String(Math.max(1, Number(startIndex) || 1)));
-  // Do not send published-min/published-max: Blogger returns HTTP 400 for
-  // the cursor-gap range request on this feed. Stable ordering plus the
-  // persisted page-anchor check protects resumable pagination without filters.
-  return url.toString();
-}
-
-async function fetchBloggerPage(startIndex, range = null) {
-  const requestUrl = buildBloggerFeedUrl(startIndex, range);
-  const response = await fetch(requestUrl, {
-    headers: { accept: "application/json" }
+async function queueBlogPost(env, userId, post, storage) {
+  const id = (await sha256(userId + ":" + post.id)).slice(0, 40);
+  const token = await accessToken(env);
+  const path = "users/" + encodeURIComponent(userId) + "/notifications?documentId=" + id;
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path, {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify({ fields: {
+      ...fields({
+        type: "blog_game",
+        actorUid: "system",
+        title: "لعبة جديدة في MARCO RX6",
+        body: post.title,
+        postUrl: post.link,
+        gameName: post.title,
+        platform: post.platform || "",
+        imageUrl: post.imageUrl || "",
+        read: false,
+        pushStatus: "pending"
+      }),
+      createdAt: { timestampValue: new Date().toISOString() }
+    } })
   });
-  const responseText = await response.text();
-  if (!response.ok) {
-    const responseBody = responseText.slice(0, 1800);
-    console.error("MARCO Blogger feed request rejected", JSON.stringify({
-      httpStatus: response.status,
-      requestUrl,
-      responseBody
-    }));
-    const error = new Error("Blogger feed returned HTTP " + response.status);
-    error.httpStatus = response.status;
-    error.bloggerRequestUrl = requestUrl;
-    error.bloggerResponseBody = responseBody;
-    throw error;
+  if (!response.ok && response.status !== 409) {
+    throw new Error("Unable to queue Blogger post (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
-  let feed;
-  try {
-    feed = JSON.parse(responseText);
-  } catch (cause) {
-    const error = new Error("Blogger feed returned invalid JSON");
-    error.httpStatus = response.status;
-    error.bloggerRequestUrl = requestUrl;
-    error.bloggerResponseBody = responseText.slice(0, 1800);
-    throw error;
+  // A newly created notification is pushed immediately; the collection-group
+  // scan is only a recovery path for older/social notifications.
+  if (response.ok) {
+    const created = await response.json().catch(() => null);
+    if (created?.name) await deliverCreatedNotification(env, created, storage);
   }
-  return (feed?.feed?.entry || []).map(parsePost).filter(Boolean);
 }
-
-export function selectBloggerPostsAfterCursor(posts, cursor) {
-  const list = Array.isArray(posts) ? posts : [];
-  const cursorId = String(cursor?.id || "");
-  const index = cursorId ? list.findIndex(post => post.id === cursorId) : -1;
-  if (index >= 0) return { posts: list.slice(0, index), cursorFound: true };
-  const cursorTime = Date.parse(cursor?.publishedAt || cursor?.updatedAt || "");
-  if (!Number.isFinite(cursorTime)) return { posts: [], cursorFound: false };
-  return {
-    posts: list.filter(post => {
-      const publishedTime = Date.parse(post?.publishedAt || "");
-      // Include timestamp ties: a Blogger feed may contain several posts with
-      // identical publication timestamps. Deterministic notification IDs make
-      // this overlap safe when the cursor is recovered across pages.
-      return Number.isFinite(publishedTime) && publishedTime >= cursorTime;
-    }),
-    cursorFound: false
-  };
+async function fetchBloggerPage(startIndex) {
+  const url = new URL(FEED_URL);
+  url.searchParams.set("start-index", String(startIndex));
+  const response = await fetch(url.toString(), { headers: { accept: "application/json" } });
+  if (!response.ok) throw new Error("Blogger feed returned HTTP " + response.status);
+  const feed = await response.json();
+  return (feed?.feed?.entry || []).map(parsePost).filter(Boolean);
 }
 export function extractDownloadLinks(entry) {
   const html = String(entry?.content?.$t || entry?.summary?.$t || "");
@@ -824,34 +574,23 @@ export function buildLinkUpdateNotificationData(post, links, updateId) {
 async function queueLinkUpdateBatch(env, users, post, links, linkHash, updateId, storage) {
   const createdAt = new Date().toISOString();
   const entries = await Promise.all(users.map(async userId => {
-    const eventId = "link_update:" + updateId;
-    const id = await recipientNotificationId(userId, "link-update:" + updateId);
+    const id = (await sha256("link-update:" + userId + ":" + updateId)).slice(0, 40);
     const name = "projects/marco-rx6-v2/databases/(default)/documents/users/" +
       encodeURIComponent(userId) + "/notifications/" + id;
-    const notificationFields = buildNotificationEventFields(
-      "link_update", eventId, buildLinkUpdateNotificationData(post, links, updateId), createdAt
-    );
+    const notificationFields = {
+      ...fields(buildLinkUpdateNotificationData(post, links, updateId)),
+      createdAt: { timestampValue: createdAt }
+    };
     return {
       notification: { name, fields: notificationFields },
       write: { update: { name, fields: notificationFields }, currentDocument: { exists: false } }
     };
   }));
   // Existing deterministic notification IDs are expected duplicates, not errors.
-  const notifications = entries.map(entry => entry.notification);
-  // Stage deterministic delivery keys before writing inbox documents. A retry
-  // after a worker restart can safely activate these same keys after Firestore
-  // confirms either a new document or an already-existing duplicate.
-  const stagedBefore = await enqueueCreatedNotifications(storage, notifications, false);
   const statuses = await firestoreBatchWrite(env, entries.map(entry => entry.write), "link notification");
-  const reconciled = await reconcileStagedNotifications(
-    storage, notifications, statuses, stagedBefore, [6, 9]
-  );
-  if (reconciled.unexpected) {
-    throw new Error("Link notification batch contained " + reconciled.unexpected + " unconfirmed write(s)");
-  }
-  console.info("MARCO link notifications staged and confirmed for FCM queue", JSON.stringify({
-    confirmed: reconciled.confirmed, duplicates: reconciled.discardedDuplicates
-  }));
+  const created = entries.filter((entry, index) => !statuses[index]?.code || statuses[index].code === 0)
+    .map(entry => entry.notification);
+  await deliverCreatedNotifications(env, created, storage);
 }
 
 async function pollLinkUpdates(env, storage) {
@@ -860,18 +599,16 @@ async function pollLinkUpdates(env, storage) {
   url.searchParams.set("orderby", "updated");
   const feedEntries = [];
   let pagesFetched = 0;
-  let startIndex = 1;
-  while (pagesFetched < MAX_FEED_PAGES_PER_RUN) {
+  for (let page = 0; page < MAX_FEED_PAGES_PER_RUN; page++) {
     const pageUrl = new URL(url);
-    pageUrl.searchParams.set("start-index", String(startIndex));
+    pageUrl.searchParams.set("start-index", String(page * FEED_PAGE_SIZE + 1));
     const response = await fetch(pageUrl.toString(), { headers: { accept: "application/json" } });
     if (!response.ok) throw new Error("Blogger updated feed returned HTTP " + response.status);
     const feed = await response.json();
     const entries = feed?.feed?.entry || [];
-    pagesFetched++;
-    if (!entries.length) break;
     feedEntries.push(...entries);
-    startIndex = advanceFeedStartIndex(startIndex, entries.length);
+    pagesFetched++;
+    if (entries.length < FEED_PAGE_SIZE) break;
   }
   const posts = feedEntries.map(entry => {
     const post = parsePost(entry);
@@ -1005,73 +742,109 @@ async function pollLinkUpdates(env, storage) {
 }
 
 async function pollBlogger(env, storage) {
-  const seenKey = "bloggerSeenIds:v1";
   const firstPage = await fetchBloggerPage(1);
-  if (!firstPage.length) return { queued: 0, baseline: false, scannedPosts: 0, pagesFetched: 1 };
-  let seenIds = storage ? await storage.get(seenKey) : null;
+  if (!firstPage.length) return { queued: 0, baseline: false };
+  const newest = firstPage[0];
+  const cursor = await getBlogCursor(env, storage, newest);
+  const previous = cursor.id;
+  console.log("MARCO Blogger feed diagnostic", JSON.stringify({
+    entries: firstPage.length,
+    newestPostId: newest.id,
+    newestHasImage: Boolean(newest.imageUrl),
+    newestPublishedAt: newest.publishedAt,
+    cursorPresent: Boolean(previous),
+    cursorUpdatedAtPresent: Boolean(cursor.updatedAt)
+  }));
+  if (!previous) {
+    await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
+    return { queued: 0, baseline: true };
+  }
+
+  const scanned = [...firstPage];
+  let previousIndex = scanned.findIndex(post => post.id === previous);
   let pagesFetched = 1;
-
-  // First run establishes a quiet baseline. Do not replay old cursor/checkpoint
-  // state: the visible feed is now the source of truth for the seen-ID window.
-  if (!Array.isArray(seenIds)) {
-    const baseline = [...firstPage];
-    let startIndex = advanceFeedStartIndex(1, firstPage.length);
-    while (baseline.length < 100 && pagesFetched < MAX_FEED_PAGES_PER_RUN && startIndex !== null) {
-      const page = await fetchBloggerPage(startIndex);
-      pagesFetched++;
-      if (!page.length) break;
-      baseline.push(...page);
-      startIndex = advanceFeedStartIndex(startIndex, page.length);
-    }
-    seenIds = [...new Set(baseline.slice(0, 100).map(post => post.id).filter(Boolean))].slice(0, 1000);
-    if (storage) {
-      await storage.put(seenKey, seenIds);
-      await storage.delete("bloggerCursor:v1");
-      await storage.delete("bloggerCursorGap:v1");
-    }
-    return { queued: 0, baseline: true, seenIds: seenIds.length, scannedPosts: baseline.length, pagesFetched };
-  }
-
-  const posts = [...firstPage];
-  let startIndex = advanceFeedStartIndex(1, firstPage.length);
-  while (pagesFetched < MAX_FEED_PAGES_PER_RUN && startIndex !== null) {
-    const page = await fetchBloggerPage(startIndex);
+  while (previousIndex < 0 && firstPage.length === FEED_PAGE_SIZE &&
+         pagesFetched < MAX_FEED_PAGES_PER_RUN) {
+    const nextPage = await fetchBloggerPage(pagesFetched * FEED_PAGE_SIZE + 1);
     pagesFetched++;
-    if (!page.length) break;
-    posts.push(...page);
-    startIndex = advanceFeedStartIndex(startIndex, page.length);
+    if (!nextPage.length) break;
+    scanned.push(...nextPage);
+    previousIndex = scanned.findIndex(post => post.id === previous);
+    if (nextPage.length < FEED_PAGE_SIZE) break;
   }
 
-  const users = await optedInUsers(env, "blog_game", storage);
-  if (!users.length) {
+  if (previousIndex < 0) {
+    // Blogger's public feed may expose only a rolling window of older posts.
+    // When the saved ID falls outside that window, recover only posts published
+    // after the timestamp at which that cursor was saved. This avoids replaying
+    // the visible historical feed while allowing genuinely new posts through.
+    // Prefer the actual publication time of the last acknowledged post. The
+    // older updatedAt field is retained as a migration fallback for existing installs.
+    const cursorTime = Date.parse(cursor.publishedAt || cursor.updatedAt || "");
+    const recoverable = Number.isFinite(cursorTime)
+      ? scanned.filter(post => {
+          const publishedTime = Date.parse(post.publishedAt || "");
+          return Number.isFinite(publishedTime) && publishedTime > cursorTime;
+        })
+      : [];
+    if (!recoverable.length) {
+      console.info("MARCO Blogger cursor gap checked; no posts newer than the acknowledged publication time; preserving cursor safely", JSON.stringify({
+        visiblePosts: scanned.length,
+        pagesFetched,
+        cursorPublishedAtPresent: Boolean(cursor.publishedAt),
+        legacyCursorUpdatedAtPresent: Boolean(cursor.updatedAt),
+        cursorPreserved: true,
+        replayedOldPosts: 0
+      }));
+      return {
+        queued: 0, baseline: false, cursorGap: true,
+        scannedPosts: scanned.length, pagesFetched, cursorPreserved: true,
+        recoverablePosts: 0
+      };
+    }
+    const users = await optedInUsers(env, "blog_game", storage);
+    console.log("MARCO Blogger cursor-gap recovery diagnostic", JSON.stringify({
+      recoverablePosts: recoverable.length,
+      optedInUsers: users.length,
+      pagesFetched
+    }));
+    if (!users.length) return {
+      queued: 0, baseline: false, cursorGap: true, awaitingOptedInUsers: true,
+      recoverablePosts: recoverable.length, pagesFetched
+    };
+    for (const post of recoverable.reverse()) {
+      for (const userId of users) await queueBlogPost(env, userId, post, storage);
+    }
+    await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
     return {
-      queued: 0, baseline: false, awaitingOptedInUsers: true,
-      scannedPosts: posts.length, pagesFetched, seenIds: seenIds.length
+      queued: recoverable.length * users.length,
+      baseline: false,
+      cursorGapRecovered: true,
+      recoveredPosts: recoverable.length,
+      pagesFetched
     };
   }
+  if (previousIndex === 0) return { queued: 0, baseline: false, pagesFetched };
 
-  const known = new Set(seenIds);
-  const now = Date.now();
-  const fresh = posts.filter(post => post.id && !known.has(post.id) && isBloggerPostWithinWindow(post, now));
-
-  let queued = 0;
-  // Process oldest first so the newest successfully queued ID remains at the
-  // front of the bounded seen list. Persist each acknowledgement independently.
-  for (const post of fresh.reverse()) {
-    await queueBlogPostsBatch(env, users, post, storage);
-    seenIds = mergeBloggerSeenIds(seenIds, post.id, 1000);
-    known.add(post.id);
-    if (storage) await storage.put(seenKey, seenIds);
-    queued += users.length;
-  }
-
-  return {
-    queued, baseline: false, scannedPosts: posts.length, pagesFetched,
-    freshPosts: fresh.length, seenIds: seenIds.length, windowHours: 72
+  const fresh = scanned.slice(0, previousIndex);
+  const users = await optedInUsers(env, "blog_game", storage);
+  console.log("MARCO Blogger delivery diagnostic", JSON.stringify({
+    freshPosts: fresh.length,
+    optedInUsers: users.length,
+    freshPostsWithImages: fresh.filter(post => Boolean(post.imageUrl)).length,
+    pagesFetched
+  }));
+  if (users.length === 0) return {
+    queued: 0, baseline: false, awaitingOptedInUsers: true,
+    freshPosts: fresh.length, pagesFetched
   };
+  for (const post of fresh.reverse()) {
+    for (const userId of users) await queueBlogPost(env, userId, post, storage);
+  }
+  await saveBlogCursor(env, storage, newest.id, newest.publishedAt);
+  return { queued: fresh.length * users.length, baseline: false, cursorGap: false, pagesFetched };
 }
 async function listDevices(env, userId, notificationType, storage) {
-  if (userId !== NOTIFICATION_TEST_ONLY_UID) return [];
   const cacheKey = "userDevices:v1:" + encodeURIComponent(userId) + ":" + String(notificationType || "default");
   const cached = storage ? await storage.get(cacheKey) : null;
   if (cached && cached.expiresAt > Date.now() && Array.isArray(cached.devices)) return cached.devices;
@@ -1217,45 +990,6 @@ async function schedulePushRetry(env, notification, error, reason = "send_failed
   return { attempts, terminal, retryInMs: terminal ? 0 : delayMs };
 }
 
-export async function invalidateUnregisteredDeviceCache(storage, deviceName) {
-  if (!storage || !deviceName) return;
-  const audienceKey = "deviceAudience:v1";
-  const audience = await storage.get(audienceKey);
-  if (audience && audience.devicesByUser && typeof audience.devicesByUser === "object") {
-    let removedCount = 0;
-    for (const [userId, devices] of Object.entries(audience.devicesByUser)) {
-      const filtered = Array.isArray(devices)
-        ? devices.filter(device => device?.name !== deviceName)
-        : [];
-      if (Array.isArray(devices) && filtered.length !== devices.length) {
-        removedCount += devices.length - filtered.length;
-        audience.devicesByUser[userId] = filtered;
-        if (filtered.length === 0) delete audience.devicesByUser[userId];
-      }
-    }
-    const remainingDevices = Object.values(audience.devicesByUser).flat();
-    audience.deviceDocs = Math.max(0, Number(audience.deviceDocs || 0) - removedCount);
-    audience.devicesWithToken = remainingDevices.reduce(
-      (count, device) => count + (readString(device, "token") ? 1 : 0), 0
-    );
-    audience.appUpdateUsers = [...new Set(remainingDevices
-      .filter(device => readString(device, "token") &&
-        device.fields?.appUpdateNotificationsEnabled?.booleanValue !== false)
-      .map(device => device.name?.match(/documents\/users\/([^/]+)\/devices\//)?.[1])
-      .filter(Boolean))];
-    audience.blogUsers = [...new Set(remainingDevices
-      .filter(device => readString(device, "token") &&
-        device.fields?.blogNotificationsEnabled?.booleanValue !== false)
-      .map(device => device.name?.match(/documents\/users\/([^/]+)\/devices\//)?.[1])
-      .filter(Boolean))];
-    audience.stale = true;
-    audience.expiresAt = 0;
-    await storage.put(audienceKey, audience);
-  }
-  // Per-user caches must not retain the token Firestore has just rejected.
-  const userCaches = await storage.list({ prefix: "userDevices:v1:", limit: 1000 });
-  await Promise.all([...userCaches.keys()].map(key => storage.delete(key)));
-}
 async function sendOne(env, notification, storage) {
   const parts = notification.name.split("/documents/")[1].split("/");
   const userIndex = parts.indexOf("users");
@@ -1299,20 +1033,8 @@ async function sendOne(env, notification, storage) {
   }
   const token = await accessToken(env);
   let delivered = 0;
-  let acceptedPreviously = 0;
-  let rejected = 0;
-  let unregistered = 0;
-  let latestDevice = null;
-  const deviceResults = [];
   for (const device of devices) {
-    const receiptKey = deviceDeliveryReceiptKey(notification, device);
-    if (storage && await storage.get(receiptKey)) {
-      acceptedPreviously++;
-      deviceResults.push({ status: "accepted_previously", updatedAt: device.fields?.updatedAt?.timestampValue || "" });
-      continue;
-    }
     const fcmToken = readString(device, "token");
-    const updatedAt = device.fields?.updatedAt?.timestampValue || "";
     const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
       method: "POST",
       headers: { authorization: "Bearer " + token, "content-type": "application/json" },
@@ -1320,18 +1042,10 @@ async function sendOne(env, notification, storage) {
       signal: AbortSignal.timeout(PUSH_TIMING.fcmRequestTimeoutMs)
     });
     const responseText = await response.text();
-    let result;
     if (response.ok) {
       delivered++;
-      // A receipt is scoped to one notification and one device. If another
-      // device rejects the same event, retry only the unfinished devices.
-      if (storage) await storage.put(receiptKey, {
-        acceptedAt: new Date().toISOString(),
-        deviceUpdatedAt: updatedAt
-      });
       let messageName = "";
       try { messageName = JSON.parse(responseText).name || ""; } catch {}
-      result = { status: "accepted", updatedAt };
       console.log("MARCO FCM accepted", JSON.stringify({
         notificationId: data.notificationId,
         messageName,
@@ -1348,67 +1062,26 @@ async function sendOne(env, notification, storage) {
           responseText.includes("registration-token-not-registered")) {
         const deviceName = device.name.split("/documents/")[1];
         await google(env, deviceName, { method: "DELETE" });
-        await invalidateUnregisteredDeviceCache(storage, device.name);
-        unregistered++;
-        result = { status: "unregistered", httpStatus: response.status, updatedAt };
         console.warn("MARCO removed expired FCM registration", JSON.stringify({
           notificationId: data.notificationId,
           errorCode: errorCode || "UNREGISTERED"
         }));
       } else {
-        rejected++;
-        result = { status: "rejected", httpStatus: response.status, errorCode: errorCode || "FCM_ERROR", updatedAt };
-        console.error("MARCO FCM rejected device message", JSON.stringify({
-          notificationId: data.notificationId,
-          type: data.type || "unknown",
-          httpStatus: response.status,
-          errorCode: errorCode || "FCM_ERROR"
-        }));
+        throw new Error("FCM rejected a message: " + response.status + " " + responseText.slice(0, 500));
       }
     }
-    deviceResults.push(result);
-    if (!latestDevice || Date.parse(updatedAt || "") > Date.parse(latestDevice.updatedAt || "")) {
-      latestDevice = result;
-    }
   }
-  const diagnostic = {
-    at: new Date().toISOString(),
-    notificationId: data.notificationId,
-    type: data.type || "unknown",
-    deviceCount: devices.length,
-    acceptedCount: delivered + acceptedPreviously,
-    acceptedThisAttemptCount: delivered,
-    acceptedPreviouslyCount: acceptedPreviously,
-    rejectedCount: rejected,
-    unregisteredCount: unregistered,
-    newestRegisteredDevice: latestDevice?.status || "unknown",
-    newestDeviceUpdatedAt: latestDevice?.updatedAt || ""
-  };
-  if (storage) await storage.put("lastFcmDeliveryDiagnostic", diagnostic);
-  console.info("MARCO FCM per-device delivery summary", JSON.stringify(diagnostic));
-  if (rejected > 0) {
-    throw new Error("FCM rejected " + rejected + " device(s); accepted receipts are retained for retry");
-  }
-  if (delivered + acceptedPreviously > 0) {
+  if (delivered) {
     await setPushStatus(env, notification, "sent");
     return "sent";
   }
   return "no_devices";
 }
 async function deliverCreatedNotification(env, notification, storage) {
-  const queueKey = pendingPushQueueKey(notification);
   try {
     const result = await sendOne(env, notification, storage);
     if (result === "no_devices") {
-      const retry = await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
-      if (retry.terminal) {
-        if (storage) await storage.delete(queueKey);
-      } else {
-        await persistPendingPush(storage, notification, retry.attempts, retry.retryInMs);
-      }
-    } else if (storage) {
-      await clearDeviceDeliveryReceipts(storage, notification);
-      await storage.delete(queueKey);
+      await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
     }
     console.log("MARCO immediate event push complete", JSON.stringify({
       notificationId: notification.name.split("/").pop(),
@@ -1423,142 +1096,26 @@ async function deliverCreatedNotification(env, notification, storage) {
       type: readString(notification, "type"),
       error: message
     }));
-    let retry = null;
     try {
-      retry = await schedulePushRetry(env, notification, error, "immediate_delivery_failed");
+      await schedulePushRetry(env, notification, error, "immediate_delivery_failed");
     } catch (retryError) {
       console.error("MARCO immediate push retry state could not be saved", retryError?.message || String(retryError));
-    }
-    if (retry?.terminal) {
-      if (storage) {
-        await clearDeviceDeliveryReceipts(storage, notification);
-        await storage.delete(queueKey);
-      }
-    } else {
-      await persistPendingPush(storage, notification, retry?.attempts || (Number(notification.fields?.pushAttemptCount?.integerValue || 0) + 1), retry?.retryInMs || pushRetryDelayMs(Number(notification.fields?.pushAttemptCount?.integerValue || 0) + 1));
     }
     return "retry_scheduled";
   }
 }
 
-export const PENDING_PUSH_QUEUE_PREFIX = "fcmPending:";
-export function isPendingPushReady(item, now = Date.now()) {
-  // Legacy records have no ready flag and remain deliverable.
-  return Boolean(item?.notification) && item.ready !== false &&
-    Number(item.nextAttemptAt || 0) <= now;
-}
-export function pendingPushQueueKey(notification) {
-  return PENDING_PUSH_QUEUE_PREFIX + encodeURIComponent(String(notification?.name || ""));
-}
-export function deviceDeliveryReceiptKey(notification, device) {
-  return "fcmDelivered:" + encodeURIComponent(String(notification?.name || "")) +
-    ":" + encodeURIComponent(String(device?.name || ""));
-}
-async function clearDeviceDeliveryReceipts(storage, notification) {
-  if (!storage || !notification?.name) return 0;
-  const prefix = "fcmDelivered:" + encodeURIComponent(String(notification.name)) + ":";
-  const receipts = await storage.list({ prefix, limit: 1000 });
-  await Promise.all([...receipts.keys()].map(key => storage.delete(key)));
-  return receipts.size;
-}
-export async function clearPendingPushQueue(storage) {
-  if (!storage) return 0;
-  const queued = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
-  const keys = [...queued.keys()];
-  for (let offset = 0; offset < keys.length; offset += 100) {
-    await Promise.all(keys.slice(offset, offset + 100).map(key => storage.delete(key)));
-  }
-  return keys.length;
-}
-export async function enqueueCreatedNotifications(storage, notifications, ready = true) {
-  const previouslyStaged = new Set();
-  if (!storage || !notifications.length) return previouslyStaged;
-  for (let offset = 0; offset < notifications.length; offset += 100) {
-    const batch = notifications.slice(offset, offset + 100);
-    await Promise.all(batch.map(async notification => {
-      const key = pendingPushQueueKey(notification);
-      const existing = await storage.get(key);
-      if (existing) previouslyStaged.add(String(notification.name));
-      await storage.put(key, {
-        ...(existing || {}),
-        notification,
-        attempts: Number(existing?.attempts || 0),
-        nextAttemptAt: Number(existing?.nextAttemptAt || 0),
-        // Never demote an already-activated queue record during a retry.
-        ready: existing?.ready === true ? true : Boolean(ready)
-      });
-    }));
-  }
-  return previouslyStaged;
-}
-export async function discardStagedNotifications(storage, notifications) {
-  if (!storage || !notifications.length) return;
-  await Promise.all(notifications.map(notification => storage.delete(pendingPushQueueKey(notification))));
-}
-export async function activateQueuedNotifications(storage, notifications) {
-  if (!storage || !notifications.length) return;
-  for (let offset = 0; offset < notifications.length; offset += 100) {
-    const batch = notifications.slice(offset, offset + 100);
-    await Promise.all(batch.map(async notification => {
-      const key = pendingPushQueueKey(notification);
-      const existing = await storage.get(key);
-      await storage.put(key, {
-        ...(existing || {}),
-        notification,
-        attempts: Number(existing?.attempts || 0),
-        nextAttemptAt: Number(existing?.nextAttemptAt || 0),
-        ready: true
-      });
-    }));
+async function deliverCreatedNotifications(env, notifications, storage) {
+  for (let offset = 0; offset < notifications.length; offset += 10) {
+    await Promise.all(notifications.slice(offset, offset + 10).map(notification =>
+      deliverCreatedNotification(env, notification, storage)
+    ));
   }
 }
-async function persistPendingPush(storage, notification, attempts = 1, delayMs = 60_000) {
-  if (!storage || !notification?.name) return;
-  const safeAttempts = Math.max(1, Number(attempts) || 1);
-  const nextAttemptAt = Date.now() + Math.max(5_000, Number(delayMs) || 60_000);
-  const queuedNotification = {
-    ...notification,
-    fields: {
-      ...(notification.fields || {}),
-      pushStatus: { stringValue: "retry_wait" },
-      pushAttemptCount: { integerValue: String(safeAttempts) },
-      pushNextAttemptAt: { timestampValue: new Date(nextAttemptAt).toISOString() }
-    }
-  };
-  await storage.put(pendingPushQueueKey(notification), {
-    notification: queuedNotification,
-    attempts: safeAttempts,
-    nextAttemptAt
-  });
-}
+
 export async function getLatestRelease() {
-  // The releases repository is the single source of truth. GitHub's REST API
-  // exposes tag_name directly and avoids brittle parsing of Atom link markup.
-  const repositories = ["XPANGWAN/MARCO-RX6-RELEASES", "XPANGWAN/Marco-RX6"];
-  for (const repository of repositories) {
-    try {
-      const response = await fetch("https://api.github.com/repos/" + repository + "/releases/latest", {
-        headers: {
-          accept: "application/vnd.github+json",
-          "user-agent": "MARCO-RX6-Notifications",
-          "x-github-api-version": "2022-11-28"
-        }
-      });
-      if (!response.ok) continue;
-      const release = await response.json();
-      const tag = String(release.tag_name || "").trim();
-      if (!tag || release.draft === true || release.prerelease === true) continue;
-      return {
-        tag,
-        name: String(release.name || tag).slice(0, 100),
-        url: "https://marcorx6app.dpdns.org/#download"
-      };
-    } catch (error) {
-      console.warn("MARCO GitHub release API lookup failed; trying next source", error?.message || String(error));
-    }
-  }
-  // Atom remains a compatibility fallback for repositories with a release feed
-  // but no REST latest-release result.
+  // Prefer the dedicated public APK repository. Keep the original source-repo
+  // release feed as a migration fallback until the first stable release exists.
   const feeds = [
     "https://github.com/XPANGWAN/MARCO-RX6-RELEASES/releases.atom",
     "https://github.com/XPANGWAN/Marco-RX6/releases.atom"
@@ -1622,39 +1179,33 @@ async function saveAppUpdateCursor(env, storage, tag) {
   if (!response.ok) throw new Error("Unable to save app update cursor: " + response.status);
 }
 async function queueAppUpdate(env, userId, release, storage) {
-  const eventId = "app_update:" + release.tag;
-  const id = await recipientNotificationId(userId, "app-update:" + release.tag);
+  const id = (await sha256("app-update:" + userId + ":" + release.tag)).slice(0, 40);
   const token = await accessToken(env);
-  const collectionPath = "users/" + encodeURIComponent(userId) + "/notifications";
-  const documentName = "projects/marco-rx6-v2/databases/(default)/documents/" + collectionPath + "/" + id;
-  const notificationFields = buildNotificationEventFields("app_update", eventId, {
-    actorUid: "system",
-    title: "تحديث جديد متاح لـ MARCO",
-    body: release.name,
-    version: release.tag,
-    releaseUrl: release.url
-  });
-  const notification = { name: documentName, fields: notificationFields };
-  // Persist a not-yet-sendable queue record first. If the Firestore create
-  // succeeds but the process stops before activation, the next deterministic
-  // poll sees HTTP 409 and activates this exact staged record.
-  const stagedBefore = await enqueueCreatedNotifications(storage, [notification], false);
-  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + collectionPath + "?documentId=" + id, {
+  const path = "users/" + encodeURIComponent(userId) + "/notifications?documentId=" + id;
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" + path, {
     method: "POST",
     headers: { authorization: "Bearer " + token, "content-type": "application/json" },
-    body: JSON.stringify({ fields: notificationFields })
+    body: JSON.stringify({ fields: {
+      ...fields({
+        type: "app_update",
+        actorUid: "system",
+        title: "تحديث جديد متاح لـ MARCO",
+        body: release.name,
+        version: release.tag,
+        releaseUrl: release.url,
+        read: false,
+        pushStatus: "pending"
+      }),
+      createdAt: { timestampValue: new Date().toISOString() }
+    } })
   });
   if (!response.ok && response.status !== 409) {
     throw new Error("Unable to queue app update (" + response.status + "): " + (await response.text()).slice(0, 300));
   }
-  const reconciled = await reconcileStagedNotifications(
-    storage, [notification], [{ code: response.ok ? 0 : 6 }], stagedBefore, [6]
-  );
-  console.info("MARCO app-update notification reconciled", JSON.stringify({
-    version: release.tag,
-    confirmed: reconciled.confirmed,
-    duplicateSkipped: reconciled.discardedDuplicates
-  }));
+  if (response.ok) {
+    const created = await response.json().catch(() => null);
+    if (created?.name) await deliverCreatedNotification(env, created, storage);
+  }
 }
 async function pollAppUpdate(env, storage) {
   const release = await getLatestRelease();
@@ -1670,263 +1221,100 @@ async function pollAppUpdate(env, storage) {
   await saveAppUpdateCursor(env, storage, release.tag);
   return { queued: users.length, baseline: false, version: release.tag };
 }
-async function deliverPending(env, storage) {
-  // Delivery retries are drained from Durable Object storage. No collection-group
-  // scan is performed: the previous global Firestore query exhausted read quota
-  // before FCM could receive a single message.
-  if (!storage) return { sent: 0, checked: 0, retried: 0, queueUnavailable: true };
-  const queued = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
-  const now = Date.now();
-  const candidates = [...queued.entries()]
-    .filter(([, item]) => isPendingPushReady(item, now))
-    .slice(0, MAX_PENDING_PER_RUN);
-  const dueRetries = candidates.length;
-  let sent = 0, skipped = 0, claimed = 0, duplicatesPrevented = 0, retried = 0;
-  for (const [, item] of candidates) {
-    const result = await deliverCreatedNotification(env, item.notification, storage);
-    if (result === "sent") sent++;
-    else if (result === "retry_scheduled" || result === "no_devices") retried++;
-    else skipped++;
+async function claimPending(env, notification) {
+  // Firestore updateTime is a compare-and-set guard: overlapping cron executions
+  // cannot both claim and send the same pending notification.
+  if (!notification.updateTime) {
+    console.warn("Cannot claim notification without Firestore updateTime", notification.name);
+    return false;
   }
-  const remaining = await storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
+  const documentPath = notification.name.split("/documents/")[1];
+  const params = new URLSearchParams();
+  params.append("updateMask.fieldPaths", "pushStatus");
+  params.append("updateMask.fieldPaths", "pushAttemptAt");
+  params.set("currentDocument.updateTime", notification.updateTime);
+  const response = await fetch(
+    "https://firestore.googleapis.com/v1/projects/marco-rx6-v2/databases/(default)/documents/" +
+      documentPath + "?" + params.toString(),
+    {
+      method: "PATCH",
+      headers: {
+        authorization: "Bearer " + await accessToken(env),
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ fields: {
+        pushStatus: { stringValue: "sending" },
+        pushAttemptAt: { timestampValue: new Date().toISOString() }
+      } })
+    }
+  );
+  if (response.ok) return true;
+  if (response.status === 409 || response.status === 412) return false;
+  throw new Error("Unable to claim notification: " + response.status + " " + (await response.text()).slice(0, 300));
+}
+async function deliverPending(env, storage) {
+  const pending = await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "pending" }, MAX_PENDING_PER_RUN);
+  const retryWaiting = pending.length >= MAX_PENDING_PER_RUN
+    ? []
+    : await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "retry_wait" }, MAX_PENDING_PER_RUN);
+  const now = Date.now();
+  const dueRetries = retryWaiting.filter(item => {
+    const retryAt = item.fields?.pushNextAttemptAt?.timestampValue;
+    return !retryAt || Date.parse(retryAt) <= now;
+  });
+  const remaining = Math.max(0, MAX_PENDING_PER_RUN - pending.length - dueRetries.length);
+  const sending = remaining > 0
+    ? await queryGroup(env, "notifications", "pushStatus", "EQUAL", { stringValue: "sending" }, MAX_PENDING_PER_RUN)
+    : [];
+  const staleBefore = now - 10 * 60 * 1000;
+  const staleSending = sending.filter(item => {
+    const attemptedAt = item.fields?.pushAttemptAt?.timestampValue;
+    return attemptedAt && Date.parse(attemptedAt) < staleBefore;
+  });
+  const unique = new Map();
+  for (const item of [...pending, ...dueRetries, ...staleSending]) unique.set(item.name, item);
+  const candidates = [...unique.values()].slice(0, MAX_PENDING_PER_RUN);
+  let sent = 0, skipped = 0, claimed = 0, duplicatesPrevented = 0, retried = 0;
+  for (const notification of candidates) {
+    try {
+      if (!(await claimPending(env, notification))) {
+        duplicatesPrevented++;
+        continue;
+      }
+      claimed++;
+      const result = await sendOne(env, notification, storage);
+      if (result === "sent") {
+        sent++;
+      } else if (result === "no_devices") {
+        await schedulePushRetry(env, notification, "No eligible registered FCM devices", "no_devices");
+        retried++;
+      } else {
+        skipped++;
+      }
+    } catch (error) {
+      const message = error?.message || String(error);
+      console.error("Notification delivery failed:", message);
+      if (isFirestoreQuotaError(message)) throw error;
+      try {
+        await schedulePushRetry(env, notification, error, "fcm_or_delivery_error");
+        retried++;
+      } catch (retryError) {
+        const retryMessage = retryError?.message || String(retryError);
+        console.error("Unable to persist FCM retry state:", retryMessage);
+        if (isFirestoreQuotaError(retryMessage)) throw retryError;
+      }
+    }
+  }
   const summary = {
-    sent, skipped, retried, checked: candidates.length,
-    queued: remaining.size, dueRetries,
-    legacyFirestoreScan: false
+    sent, skipped, retried, checked: candidates.length, claimed,
+    duplicatesPrevented, staleRecovered: staleSending.length,
+    pending: pending.length, retryWaiting: retryWaiting.length, dueRetries: dueRetries.length
   };
   console.log("MARCO FCM delivery summary", JSON.stringify(summary));
   return summary;
 }
-
-// Experimental direct path: authenticate the app user, read only that user's devices, and send a one-off FCM ping.
-let firebaseJwksCache = { expiresAt: 0, keys: [] };
-const pushTestRateLimit = new Map();
-
-function decodeBase64UrlJson(value) {
-  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
-  return JSON.parse(atob(padded));
-}
-
-export function firebaseIdTokenClaimsAreValid(claims, nowSeconds = Math.floor(Date.now() / 1000)) {
-  return Boolean(
-    claims && claims.aud === "marco-rx6-v2" &&
-    claims.iss === "https://securetoken.google.com/marco-rx6-v2" &&
-    typeof claims.sub === "string" && claims.sub.length > 0 && claims.sub.length <= 128 &&
-    Number(claims.exp) > nowSeconds &&
-    Number(claims.iat) <= nowSeconds + 60
-  );
-}
-
-export function extractFirebaseBearerToken(authorization) {
-  return String(authorization || "").match(/^Bearer\s+(.+)$/i)?.[1] || "";
-}
-
-async function verifyFirebaseIdToken(request) {
-  const token = extractFirebaseBearerToken(request.headers.get("authorization"));
-  const parts = token.split(".");
-  if (parts.length !== 3) throw new Error("missing_or_malformed_firebase_id_token");
-  const header = decodeBase64UrlJson(parts[0]);
-  const claims = decodeBase64UrlJson(parts[1]);
-  if (header.alg !== "RS256" || !header.kid || !firebaseIdTokenClaimsAreValid(claims)) {
-    throw new Error("invalid_firebase_id_token_claims");
-  }
-  if (firebaseJwksCache.expiresAt <= Date.now()) {
-    const response = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
-    if (!response.ok) throw new Error("firebase_signing_keys_unavailable");
-    const body = await response.json();
-    firebaseJwksCache = { keys: body.keys || [], expiresAt: Date.now() + 60 * 60_000 };
-  }
-  const jwk = firebaseJwksCache.keys.find(key => key.kid === header.kid && key.alg === "RS256");
-  if (!jwk) throw new Error("unknown_firebase_signing_key");
-  const publicKey = await crypto.subtle.importKey(
-    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
-  );
-  const signature = Uint8Array.from(atob(parts[2].replace(/-/g, "+").replace(/_/g, "/") +
-    "=".repeat((4 - parts[2].length % 4) % 4)), char => char.charCodeAt(0));
-  const valid = await crypto.subtle.verify(
-    "RSASSA-PKCS1-v1_5", publicKey, signature, new TextEncoder().encode(parts[0] + "." + parts[1])
-  );
-  if (!valid) throw new Error("invalid_firebase_id_token_signature");
-  return claims;
-}
-
-export function validateClientNotificationDispatch(notification, actorUid, recipientUid) {
-  if (!notification?.name || !actorUid || !recipientUid) return "invalid_identity";
-  const parts = String(notification.name).split("/documents/")[1]?.split("/") || [];
-  const userIndex = parts.indexOf("users");
-  if (userIndex < 0 || parts[userIndex + 1] !== recipientUid ||
-      parts[userIndex + 2] !== "notifications" || !parts[userIndex + 3]) {
-    return "recipient_path_mismatch";
-  }
-  const type = readString(notification, "type");
-  const actor = readString(notification, "actorUid");
-  if (!["follow", "message", "game"].includes(type)) return "unsupported_notification_type";
-  if (actor !== actorUid) return "actor_mismatch";
-  if (type === "game" ? actorUid !== recipientUid : actorUid === recipientUid) {
-    return "invalid_actor_recipient_pair";
-  }
-  if (!readString(notification, "title") || !readString(notification, "body")) {
-    return "missing_notification_content";
-  }
-  return "";
-}
-
-async function dispatchClientNotifications(env, storage, actorUid, recipientUid, notificationIds) {
-  if (!storage) throw new Error("durable_queue_unavailable");
-  const results = [];
-  for (const notificationId of notificationIds) {
-    const path = "users/" + encodeURIComponent(recipientUid) +
-      "/notifications/" + encodeURIComponent(notificationId);
-    const result = await google(env, path);
-    if (result.status !== 200 || !result.body?.name) {
-      results.push({ notificationId, status: "not_found" });
-      continue;
-    }
-    const notification = result.body;
-    const invalidReason = validateClientNotificationDispatch(notification, actorUid, recipientUid);
-    if (invalidReason) {
-      results.push({ notificationId, status: "rejected", reason: invalidReason });
-      continue;
-    }
-    if (readString(notification, "pushStatus") === "sent") {
-      results.push({ notificationId, status: "already_sent" });
-      continue;
-    }
-    // The Firestore document is the source of truth. Queue the exact committed
-    // document only after verifying its recipient, type, and authenticated actor.
-    await enqueueCreatedNotifications(storage, [notification], true);
-    // The Durable Object alarm is the single FCM sender for all queue items.
-    // Do not race an inline send against the scheduled queue drain.
-    results.push({ notificationId, status: "queued" });
-  }
-  return {
-    requested: notificationIds.length,
-    accepted: results.filter(item => ["queued", "sent", "retry_scheduled", "no_devices"].includes(item.status)).length,
-    skipped: results.filter(item => item.status === "already_sent").length,
-    rejected: results.filter(item => item.status === "rejected" || item.status === "not_found").length,
-    results
-  };
-}
-
-async function sendDirectPushTest(request, env, storage = null, verifiedUid = "", directToken = "") {
-  if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
-  let claims;
-  if (verifiedUid) {
-    claims = { sub: verifiedUid };
-  } else {
-    try {
-      claims = await verifyFirebaseIdToken(request);
-    } catch (error) {
-      return Response.json({ ok: false, error: error?.message || "unauthorized" }, { status: 401 });
-    }
-  }
-  const uid = claims.sub;
-  const now = Date.now();
-  const previous = pushTestRateLimit.get(uid) || 0;
-  if (now - previous < 30_000) {
-    return Response.json({ ok: false, error: "rate_limited", retryAfterSeconds: Math.ceil((30_000 - (now - previous)) / 1000) }, { status: 429 });
-  }
-  pushTestRateLimit.set(uid, now);
-  let failureStage = "FCM delivery";
-  try {
-    // The authenticated app supplies its own current FCM token. This isolated
-    // smoke test deliberately avoids Firestore so project read-quota exhaustion
-    // cannot prevent us from testing the actual FCM transport.
-    const token = String(directToken || "");
-    if (token.length < 20 || token.length > 4096) {
-      throw new Error("invalid_direct_fcm_token");
-    }
-    const access = await accessToken(env);
-    failureStage = "fcm_send";
-    // Give the user time to leave MARCO so this test exercises background delivery.
-    await new Promise(resolve => setTimeout(resolve, 8_000));
-    const response = await fetch("https://fcm.googleapis.com/v1/projects/marco-rx6-v2/messages:send", {
-      method: "POST",
-      headers: { authorization: "Bearer " + access, "content-type": "application/json" },
-      body: JSON.stringify(buildFcmMessage(token, {
-        type: "push_test",
-        title: "MARCO RX6",
-        body: "اختبار الإشعارات: اتصال FCM يعمل.",
-        notificationId: "push-test-" + now
-      })),
-      signal: AbortSignal.timeout(PUSH_TIMING.fcmRequestTimeoutMs)
-    });
-    const responseText = await response.text();
-    let fcmBody = {};
-    try { fcmBody = JSON.parse(responseText); } catch { }
-    if (response.ok) {
-      return Response.json({
-        ok: true, type: "direct_fcm_test", deviceCount: 1,
-        acceptedCount: 1, rejectedCount: 0, unregisteredCount: 0,
-        results: [{ status: "accepted" }]
-      });
-    }
-    const unregistered = /UNREGISTERED|registration-token-not-registered/i.test(responseText);
-    const errorCode = String(fcmBody?.error?.status || fcmBody?.error?.details?.[0]?.errorCode || (unregistered ? "UNREGISTERED" : "FCM_REJECTED")).slice(0, 80);
-    const errorMessage = String(fcmBody?.error?.message || "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 180);
-    return Response.json({
-      ok: false, type: "direct_fcm_test", deviceCount: 1,
-      acceptedCount: 0, rejectedCount: unregistered ? 0 : 1,
-      unregisteredCount: unregistered ? 1 : 0,
-      results: [{ status: unregistered ? "unregistered" : "rejected", httpStatus: response.status, errorCode, errorMessage }]
-    }, { status: 502 });
-  } catch (error) {
-    const message = String(error?.message || error || "");
-    const reason = /Google OAuth failed/i.test(message) ? "google_oauth_rejected"
-      : /invalid_direct_fcm_token/i.test(message) ? "invalid_direct_fcm_token"
-      : /timeout|abort/i.test(message) ? "request_timeout: " + message.slice(0, 110)
-      : "upstream_request_failed: " + message.replace(/https?:\/\/\S+/g, "[url]").slice(0, 110);
-    console.error("MARCO direct FCM test failed", JSON.stringify({ stage: failureStage, reason, message: message.slice(0, 240) }));
-    return Response.json({ ok: false, error: "direct_fcm_test_failed", stage: failureStage, reason }, { status: 502 });
-  }
-}
 async function handleRequest(request, env) {
   const url = new URL(request.url);
-  if (url.pathname === "/v1/notifications/dispatch") {
-    if (request.method !== "POST") return Response.json({ ok: false, error: "method_not_allowed" }, { status: 405 });
-    let claims;
-    try {
-      claims = await verifyFirebaseIdToken(request);
-    } catch (error) {
-      return Response.json({ ok: false, error: "unauthorized", reason: error?.message || "invalid_token" }, { status: 401 });
-    }
-    let body = {};
-    try { body = await request.json(); } catch { }
-    const recipientUid = String(body.recipientUid || "");
-    const notificationIds = Array.isArray(body.notificationIds) ? body.notificationIds.map(String) : [];
-    if (!recipientUid || recipientUid.length > 128 ||
-        notificationIds.length < 1 || notificationIds.length > 30 ||
-        notificationIds.some(id => !/^[A-Za-z0-9_-]{1,150}$/.test(id))) {
-      return Response.json({ ok: false, error: "invalid_dispatch_request" }, { status: 400 });
-    }
-    const id = env.POLLERS.idFromName("marco-rx6-global");
-    return env.POLLERS.get(id).fetch("https://poller/dispatch", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ actorUid: claims.sub, recipientUid, notificationIds })
-    });
-  }
-  if (url.pathname === "/v1/push/test") {
-    let claims;
-    try {
-      claims = await verifyFirebaseIdToken(request);
-    } catch (error) {
-      return Response.json({ ok: false, error: error?.message || "unauthorized" }, { status: 401 });
-    }
-    let body = {};
-    try { body = await request.json(); } catch { }
-    const fcmToken = String(body.fcmToken || "");
-    if (fcmToken.length < 20 || fcmToken.length > 4096) {
-      return Response.json({ ok: false, error: "invalid_direct_fcm_token" }, { status: 400 });
-    }
-    const id = env.POLLERS.idFromName("marco-rx6-global");
-    return env.POLLERS.get(id).fetch("https://poller/push-test", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ uid: claims.sub, fcmToken })
-    });
-  }
   if (url.pathname === "/health") {
     let runtime = { poller: "unavailable" };
     try {
@@ -1940,18 +1328,7 @@ async function handleRequest(request, env) {
           started: Boolean(status.started),
           lastTick: Number(status.lastTick || 0),
           nextAlarm: Number(status.nextAlarm || 0),
-          stageBackoff: status.stageBackoff || {},
-          pendingPushQueueCount: Number(status.pendingPushQueueCount || 0),
-          pendingPushQueueReadyCount: Number(status.pendingPushQueueReadyCount || 0),
-          pendingPushQueueStagedCount: Number(status.pendingPushQueueStagedCount || 0),
-          pendingPushQueueClearedBuild: status.pendingPushQueueClearedBuild || "",
-          bloggerGapCheckpoint: status.bloggerGapCheckpoint || { active: false },
-          deviceAudience: status.deviceAudience || null,
-          lastStageFailures: status.lastStageFailures || {},
-          lastStageResults: status.lastStageResults || {},
-          lastCycle: status.lastCycle || null,
-          lastCycleError: status.lastCycleError || null,
-          lastFcmDelivery: status.lastFcmDelivery || null
+          stageBackoff: status.stageBackoff || {}
         };
       }
     } catch (error) {
@@ -1968,175 +1345,106 @@ async function handleRequest(request, env) {
   return new Response("Use the scheduled trigger.", { status: 200 });
 }
 
-const STAGE_RESULT_NUMBER_FIELDS = Object.freeze([
-  "queued", "baseline", "scanned", "scannedPosts", "pagesFetched",
-  "freshPosts", "recoverablePosts", "recoveredPosts", "deferredChanges",
-  "changed", "optedInUsers", "postsWithLinks", "totalLinks",
-  "emptyLinkPosts", "skippedEmptyExtractions", "sent", "skipped",
-  "retried", "checked", "dueRetries", "accepted", "rejected",
-  "requested", "deviceCount", "acceptedCount", "rejectedCount",
-  "unregisteredCount", "gapCheckpointNextStartIndex", "gapCheckpointScannedPosts"
-]);
-const STAGE_RESULT_BOOLEAN_FIELDS = Object.freeze([
-  "cursorGap", "cursorGapRecovered", "cursorPreserved",
-  "awaitingOptedInUsers", "unchanged", "localCache", "queueUnavailable",
-  "gapCheckpointActive", "gapCheckpointCompleted", "anchorReset", "cursorTimestampAhead", "cursorTimestampUnknown", "checkpointUnavailable"
-]);
-
-export function safeStageErrorCode(error) {
-  const message = String(error?.message || error || "");
-  if (isFirestoreQuotaError(message)) return firestoreQuotaFailureKind(message);
-  const feed = message.match(/Blogger feed returned HTTP ([0-9]{3})/i);
-  if (feed) return "blogger_feed_http_" + feed[1];
-  const cursor = message.match(/Unable to save Blogger cursor: ([0-9]{3})/i);
-  if (cursor) return "blogger_cursor_write_http_" + cursor[1];
-  if (/Blogger notification batch contained/i.test(message)) return "blogger_notification_batch_unconfirmed";
-  if (/fetch failed|network|connection|timeout/i.test(message)) return "upstream_network_error";
-  const name = String(error?.name || "");
-  if (["TypeError", "ReferenceError", "RangeError", "SyntaxError"].includes(name)) return "runtime_" + name.toLowerCase();
-  return "stage_failure";
-}
-export function safeStageResultSummary(stage, result) {
-  if (!result || typeof result !== "object" || Array.isArray(result)) return null;
-  const safe = {};
-  for (const key of STAGE_RESULT_NUMBER_FIELDS) {
-    const value = result[key];
-    if (typeof value === "number" && Number.isFinite(value)) safe[key] = value;
-  }
-  for (const key of STAGE_RESULT_BOOLEAN_FIELDS) {
-    if (typeof result[key] === "boolean") safe[key] = result[key];
-  }
-  if (stage === "app_update_discovery" && typeof result.version === "string") {
-    safe.version = result.version.slice(0, 40);
-  }
-  if (stage === "fcm_delivery" && result.legacyFirestoreScan === false) {
-    safe.legacyFirestoreScan = false;
-  }
-  return Object.keys(safe).length ? safe : null;
-}
-
 async function runPushCycle(env, storage) {
+  const now = Date.now();
+  const intervals = {
+    blogger_discovery: PUSH_TIMING.bloggerDiscoveryMs,
+    link_update_discovery: PUSH_TIMING.linkUpdateDiscoveryMs,
+    app_update_discovery: PUSH_TIMING.appUpdateDiscoveryMs,
+    fcm_delivery: PUSH_TIMING.fcmDeliveryMs
+  };
   const operations = {
     blogger_discovery: () => pollBlogger(env, storage),
     link_update_discovery: () => pollLinkUpdates(env, storage),
     app_update_discovery: () => pollAppUpdate(env, storage),
     fcm_delivery: () => deliverPending(env, storage)
   };
-  const names = Object.keys(operations);
-  const now = Date.now();
+  // Remove only the retired global breaker. Keep per-stage quota cooldowns
+  // across deployments: a code release cannot replenish Firestore quota, and
+  // clearing these timers would immediately repeat the same failing queries.
   if (storage) {
     await storage.delete("firestoreBackoffUntil");
     await storage.delete("firestoreBackoffNoticeAt");
     const previousBuild = await storage.get("notificationWorkerBuild");
     if (previousBuild !== WORKER_BUILD_ID) {
       await storage.put("notificationWorkerBuild", WORKER_BUILD_ID);
-      // One-time maintenance for this exact build: discard only queued FCM
-      // delivery work so the next live-post test starts with an empty queue.
-      // A durable marker prevents this cleanup from running again on restarts.
-      const clearedForBuild = await storage.get("pendingPushQueueClearedBuild");
-      if (clearedForBuild !== CLEAR_PENDING_QUEUE_BUILD_ID) {
-        const clearedCount = await clearPendingPushQueue(storage);
-        await storage.put("pendingPushQueueClearedBuild", CLEAR_PENDING_QUEUE_BUILD_ID);
-        console.warn("MARCO one-time pending FCM queue cleanup complete", JSON.stringify({ build: CLEAR_PENDING_QUEUE_BUILD_ID, clearedCount }));
-      }
-      // Reset only the FCM stage circuit breaker; retain cooldowns for every
-      // unrelated Firestore stage.
-      await storage.delete("firestoreStageBackoffUntil:fcm_delivery");
-      await storage.put("firestoreStageQuotaFailures:fcm_delivery", 0);
-      const previousFailures = await storage.get("lastStageFailures") || {};
-      delete previousFailures.fcm_delivery;
-      await storage.put("lastStageFailures", previousFailures);
-      console.info("MARCO notification worker build changed; reset legacy FCM scan backoff for the Durable Object queue");
+      console.info("MARCO notification worker build changed; preserved active Firestore stage quota cooldowns");
     }
   }
-
-  // Keep discovery isolated, but give FCM three slots in every six alarms so
-  // newly queued notifications are delivered promptly without letting a
-  // large Blogger scan starve Android push delivery.
-  const stageSequence = [
-    "blogger_discovery", "fcm_delivery",
-    "link_update_discovery", "fcm_delivery",
-    "app_update_discovery", "fcm_delivery"
-  ];
-  const cursor = storage ? Number(await storage.get("pushStageCursor") || 0) : 0;
-  const stageName = stageSequence[((cursor % stageSequence.length) + stageSequence.length) % stageSequence.length];
-  // FCM now receives a slot every two alarms (~20 seconds); discovery stages
-  // retain their own isolated slots and quota backoffs.
-  if (storage) await storage.put("pushStageCursor", (cursor + 1) % stageSequence.length);
-  const backoffUntil = storage
-    ? Number(await storage.get("firestoreStageBackoffUntil:" + stageName) || 0)
-    : 0;
-  let stageResult;
-  console.info("MARCO push stage selected", JSON.stringify({ stage: stageName, cursor, nextStage: stageSequence[(cursor + 1) % stageSequence.length] }));
-  if (backoffUntil > now) {
-    stageResult = { ok: false, skipped: "stage_quota_backoff", retryAt: new Date(backoffUntil).toISOString() };
-  } else {
-    // Do not gate a selected stage on its previous success timestamp. The
-    // round-robin cursor already enforces the cadence; a stale stageSuccess
-    // value must never suppress the FCM delivery slot.
+  const results = {};
+  for (const [name, operation] of Object.entries(operations)) {
+    const interval = intervals[name];
+    const stageBackoffUntil = storage
+      ? Number(await storage.get("firestoreStageBackoffUntil:" + name) || 0)
+      : 0;
+    if (stageBackoffUntil > now) {
+      results[name] = { ok: false, skipped: "stage_quota_backoff", retryAt: new Date(stageBackoffUntil).toISOString() };
+      continue;
+    }
+    const lastSuccess = storage ? Number(await storage.get("stageSuccess:" + name) || 0) : 0;
+    if (lastSuccess && now - lastSuccess < interval) {
+      results[name] = { ok: true, skipped: true, nextInMs: interval - (now - lastSuccess) };
+      continue;
+    }
     const startedAt = Date.now();
     try {
-      const result = await operations[stageName]();
-      stageResult = { ok: true, durationMs: Date.now() - startedAt, result };
-      console.log("MARCO push stage complete", JSON.stringify({ stage: stageName, durationMs: Date.now() - startedAt, result }));
+      const result = await operation();
+      results[name] = { ok: true, durationMs: Date.now() - startedAt, result };
+      console.log("MARCO push stage complete", JSON.stringify({ stage: name, durationMs: Date.now() - startedAt, result }));
       if (storage) {
-        await storage.put("stageSuccess:" + stageName, Date.now());
-        await storage.put("firestoreStageQuotaFailures:" + stageName, 0);
-        await storage.delete("firestoreStageBackoffUntil:" + stageName);
+        await storage.put("stageSuccess:" + name, Date.now());
+        await storage.put("firestoreStageQuotaFailures:" + name, 0);
+        await storage.delete("firestoreStageBackoffUntil:" + name);
       }
     } catch (error) {
       const message = error?.message || String(error);
-      stageResult = { ok: false, durationMs: Date.now() - startedAt, error: message, diagnostic: {
-        httpStatus: Number(error?.httpStatus || 0),
-        firestoreStatus: String(error?.firestoreStatus || "").slice(0, 80),
-        firestoreMessage: String(error?.firestoreMessage || "").slice(0, 240),
-        firestoreReason: String(error?.firestoreReason || "").slice(0, 100),
-        bloggerRequestUrl: String(error?.bloggerRequestUrl || "").slice(0, 1000),
-        bloggerResponseBody: String(error?.bloggerResponseBody || "").slice(0, 1800)
-      } };
-      console.error("MARCO push stage failed", JSON.stringify({ stage: stageName, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || "" }));
+      results[name] = { ok: false, durationMs: Date.now() - startedAt, error: message };
+      console.error("MARCO push stage failed", JSON.stringify({
+        stage: name, durationMs: Date.now() - startedAt, error: message, stack: error?.stack || ""
+      }));
       if (isFirestoreQuotaError(message) && storage) {
-        const key = "firestoreStageQuotaFailures:" + stageName;
+        const key = "firestoreStageQuotaFailures:" + name;
         const failures = Math.min(8, Number(await storage.get(key) || 0) + 1);
-        const retryAt = Date.now() + firestoreQuotaBackoffMs(failures);
+        const delayMs = firestoreQuotaBackoffMs(failures);
+        const retryAt = Date.now() + delayMs;
         await storage.put(key, failures);
-        await storage.put("firestoreStageBackoffUntil:" + stageName, retryAt);
+        await storage.put("firestoreStageBackoffUntil:" + name, retryAt);
         console.warn("MARCO Firestore stage quota backoff opened", JSON.stringify({
-          stage: stageName, failures, retryAt: new Date(retryAt).toISOString()
+          stage: name, failures, delayMs, retryAt: new Date(retryAt).toISOString()
         }));
       }
+      // Continue with other stages. In particular, discovery quota errors
+      // must not block fcm_delivery in the same alarm cycle.
     }
   }
-
-  const at = new Date().toISOString();
+  const cycleSummary = { at: new Date().toISOString(), stages: {} };
   const lastStageFailures = storage ? (await storage.get("lastStageFailures") || {}) : {};
-  if (!stageResult.ok && !stageResult.skipped) {
-    lastStageFailures[stageName] = {
-      at,
-      error: String(stageResult.error || "unknown").replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]").slice(0, 300),
-      ...(stageResult.diagnostic || {})
+  for (const [name, value] of Object.entries(results)) {
+    if (!value.ok && !value.skipped) {
+      lastStageFailures[name] = {
+        at: cycleSummary.at,
+        error: String(value.error || "unknown").replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 300)
+      };
+    } else if (value.ok && !value.skipped) {
+      delete lastStageFailures[name];
+    }
+    const errorText = value.error || "";
+    const statusMatch = errorText.match(/(?:HTTP|Firestore|FCM rejected a message:)\s*(\d{3})/i);
+    cycleSummary.stages[name] = {
+      ok: value.ok,
+      skipped: value.skipped || "",
+      retryAt: value.retryAt || "",
+      error: errorText ? (statusMatch ? "HTTP_" + statusMatch[1] : errorText.split(":")[0].slice(0, 80)) : "",
+      detail: errorText ? errorText.replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]").slice(0, 240) : "",
+      result: value.result || null
     };
-  } else if (stageResult.ok && !stageResult.skipped) {
-    delete lastStageFailures[stageName];
   }
-  const stageSummary = {
-    at,
-    ok: stageResult.ok,
-    skipped: stageResult.skipped || "",
-    retryAt: stageResult.retryAt || "",
-    error: stageResult.error ? String(stageResult.error).split(":")[0].slice(0, 80) : "",
-    result: safeStageResultSummary(stageName, stageResult.result)
-  };
-  const previousStageResults = storage ? (await storage.get("lastStageResults") || {}) : {};
-  previousStageResults[stageName] = stageSummary;
-  const cycleSummary = { at, stages: { [stageName]: stageSummary } };
   if (storage) {
     await storage.put("lastCycleSummary", cycleSummary);
-    await storage.put("lastStageResults", previousStageResults);
     await storage.put("lastStageFailures", lastStageFailures);
   }
-  console.log("MARCO push cycle complete", JSON.stringify({ [stageName]: stageResult }));
-  return { [stageName]: stageResult };
+  console.log("MARCO push cycle complete", JSON.stringify(results));
+  return results;
 }
 
 async function startNotificationPoller(env) {
@@ -2151,113 +1459,33 @@ export class NotificationPoller {
 
   async fetch(request) {
     const url = new URL(request.url);
-    if (request.method === "POST" && url.pathname === "/dispatch") {
-      let body = {};
-      try { body = await request.json(); } catch { }
-      const actorUid = String(body.actorUid || "");
-      const recipientUid = String(body.recipientUid || "");
-      const notificationIds = Array.isArray(body.notificationIds) ? body.notificationIds.map(String) : [];
-      if (!actorUid || actorUid.length > 128 || !recipientUid || recipientUid.length > 128 ||
-          notificationIds.length < 1 || notificationIds.length > 30 ||
-          notificationIds.some(id => !/^[A-Za-z0-9_-]{1,150}$/.test(id))) {
-        return Response.json({ ok: false, error: "invalid_dispatch_request" }, { status: 400 });
-      }
-      try {
-        const result = await dispatchClientNotifications(this.env, this.ctx.storage, actorUid, recipientUid, notificationIds);
-        return Response.json({ ok: true, ...result });
-      } catch (error) {
-        console.error("MARCO authenticated notification dispatch failed", JSON.stringify({
-          actorUidPresent: Boolean(actorUid), recipientUidPresent: Boolean(recipientUid),
-          error: String(error?.message || error).split(":")[0].slice(0, 100)
-        }));
-        return Response.json({ ok: false, error: "notification_dispatch_failed" }, { status: 502 });
-      }
-    }
-    if (request.method === "POST" && url.pathname === "/push-test") {
-      let body = {};
-      try { body = await request.json(); } catch { }
-      const uid = String(body.uid || "");
-      const fcmToken = String(body.fcmToken || "");
-      if (!uid || uid.length > 128) return Response.json({ ok: false, error: "invalid_user" }, { status: 400 });
-      if (fcmToken.length < 20 || fcmToken.length > 4096) return Response.json({ ok: false, error: "invalid_direct_fcm_token" }, { status: 400 });
-      return sendDirectPushTest(new Request("https://internal/push-test", { method: "POST" }), this.env, this.ctx.storage, uid, fcmToken);
-    }
     if (request.method === "GET" && url.pathname === "/status") {
       const alarm = await this.ctx.storage.getAlarm();
       const stageBackoff = {};
-      const stageFailures = await this.ctx.storage.get("lastStageFailures") || {};
       for (const stage of ["blogger_discovery", "link_update_discovery", "app_update_discovery", "fcm_delivery"]) {
         const until = Number(await this.ctx.storage.get("firestoreStageBackoffUntil:" + stage) || 0);
-        const failureCount = Number(await this.ctx.storage.get("firestoreStageQuotaFailures:" + stage) || 0);
-        const failureMessage = String(stageFailures[stage]?.error || "");
-        if (until > Date.now() || failureCount > 0) {
-          stageBackoff[stage] = {
-            failures: failureCount,
-            retryAt: until > 0 ? new Date(until).toISOString() : "",
-            reason: /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(failureMessage)
-              ? firestoreQuotaFailureKind(failureMessage)
-              : stageFailures[stage] ? "stage_failure" : ""
-          };
+        const failures = Number(await this.ctx.storage.get("firestoreStageQuotaFailures:" + stage) || 0);
+        if (until > Date.now() || failures > 0) {
+          stageBackoff[stage] = { failures, retryAt: until > 0 ? new Date(until).toISOString() : "" };
         }
       }
-      const pendingPushQueue = await this.ctx.storage.list({ prefix: PENDING_PUSH_QUEUE_PREFIX, limit: 1000 });
-      const pendingPushQueueItems = [...pendingPushQueue.values()];
-      const pendingPushQueueReadyCount = pendingPushQueueItems.filter(item => isPendingPushReady(item)).length;
-      const pendingPushQueueStagedCount = pendingPushQueueItems.filter(item =>
-        item?.notification && item.ready === false
-      ).length;
       const audience = await this.ctx.storage.get("deviceAudience:v1") || null;
       const failures = await this.ctx.storage.get("lastStageFailures") || {};
       const cycle = await this.ctx.storage.get("lastCycleSummary") || null;
-      const stageResults = await this.ctx.storage.get("lastStageResults") || {};
-      const bloggerGapCheckpoint = await this.ctx.storage.get("bloggerCursorGap:v1") || null;
       const cycleError = await this.ctx.storage.get("lastCycleError") || null;
-      const lastFcmDelivery = await this.ctx.storage.get("lastFcmDeliveryDiagnostic") || null;
-      const safeLastFcmDelivery = lastFcmDelivery ? {
-        at: lastFcmDelivery.at || "",
-        type: lastFcmDelivery.type || "unknown",
-        deviceCount: Number(lastFcmDelivery.deviceCount || 0),
-        acceptedCount: Number(lastFcmDelivery.acceptedCount || 0),
-        rejectedCount: Number(lastFcmDelivery.rejectedCount || 0),
-        unregisteredCount: Number(lastFcmDelivery.unregisteredCount || 0),
-        newestRegisteredDevice: lastFcmDelivery.newestRegisteredDevice || "unknown",
-        newestDeviceUpdatedAt: lastFcmDelivery.newestDeviceUpdatedAt || ""
-      } : null;
-      const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => {
-        const rawError = String(value?.error || "");
-        const quota = /429|RESOURCE_EXHAUSTED|Quota exceeded/i.test(rawError) || Number(value?.httpStatus) === 429;
-        return [stage, {
-          at: value?.at || "",
-          error: safeStageErrorCode(rawError),
-          ...(value?.httpStatus ? { httpStatus: Number(value.httpStatus) } : {}),
-          ...(value?.firestoreStatus ? { firestoreStatus: String(value.firestoreStatus).slice(0, 80) } : {}),
-          ...(value?.firestoreMessage ? { firestoreMessage: String(value.firestoreMessage).slice(0, 240) } : {}),
-          ...(value?.firestoreReason ? { firestoreReason: String(value.firestoreReason).slice(0, 100) } : {}),
-          ...(stage === "blogger_discovery" && value?.bloggerRequestUrl
-            ? { bloggerRequestUrl: String(value.bloggerRequestUrl).slice(0, 1000) } : {}),
-          ...(stage === "blogger_discovery" && value?.bloggerResponseBody
-            ? { bloggerResponseBody: String(value.bloggerResponseBody).slice(0, 1800) } : {})
-        }];
-      }));
+      const safeFailures = Object.fromEntries(Object.entries(failures).map(([stage, value]) => [
+        stage,
+        { at: value?.at || "", error: /429|RESOURCE_EXHAUSTED/i.test(value?.error || "") ? "firestore_quota" : "stage_failure" }
+      ]));
       const safeStages = cycle?.stages ? Object.fromEntries(Object.entries(cycle.stages).map(([stage, value]) => [
         stage,
-        {
-          ok: Boolean(value?.ok),
-          skipped: Boolean(value?.skipped),
-          error: value?.error ? "stage_failure" : "",
-          result: safeStageResultSummary(stage, value?.result)
-        }
+        { ok: Boolean(value?.ok), skipped: Boolean(value?.skipped), error: value?.error ? "stage_failure" : "" }
       ])) : null;
       return Response.json({
         started: Boolean(await this.ctx.storage.get("started")),
         lastTick: await this.ctx.storage.get("lastTick") || 0,
         nextAlarm: alarm || 0,
         stageBackoff,
-        pendingPushQueueCount: pendingPushQueue.size,
-        pendingPushQueueReadyCount,
-        pendingPushQueueStagedCount,
-        pendingPushQueueClearedBuild: await this.ctx.storage.get("pendingPushQueueClearedBuild") || "",
-        bloggerGapCheckpoint: bloggerGapCheckpoint ? { active: true, nextStartIndex: Number(bloggerGapCheckpoint.nextStartIndex || 1), scannedPosts: Number(bloggerGapCheckpoint.scannedPosts || 0), hasCursorId: Boolean(bloggerGapCheckpoint.cursorId), hasUpperBound: Boolean(bloggerGapCheckpoint.upperBoundId), hasPreviousPageAnchor: Boolean(bloggerGapCheckpoint.previousPageLastId) } : { active: false },
         // Never expose FCM tokens, Firebase user IDs, or raw backend errors through public health.
         deviceAudience: audience ? {
           deviceDocs: audience.deviceDocs || 0,
@@ -2269,18 +1497,7 @@ export class NotificationPoller {
         } : null,
         lastStageFailures: safeFailures,
         lastCycle: cycle ? { at: cycle.at || "", stages: safeStages } : null,
-        lastStageResults: Object.fromEntries(Object.entries(stageResults).map(([stage, value]) => [
-          stage,
-          {
-            at: value?.at || "",
-            ok: Boolean(value?.ok),
-            skipped: Boolean(value?.skipped),
-            error: safeStageErrorCode(value?.error || ""),
-            result: value?.result || null
-          }
-        ])),
-        lastCycleError: cycleError ? { at: cycleError.at || "", error: "cycle_failure" } : null,
-        lastFcmDelivery: safeLastFcmDelivery
+        lastCycleError: cycleError ? { at: cycleError.at || "", error: "cycle_failure" } : null
       });
     }
     if (request.method !== "POST" || url.pathname !== "/start") {

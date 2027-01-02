@@ -33,14 +33,12 @@ class MarcoApplication : Application(), Configuration.Provider {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
-            "marco_push_alerts_v2",
+            "marco_social_updates",
             "إشعارات MARCO",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "تحديثات التطبيق والألعاب وروابط التحميل"
             enableVibration(true)
-            enableLights(true)
-            setShowBadge(true)
         }
         manager.createNotificationChannel(channel)
     }

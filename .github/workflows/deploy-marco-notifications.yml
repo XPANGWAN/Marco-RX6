@@ -45,29 +45,22 @@ jobs:
       - name: Verify production health endpoint
         shell: bash
         run: |
-          expected_build="$(sed -n 's/^const WORKER_BUILD_ID = "\([^"]*\)";$/\1/p' cloudflare/marco-rx6-notifications/worker.js)"
-          if [ -z "$expected_build" ]; then
-            echo "Unable to read WORKER_BUILD_ID from worker.js"
-            exit 1
-          fi
-          echo "Waiting for production Worker build: $expected_build"
-          response=""
-          for attempt in {1..24}; do
-            response="$(curl --connect-timeout 5 --max-time 10 --fail --silent --show-error https://marco-rx6-notifications.xpangwan.workers.dev/health || true)"
+          for attempt in {1..12}; do
+            response="$(curl --fail --silent --show-error https://marco-rx6-notifications.xpangwan.workers.dev/health || true)"
             echo "Health check attempt $attempt: ${response:-NO_RESPONSE}"
-            if BUILD_RESPONSE="$response" EXPECTED_BUILD="$expected_build" node -e '
+            if BUILD_RESPONSE="$response" node -e '
               try {
                 const value = JSON.parse(process.env.BUILD_RESPONSE || "{}");
                 if (value.service === "marco-rx6-notifications" &&
                     value.status === "ready" &&
-                    value.build === process.env.EXPECTED_BUILD) process.exit(0);
+                    value.build === "v8-87-release-repository-migration-2026-12-31") process.exit(0);
               } catch (_) {}
               process.exit(1);
             '; then
-              echo "Production Worker build verified: $expected_build"
+              echo "Production Worker build verified."
               exit 0
             fi
             sleep 5
           done
-          echo "Production Worker health check did not report expected ready build $expected_build. Last response: ${response:-NO_RESPONSE}"
+          echo "Production Worker health check did not report the expected build. Last response: ${response:-NO_RESPONSE}"
           exit 1

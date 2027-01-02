@@ -178,9 +178,7 @@ internal class FirebaseMessagingRepository(
                     "read" to false,
                     "pushStatus" to "pending"
                 ))
-                batch.commit().addOnSuccessListener {
-                    FirebaseNotificationDispatchClient.dispatch(senderUid, recipientUid, listOf(notification.id))
-                }
+                batch.commit()
             }
         }
     }

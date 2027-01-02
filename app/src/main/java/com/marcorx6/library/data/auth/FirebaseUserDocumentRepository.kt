@@ -250,9 +250,7 @@ internal class FirebaseUserDocumentRepository(
                 "read" to false,
                 "pushStatus" to "pending"
             ))
-            batch.commit().addOnSuccessListener {
-                FirebaseNotificationDispatchClient.dispatch(followerUid, targetUid, listOf(notification.id))
-            }
+            batch.commit()
         } else edge.delete()
     }
 

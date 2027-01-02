@@ -47,13 +47,11 @@ internal class FirebaseNotificationRepository(
     ): Task<Void> {
         if (uid.isBlank() || newGames.isEmpty()) return Tasks.forResult(null)
         val batch = firestore.batch()
-        val notificationIds = mutableListOf<String>()
         newGames.take(30).forEach { game ->
             val name = game.name
             val platform = game.platform
             val ref = firestore.collection("users").document(uid)
                 .collection("notifications").document()
-            notificationIds += ref.id
             batch.set(ref, mapOf(
                 "type" to "game",
                 "actorUid" to uid,
@@ -67,9 +65,7 @@ internal class FirebaseNotificationRepository(
                 "pushStatus" to "pending"
             ))
         }
-        return batch.commit().addOnSuccessListener {
-            FirebaseNotificationDispatchClient.dispatch(uid, uid, notificationIds)
-        }
+        return batch.commit()
     }
 
     /** Deletes one notification, verifying that it belongs to the signed-in user's inbox. */
