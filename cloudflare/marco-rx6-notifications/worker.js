@@ -1302,7 +1302,10 @@ async function deliverCreatedNotification(env, notification, storage) {
       console.error("MARCO immediate push retry state could not be saved", retryError?.message || String(retryError));
     }
     if (retry?.terminal) {
-      if (storage) await storage.delete(queueKey);
+      if (storage) {
+        await clearDeviceDeliveryReceipts(storage, notification);
+        await storage.delete(queueKey);
+      }
     } else {
       await persistPendingPush(storage, notification, retry?.attempts || (Number(notification.fields?.pushAttemptCount?.integerValue || 0) + 1), retry?.retryInMs || pushRetryDelayMs(Number(notification.fields?.pushAttemptCount?.integerValue || 0) + 1));
     }
