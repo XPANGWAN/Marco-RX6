@@ -1061,7 +1061,7 @@ async function pollBlogger(env, storage) {
   let cursorFound = false;
   let rangeExhausted = false;
   let previousPageLastId = checkpoint.previousPageLastId || "";
-  const cursor = { id: checkpoint.cursorId, publishedAt: checkpoint.cursorPublishedAt };
+  const cursorForSelection = { id: checkpoint.cursorId, publishedAt: checkpoint.cursorPublishedAt };
 
   while (pagesFetched < MAX_FEED_PAGES_PER_RUN) {
     const page = await fetchBloggerPage(startIndex, range);
@@ -1071,7 +1071,7 @@ async function pollBlogger(env, storage) {
       break;
     }
     scannedPosts += page.length;
-    const selection = selectBloggerPostsAfterCursor(page, cursor);
+    const selection = selectBloggerPostsAfterCursor(page, cursorForSelection);
     const postsToQueue = selection.posts;
     cursorFound = selection.cursorFound;
     for (const post of postsToQueue.reverse()) {
