@@ -1138,19 +1138,15 @@ class MainActivity : ComponentActivity() {
                 )
             },
             loadDownloadCount = { game, callback ->
-                gameEngagementRepository.loadSummary(
-                    game,
-                    { summary -> callback(summary.downloads) },
-                    { error ->
-                        // Do not replace an unavailable count with a false zero.
-                        android.util.Log.w(
-                            "GameEngagement",
-                            "Download ranking count unavailable for ${game.name}; marking it unknown",
-                            error
-                        )
-                        callback(-1L)
-                    }
-                )
+                gameEngagementRepository.loadDownloadCount(game, callback) { error ->
+                    // Do not replace an unavailable count with a false zero.
+                    android.util.Log.w(
+                        "GameEngagement",
+                        "Download ranking count unavailable for ${game.name}; marking it unknown",
+                        error
+                    )
+                    callback(-1L)
+                }
             },
         )
     }
