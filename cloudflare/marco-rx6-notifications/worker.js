@@ -12,7 +12,7 @@ const MAX_LINK_UPDATES_PER_RUN = 5;
 // All new notifications start pending in Firestore and are copied into the
 // Durable Object queue for bounded FCM delivery without a collection-group scan.
 export const LINK_UPDATE_INITIAL_PUSH_STATUS = "pending";
-const WORKER_BUILD_ID = "v8-92-firebase-bearer-header-fix-2027-01-02";
+const WORKER_BUILD_ID = "v8-92-copyable-fcm-diagnostics-2027-01-02";
 const MAX_PUSH_ATTEMPTS = 12;
 export const PUSH_TIMING = Object.freeze({
   alarmMs: 10_000,
@@ -1517,6 +1517,7 @@ async function sendDirectPushTest(request, env) {
     return Response.json({ ok: false, error: "rate_limited", retryAfterSeconds: Math.ceil((30_000 - (now - previous)) / 1000) }, { status: 429 });
   }
   pushTestRateLimit.set(uid, now);
+  let failureStage = "firestore_device_lookup";
   try {
     // Deliberately bypass all audience caches, Blogger discovery and retry queues.
     // This isolates the current signed-in installation's Firestore token -> FCM path.
@@ -1532,7 +1533,9 @@ async function sendDirectPushTest(request, env) {
     if (!devices.length) {
       return Response.json({ ok: false, error: "no_registered_device_tokens", deviceDocuments: documents.length }, { status: 404 });
     }
+    failureStage = "fcm_oauth";
     const access = await accessToken(env);
+    failureStage = "fcm_send";
     // Give the user time to leave MARCO so this test exercises background delivery.
     await new Promise(resolve => setTimeout(resolve, 8_000));
     let acceptedCount = 0, rejectedCount = 0, unregisteredCount = 0;
@@ -1551,6 +1554,8 @@ async function sendDirectPushTest(request, env) {
         signal: AbortSignal.timeout(PUSH_TIMING.fcmRequestTimeoutMs)
       });
       const responseText = await response.text();
+      let fcmBody = {};
+      try { fcmBody = JSON.parse(responseText); } catch { }
       if (response.ok) {
         acceptedCount++;
         results.push({ status: "accepted" });
@@ -1560,10 +1565,12 @@ async function sendDirectPushTest(request, env) {
           const devicePath = device.name.split("/documents/")[1];
           await google(env, devicePath, { method: "DELETE" });
           unregisteredCount++;
-          results.push({ status: "unregistered", httpStatus: response.status });
+          results.push({ status: "unregistered", httpStatus: response.status, errorCode: "UNREGISTERED" });
         } else {
           rejectedCount++;
-          results.push({ status: "rejected", httpStatus: response.status });
+          const errorCode = String(fcmBody?.error?.status || fcmBody?.error?.details?.[0]?.errorCode || "FCM_REJECTED").slice(0, 80);
+          const errorMessage = String(fcmBody?.error?.message || "").replace(/https?:\\/\\/\\S+/g, "[url]").slice(0, 180);
+          results.push({ status: "rejected", httpStatus: response.status, errorCode, errorMessage });
         }
       }
     }
@@ -1577,8 +1584,15 @@ async function sendDirectPushTest(request, env) {
       results
     }, { status: acceptedCount > 0 ? 200 : 502 });
   } catch (error) {
-    console.error("MARCO direct FCM test failed", error?.message || String(error));
-    return Response.json({ ok: false, error: "direct_fcm_test_failed" }, { status: 502 });
+    const message = String(error?.message || error || "");
+    const reason = /Google OAuth failed/i.test(message) ? "google_oauth_rejected"
+      : /Firestore 401|Firestore 403/i.test(message) ? "firestore_permission_denied"
+      : /Firestore 404/i.test(message) ? "firestore_path_not_found"
+      : /Firestore/i.test(message) ? "firestore_request_failed"
+      : /timeout|abort/i.test(message) ? "request_timeout"
+      : "upstream_request_failed";
+    console.error("MARCO direct FCM test failed", JSON.stringify({ stage: failureStage, reason, message: message.slice(0, 240) }));
+    return Response.json({ ok: false, error: "direct_fcm_test_failed", stage: failureStage, reason }, { status: 502 });
   }
 }
 

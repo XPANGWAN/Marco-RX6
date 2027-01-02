@@ -2,7 +2,7 @@ package com.marcorx6.library.ui
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Intent
+import android.content.Intent\nimport android.content.ClipData\nimport android.content.ClipboardManager\nimport android.widget.ScrollView\nimport android.widget.TextView
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -57,8 +57,9 @@ internal class NotificationSettingsController(
             contentDescription = text
             setOnClickListener {
                 Toast.makeText(activity, translate("سيتم إرسال اختبار بعد 8 ثوانٍ؛ اخرج من التطبيق الآن لاختبار إشعارات الخلفية."), Toast.LENGTH_LONG).show()
-                FirebasePushTestClient(activity).send { _, message ->
+                FirebasePushTestClient(activity).send { _, message, report ->
                     Toast.makeText(activity, translate(message), Toast.LENGTH_LONG).show()
+                    showDiagnosticReport(message, report)
                 }
             }
         }
@@ -70,6 +71,31 @@ internal class NotificationSettingsController(
             minHeight = (48 * activity.resources.displayMetrics.density).toInt()
             contentDescription = text
         }
+    }
+
+
+    private fun showDiagnosticReport(message: String, report: String) {
+        val density = activity.resources.displayMetrics.density
+        val reportView = TextView(activity).apply {
+            text = "$message\\n\\n$report"
+            textIsSelectable = true
+            setTextIsSelectable(true)
+            textSize = 13f
+            setPadding((20 * density).toInt(), (12 * density).toInt(), (20 * density).toInt(), (12 * density).toInt())
+        }
+        val scroll = ScrollView(activity).apply { addView(reportView) }
+        val resultDialog = AlertDialog.Builder(activity)
+            .setTitle(translate("تقرير تشخيص الإشعارات"))
+            .setView(scroll)
+            .setPositiveButton(translate("نسخ التقرير")) { _, _ ->
+                val clipboard = activity.getSystemService(Activity.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("MARCO FCM diagnostic", report))
+                Toast.makeText(activity, translate("تم نسخ تقرير التشخيص؛ أرسله هنا."), Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(translate("إغلاق"), null)
+            .create()
+        resultDialog.setOnShowListener { styleDialog(resultDialog) }
+        resultDialog.show()
     }
 
     private fun openSystemNotificationSettings() {
